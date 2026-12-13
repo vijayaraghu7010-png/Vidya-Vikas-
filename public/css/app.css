@@ -2521,3 +2521,44 @@ span.win-cwho{cursor:default}
 .pp-wait .pp-chip:hover{background:color-mix(in srgb,#526135 18%,var(--bg))}
 .pp-wait .pp-chip b{background:#526135;color:#FFF4D8}
 :root[data-theme="dark"] .pp-wait .om-n,:root[data-theme="dark"] .pp-wait .pp-chip b{background:#CFE97B;color:#3B4724}
+
+/* ---- v47 · Vidyaa Command ---- */
+.vc-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 10px 0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:13.5px;cursor:pointer;min-width:220px;margin-right:8px}
+.vc-btn:hover{border-color:var(--accent,#7D9A3E);color:var(--fg)}
+.vc-btn>span:first-child{font-size:17px;line-height:1}
+.vc-btn .vc-bt{flex:1;text-align:left}
+.vc-btn kbd,.vc kbd{font:600 11px/1 system-ui,sans-serif;padding:3px 6px;border-radius:5px;border:1px solid var(--line);background:color-mix(in srgb,var(--fg) 5%,var(--bg));color:var(--muted)}
+.vc-btn.m{min-width:0;width:38px;height:38px;padding:0;justify-content:center;margin:0 6px 0 0;background:rgba(255,244,216,.14);border-color:rgba(255,244,216,.25);color:#FFF4D8}
+.vc-btn.m .vc-bt,.vc-btn.m kbd{display:none}
+.vc-back{position:fixed;inset:0;z-index:9999;background:rgba(20,24,12,.45);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:flex-start;padding:10vh 16px 16px;animation:vcIn .12s ease-out}
+@keyframes vcIn{from{opacity:0}to{opacity:1}}
+.vc{width:min(680px,100%);max-height:76vh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.35),var(--ring);overflow:hidden}
+.vc-in{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.vc-logo{font-size:22px;color:var(--muted)}
+.vc-in input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font:inherit;font-size:17px}
+.vc-list{overflow-y:auto;padding:6px 8px 10px}
+.vc-g{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
+.vc-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:transparent;color:var(--fg);font:inherit;padding:9px 10px;border-radius:10px;cursor:pointer}
+.vc-row.on,.vc-row:hover:not(.static){background:color-mix(in srgb,var(--accent,#7D9A3E) 15%,var(--bg))}
+.vc-row.static{cursor:default}
+.vc-ic{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--fg) 6%,var(--bg))}
+.vc-ic svg{width:17px;height:17px}
+.vc-av{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:#CFE97B;color:#3B4724}
+.vc-av.st{background:#526135;color:#FFF4D8}
+.vc-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.vc-tx b{font-size:14.5px}.vc-tx small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vc-here{font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
+.vc-ans{display:flex;flex-direction:column;gap:2px;width:100%;padding:4px 2px}
+.vc-at{font-size:12.5px;font-weight:700;color:var(--muted)}
+.vc-big{font-size:26px;font-weight:800;line-height:1.15}
+.vc-al{font-size:13.5px}
+.vc-hint{font-size:12px;color:var(--muted);margin-top:4px}
+.vc-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px 6px}
+.vc-chip{border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;cursor:pointer}
+.vc-chip:hover{border-color:var(--accent,#7D9A3E)}
+.vc-empty{padding:22px 12px;text-align:center;color:var(--muted);font-size:14px}
+.vc-foot{display:flex;align-items:center;gap:14px;padding:9px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.vc-foot b{margin-left:auto;color:var(--fg);font-size:12.5px}
+@media (max-width:1100px){.vc-btn:not(.m){min-width:0}.vc-btn:not(.m) .vc-bt{display:none}}
+@media (max-width:760px){.vc-back{padding:8px}.vc{max-height:88vh;border-radius:14px}.vc-foot span{display:none}.vc-in input{font-size:16px}}
+@media (min-width:761px){.vc-btn.m{display:none}}
