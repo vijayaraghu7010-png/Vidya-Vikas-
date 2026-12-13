@@ -1,0 +1,18 @@
+# school data: students, staff, salary, backups (never in git)
+data/
+data-*/
+backups/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+# private: the principal's real signature (upload it from the principal's login)
+public/img/principal-sign.png
+# old copies and tooling
+*.bak
+backup-old-logo/
+node_modules/
+.env
+.env.*
+.vercel/
+*.log

@@ -1,0 +1,13 @@
+{
+  "name": "vidyaa-vikas-erp",
+  "version": "2.2.0",
+  "private": true,
+  "description": "Vidyaa Vikas school ERP. Plain Node.js, no packages to install.",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "dev": "node server/server.js",
+    "start": "node server/server.js",
+    "lan": "node server/server.js --lan",
+    "reset": "node server/server.js --reset"
+  }
+}
