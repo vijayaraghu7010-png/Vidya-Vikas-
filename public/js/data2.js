@@ -337,3 +337,7 @@ const SPORT_ITEMS=[["Football","Football",12,"Store room"],["Football goal net",
 const SIGNS={principal:"",at:"",by:""};
 /* v43 · sports bills sent by the P.E.T to the accountant */
 const SBILLS=[];
+/* salary automation (v49): settings, advances recovered monthly, monthly deductions */
+const PAYPLAN={set:{autoPrep:true,autoSend:true,sendDay:2},adv:[],ded:[]};
+/* v50: work the director gives the principal */
+const DIR_TASKS=[];

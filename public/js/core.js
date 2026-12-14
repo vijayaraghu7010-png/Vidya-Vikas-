@@ -192,6 +192,8 @@ const can=what=>{
     student:["principal","director","front","accounts","exam","nurse","teacher","librarian","transport","gate","hr","stores"]}[what].includes(k);
 };
 /* director: everything is view only. Only these actions are allowed. */
+/* forms the director may submit (v50: tasks for the principal) */
+const DIR_FORMS=new Set();
 const READ_ACTS=new Set(["theme","logout","mnav","closeModal","print","noop","csv","pdf","receipt","openReport","certShow","payslip","pickKid","boardSet","obsView","qpView","ettView","whView","owView","mailView","csvVouchers","csvMess","dirCsv","circView","pwOpen","openPay"]);
 
 /* =========================== login =========================== */
@@ -337,7 +339,7 @@ function render(keep){
   if(isDirector())document.querySelectorAll("#root .pad [data-act],#overlay [data-act]").forEach(el=>{if(!READ_ACTS.has(el.dataset.act))el.remove();});
   const nv2=$(".rail .nav"),rl2=$(".rail");if(nv2)nv2.scrollTop=navTop;if(rl2)rl2.scrollTop=railTop;
   $("#overlay").innerHTML=overlayHTML();
-  if(isDirector())document.querySelectorAll("#root .pad form[data-form],#overlay form[data-form],#root .pad [data-chg],#overlay [data-chg]").forEach(el=>{if(el.tagName==="FORM")el.remove();else el.disabled=true;});
+  if(isDirector())document.querySelectorAll("#root .pad form[data-form],#overlay form[data-form],#root .pad [data-chg],#overlay [data-chg]").forEach(el=>{if(el.tagName==="FORM"){if(!DIR_FORMS.has(el.dataset.form))el.remove();}else if(!el.closest("form[data-form]")||!DIR_FORMS.has(el.closest("form[data-form]").dataset.form))el.disabled=true;});
   stackTables();
   const w2=$("#work");if(w2)w2.scrollTop=top;
   const o2=$(".modal,.drawer");if(o2)o2.scrollTop=otop;
@@ -403,7 +405,7 @@ document.addEventListener("submit",e=>{
       loginError(err.status===401&&S.loginTab==="office"&&OFFICE.some(o=>o.okey==="exam"&&o.id.toUpperCase()===u.trim().toUpperCase())?"Exam cell staff have their own login page. Ask the office for the link.":err.status===401?"That "+L.user.toLowerCase()+" and password don't match. Use a demo login below.":err.message);$("#lp").value="";$("#lp").focus();});
     return;
   }
-  if(f.dataset.form){e.preventDefault();if(isDirector()){toast("The director's login is view only");return;}const h=FORM[f.dataset.form];if(h){const d={};new FormData(f).forEach((v,k)=>{d[k]=typeof v==="string"?v.trim():v;});f.querySelectorAll("input[type=checkbox][name]").forEach(c=>{d[c.name]=c.checked;});h(d,f);queueFlush();}}
+  if(f.dataset.form){e.preventDefault();if(isDirector()&&!DIR_FORMS.has(f.dataset.form)){toast("The director's login is view only");return;}const h=FORM[f.dataset.form];if(h){const d={};new FormData(f).forEach((v,k)=>{d[k]=typeof v==="string"?v.trim():v;});f.querySelectorAll("input[type=checkbox][name]").forEach(c=>{d[c.name]=c.checked;});h(d,f);queueFlush();}}
 });
 
 function boot(){

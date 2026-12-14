@@ -1,4 +1,6 @@
 "use strict";
+/* school time everywhere (Vercel runs in UTC): dates, "Today hh:mm" stamps, the salary month */
+if(!process.env.TZ)process.env.TZ="Asia/Kolkata";
 /* =====================================================================
    Vidyaa Vikas ERP · backend server
    Plain Node.js (v22.5 or newer), no npm packages:
@@ -319,7 +321,7 @@ const AREA={TEACHERS:"Staff",OFFICE:"Staff",STUDENTS:"Students",BOARDS:"Boards",
   ROUTES:"Transport",BOARDED:"Bus boarding",VISITORS:"Gate visitors",EARLY:"Early leave",HANDOVERS:"Child pickup",HEALTH:"Health",INCIDENTS:"Incidents",COUNSEL:"Counselling",LEAVE_BAL:"Leave",LEAVE_HISTORY:"Leave",
   ROSTER:"Duty roster",BOOKS:"Library",ISSUES:"Library",STOCK:"Stores",PURCHASES:"Purchases",TICKETS:"Help desk",BOOKINGS:"Room booking",HOSTEL:"Hostel",APPROVALS:"Approvals",MODULES:"Settings",CHECKLIST:"Checklist",
   ASSEMBLY:"Assembly",CAL:"Calendar",QP:"Question papers",QPAPERS:"Question papers",EXAM_TT:"Exam timetable",WORK_HANDOVERS:"Work handover",OTHER_WORKS:"Other works",OBSERVATIONS:"Observation",
-  WORKERS:"Support staff",SATT:"Staff attendance",SATT_MONTH:"Staff attendance",PAYRUNS:"Salary",TBILLS:"Transport bills",FEE_PLAN:"Fee structure",SYS:"System settings",OLDDATA:"Old records",HSTL:"Hostel",GATELOG:"Gate register",GATE_REPORTS:"Gate register",TEAMS:"Teams",SPORT_ITEMS:"Sports items",SIGNS:"Principal's signature",SBILLS:"Sports bills",
+  WORKERS:"Support staff",SATT:"Staff attendance",SATT_MONTH:"Staff attendance",PAYRUNS:"Salary",PAYPLAN:"Salary plan",DIR_TASKS:"Director tasks",TBILLS:"Transport bills",FEE_PLAN:"Fee structure",SYS:"System settings",OLDDATA:"Old records",HSTL:"Hostel",GATELOG:"Gate register",GATE_REPORTS:"Gate register",TEAMS:"Teams",SPORT_ITEMS:"Sports items",SIGNS:"Principal's signature",SBILLS:"Sports bills",
   BUS_PAPERS:"Bus papers",VOUCHERS:"Transport vouchers",MESS:"Mess",FEE_REMIND_LOG:"Fee reminders",MAIL_SETUP:"Settings",MSG_LOG:"Messages",EMAILS:"Email"};
 const QUIET=new Set(["SEQ","READ_BY","CERT_SEQ","AUDIT","MSG_LOG","EMAILS"]);
 function hist(sess,kind,area,text,detail,ip,nameOverride){
@@ -396,10 +398,63 @@ function gateArchive(now=Date.now()){
   if(changed.size)save([...changed]);
   return {kept:months.length,deleted:old.length};
 }
+/* ---------------- salary on autopilot (v49) ----------------
+   Every hour: work out last month's salary from the attendance and the salary plan, keep it up to date while it is open,
+   and on the set day send it to the director when every check passes. The accountant is told only when something needs a person. */
+const PAYX=require("../public/js/payroll.js");
+function staffMail(o,subject,body,made){const seq=MEM.SEQ;seq.GEN=(seq.GEN||1)+1;
+  MEM.EMAILS.unshift({id:"EM-"+seq.GEN,to:o.id,toName:o.n,addr:o.email||"",subject,body,at:made,from:"ERP",status:mailReady()&&o.email?"Ready to send":"In outbox"});}
+function autoPayroll(now=Date.now()){
+  if(!MEM.PAYRUNS||!MEM.PAYPLAN)return null;
+  const set=PAYX.paySet(MEM.PAYPLAN),d=new Date(now),ym=ymOf(new Date(d.getFullYear(),d.getMonth()-1,15).getTime());
+  const made=d.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  const inr=n=>"₹"+Math.round(n).toLocaleString("en-IN"),changed=new Set(),accs=MEM.OFFICE.filter(o=>o.okey==="accounts"&&!o.left);
+  let R=MEM.PAYRUNS[ym];const did=[];
+  if(!R){
+    if(!set.autoPrep)return null;
+    const rows=PAYX.buildPayRows(ym,MEM);if(!rows.length)return null;
+    R=MEM.PAYRUNS[ym]={ym,days:PAYX.daysIn(ym),status:"draft",rows,by:"ERP",at:made,auto:true,autoAt:made};changed.add("PAYRUNS");
+    const net=rows.reduce((n,r)=>n+r.net,0);did.push("prepared");
+    accs.forEach(o=>staffMail(o,"Salary for "+monthName(ym)+" is worked out",`The ERP worked out the salary for ${monthName(ym)} from the staff attendance: ${rows.length} staff, net pay ${inr(net)}. Advances and monthly deductions from the salary plan are already in.\n\n`+(set.autoSend?`If every check passes it goes to the director on day ${set.sendDay} by itself. Open Salary in the ERP to look at it or send it now.`:"Open Salary in the ERP and send it to the director."),made));
+    changed.add("EMAILS");changed.add("SEQ");
+    hist(null,"money","Salary","Worked out the salary for "+monthName(ym)+" automatically ("+rows.length+" staff)",null,"server","ERP");
+  }else if(R.status==="draft"||R.status==="sent"){
+    const rows=PAYX.buildPayRows(ym,MEM);
+    if(JSON.stringify(rows)!==JSON.stringify(R.rows)){R.rows=rows;R.autoAt=made;changed.add("PAYRUNS");did.push("updated");}
+  }
+  if(R&&(R.status==="draft"||R.status==="sent")&&set.autoSend&&!R.hold&&d.getDate()>=+set.sendDay&&!(R.note&&/^Director/.test(R.note))
+     &&!(MEM.APPROVALS||[]).some(a=>a.type==="payroll"&&a.status!=="done"&&(a.data||{}).ym===ym)){
+    const cs=PAYX.payChecks(ym,R.rows,MEM.PAYRUNS),stop=PAYX.payStops(cs);
+    if(!stop.length&&R.rows.length){
+      const p=PAYX.lastReleased(ym,MEM.PAYRUNS),pn=p?(MEM.PAYRUNS[p].rows||[]).reduce((n,r)=>n+(+r.net||0),0):0,net=R.rows.reduce((n,r)=>n+r.net,0);
+      const seq=MEM.SEQ;seq.AP=(seq.AP||300)+1;const id="AP-"+(seq.AP-1);
+      const info=cs.filter(c=>c.tone==="info").map(c=>c.title+": "+c.list.slice(0,5).map(x=>x.n).join(", ")+(c.list.length>5?" and "+(c.list.length-5)+" more":""));
+      MEM.APPROVALS.unshift({id,type:"payroll",title:"Salary for "+monthName(ym),by:(accs[0]||{}).id||"ERP",chain:["director"],step:0,sla:"2 working days",raised:"Today "+d.toTimeString().slice(0,5),auto:true,
+        data:{ym,n:R.rows.length,net,gross:R.rows.reduce((n,r)=>n+r.gross,0),lop:R.rows.reduce((n,r)=>n+(+r.lop||0),0),prev:p||"",prevNet:pn,auto:true,notes:info}});
+      R.status="approval";R.reqAt=made;R.reqBy="ERP (automatic, all checks passed)";R.note="";
+      ["PAYRUNS","APPROVALS","SEQ"].forEach(n=>changed.add(n));did.push("sent");
+      const dir=MEM.OFFICE.find(o=>o.okey==="director")||{id:"director",n:"Director"};
+      staffMail(dir,"Salary for "+monthName(ym)+" is waiting for your approval",`${R.rows.length} staff, net pay ${inr(net)}${p?" ("+monthName(p)+": "+inr(pn)+")":""}. Every check passed. Open Decisions in the ERP to approve it.`,made);
+      accs.forEach(o=>staffMail(o,"Salary for "+monthName(ym)+" sent to the director",`Every check passed, so the ERP sent the ${monthName(ym)} salary (${inr(net)}) to the director. When it is approved, pay the staff and tap Mark as paid.`,made));
+      changed.add("EMAILS");
+      hist(null,"money","Salary","Sent the "+monthName(ym)+" salary to the director automatically (all checks passed)",null,"server","ERP");
+    }else{
+      const sig=stop.map(c=>c.id+":"+c.list.map(x=>x.id).join(",")).join("|");
+      if(R.warnSig!==sig){R.warnSig=sig;changed.add("PAYRUNS");
+        accs.forEach(o=>staffMail(o,"Salary for "+monthName(ym)+" needs a look",`The ERP did not send the ${monthName(ym)} salary to the director because:\n`+stop.map(c=>"• "+c.title+": "+c.list.slice(0,6).map(x=>x.n).join(", ")).join("\n")+`\n\nOpen Salary in the ERP, fix it, and send it.`,made));
+        changed.add("EMAILS");changed.add("SEQ");did.push("held");}
+    }
+  }
+  if(changed.size)save([...changed]);
+  return {ym,did};
+}
+let AUTO_PAY_AT=0;
+function autoPayrollSoon(){if(Date.now()-AUTO_PAY_AT<10*60e3)return;AUTO_PAY_AT=Date.now();try{autoPayroll();}catch(e){console.error("salary autopilot:",e.message);}}
 function grCsv(rows){const q=v=>{const s=String(v==null?"":v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
   return "\ufeff"+[GR_COLS.map(c=>c[1]).join(","),...rows.map(r=>GR_COLS.map(([k])=>q(k==="kind"?KIND_T[r.kind]||r.kind:r[k])).join(","))].join("\r\n");}
 function housekeep(){
   try{gateArchive();}catch(e){console.error("gate register:",e.message);}
+  try{AUTO_PAY_AT=Date.now();autoPayroll();}catch(e){console.error("salary autopilot:",e.message);}
   const S=SYSV(),day=864e5,now=Date.now();
   try{const n=binQ.old.run(now-Math.max(1,+S.binDays||30)*day).changes;if(n)hist(null,"security","Deleted items","Emptied "+n+" item(s) older than "+(+S.binDays||30)+" days from the bin",null,"server","Server");}catch(e){}
   let files=[];try{files=fs.readdirSync(BACKUPS).filter(f=>/^erp-[\d-]+\.db$/.test(f)).map(f=>({f,at:fs.statSync(path.join(BACKUPS,f)).mtimeMs})).sort((a,b)=>b.at-a.at);}catch(e){}
@@ -580,6 +635,7 @@ async function api(req,res,url){
     json(res,404,{error:"Unknown admin request."});return;
   }
   if(route==="POST /api/sync"){
+    if(process.env.VERCEL)autoPayrollSoon();   /* no hourly timer on Vercel: run the salary autopilot at most every 10 minutes */
     const b=await body(req,3*1024*1024);
     const changes=b.changes||{},touched=[],rejected={};
     const tokens=roleTokens(sess,MEM);
@@ -658,7 +714,7 @@ async function api(req,res,url){
     const ok=sess.role==="principal"||(sess.role==="office"&&sess.okey==="hr");
     if(!ok){json(res,403,{error:"Only HR and the principal can download all the data."});return;}
     /* no salary data: no pay lists, and no pay on staff records */
-    const NOT=new Set(["HEALTH","COUNSEL","EMAILS","SEQ","CERT_SEQ","READ_BY","MSG_LOG","AUDIT","SYS","MAIL_SETUP","CHECKLIST","MODULES","PAYRUNS"]);
+    const NOT=new Set(["HEALTH","COUNSEL","EMAILS","SEQ","CERT_SEQ","READ_BY","MSG_LOG","AUDIT","SYS","MAIL_SETUP","CHECKLIST","MODULES","PAYRUNS","PAYPLAN"]);
     const out={};Object.keys(MEM).forEach(n=>{if(!NOT.has(n))out[n]=MEM[n];});
     ["TEACHERS","OFFICE","WORKERS"].forEach(n=>{if(out[n])out[n]=out[n].map(s=>({...s,basic:undefined,pay:undefined}));});
     hist(sess,"view","All data","Downloaded the school's data ("+String(url.searchParams.get("what")||"everything").slice(0,60)+")",null,ip);

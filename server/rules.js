@@ -16,7 +16,7 @@ function entryOpen(E){const open=E.entry?E.entry==="open":E.state==="Marks entry
                 reassigning work after a handover is approved)
    ===================================================================== */
 const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
-const {payBase,payRow,lopFor,daysIn}=require("../public/js/payroll.js");
+const {payBase,payRow,lopFor,daysIn,PAY_EDITS}=require("../public/js/payroll.js");
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const isObj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 
@@ -95,6 +95,8 @@ function redact(name,v,sess,MEM){
         Object.entries(v.roll||{}).forEach(([d,ss])=>{o.roll[d]={};Object.entries(ss||{}).forEach(([k,r])=>{const m={};Object.keys((r&&r.marks)||{}).forEach(id=>{if(kid(id))m[id]=r.marks[id];});o.roll[d][k]={at:r&&r.at,marks:m};});});
         return o;}
       case "SATT":case "SATT_MONTH":case "PAYRUNS":return {};
+      case "PAYPLAN":return {set:{},adv:[],ded:[]};
+      case "DIR_TASKS":return [];
       case "MESS":return {allot:0,opening:0,days:[]};
       case "MAIL_SETUP":return {configured:false};
       case "FUNNEL":return [];
@@ -109,6 +111,8 @@ function redact(name,v,sess,MEM){
     case "HSTL":return tok.has("warden")||tok.has("principal")||tok.has("director")?v:{...v,roll:{}};
     case "GATE_REPORTS":return ["hr","principal","director","admin","gate"].some(x=>tok.has(x))?v:[];
     case "SBILLS":return ["pet","accounts","principal","director"].some(x=>tok.has(x))?v:[];
+    case "PAYPLAN":return PAY_SEE.some(x=>tok.has(x))?v:{set:v.set||{},adv:[],ded:[]};
+    case "DIR_TASKS":return tok.has("principal")||tok.has("director")?v:[];
     case "GATELOG":return tok.has("gate")||tok.has("principal")||tok.has("director")||tok.has("admin")?v:tok.has("transport")?v.filter(x=>x.kind==="bus"):[];
     case "TEACHERS":case "OFFICE":
       if(PAY_SEE.some(x=>tok.has(x)))return v;
@@ -144,7 +148,7 @@ function redact(name,v,sess,MEM){
 const PAY_SEE=["principal","director","hr","accounts","admin"];
 const BUS_KINDS=["driver","attendant"];
 const W={
-  WORKERS:["principal","hr","transport"],SATT:["principal","hr","transport"],SATT_MONTH:["principal","hr"],PAYRUNS:["principal","accounts"],
+  WORKERS:["principal","hr","transport"],SATT:["principal","hr","transport"],SATT_MONTH:["principal","hr"],PAYRUNS:["principal","accounts"],PAYPLAN:["principal","accounts"],DIR_TASKS:["principal"],
   TBILLS:["transport","accounts","principal"],FEE_PLAN:["accounts","principal"],SYS:[],OLDDATA:[],HSTL:["warden","principal","gate"],GATELOG:["gate"],GATE_REPORTS:[],
   TEACHERS:["principal"],OFFICE:["principal"],STUDENTS:["principal","front","hr"],BOARDS:["principal"],
   GRID:["tt"],ASSIGN:["tt","principal"],SUBS:["tt"],SUBS_AUTO:["tt"],STAFF_TODAY:["principal","hr"],
@@ -368,17 +372,31 @@ function guard(name,ctx){
         for(const d of Object.keys(after))if(!Object.keys(after[d]||{}).length)delete after[d];}
       return sattGuard(after,MEM,!P&&!tokens.has("hr")?before:null);}
     case "SATT_MONTH":return smonthGuard(after,MEM);
+    case "PAYPLAN":return payplanGuard(after,MEM);
+    case "DIR_TASKS":{/* the principal updates the state of the director's tasks and adds notes; only the director creates or edits them */
+      if(staffIds(before)!==staffIds(after))return "Only the director gives or removes tasks.";
+      for(const c of changed(before,after)){const a=c.a,b=c.b;
+        const keep=["id","title","detail","due","prio","by","at"];if(keep.some(k=>!same(a[k],b[k])))return "Only the director can change a task.";
+        if(!TASK_STATES.includes(a.status))return "Pick a state for the task.";
+        const bn=b.notes||[],an=a.notes||[];if(an.length<bn.length||!same(an.slice(0,bn.length),bn))return "Notes can only be added.";
+        if(an.slice(bn.length).some(x=>!x||x.by!=="principal"||!String(x.text||"").trim()||String(x.text).length>500))return "Write a short note.";
+      }
+      return null;}
     case "PAYRUNS":return payrunGuard({before,after,MEM,prep:P||tokens.has("accounts"),acc:P||tokens.has("accounts")});
     case "TBILLS":{
       for(const c of changed(before,after)){
         if(!c.a)return "Bills can't be deleted.";
         const a=c.a,b=c.b;
         if(!(+a.amount>0)||!MEM.ROUTES.some(r=>r.id===a.bus))return "A bill needs a vehicle and an amount.";
-        if(!b){if(!tokens.has("transport")&&!P)return "Bills are raised by the transport head.";if(a.status!=="pending")return "A new bill waits for the accountant.";if(a.by!==uid)return "A bill must be in your own name.";continue;}
+        if(!b){if(!tokens.has("transport")&&!P)return "Bills are raised by the transport head.";if(a.status!=="pending")return "A new bill waits for the accountant.";if(a.dirOk)return "Only the director's decision sets this.";if(a.by!==uid)return "A bill must be in your own name.";continue;}
         if(b.status!=="pending")return "This bill is already "+b.status+".";
-        if(a.status==="pending"){if(b.by!==uid)return "You can change only your own bills.";continue;}
+        if(a.status==="pending"){if(b.by!==uid)return "You can change only your own bills.";
+          if(!same(a.dirOk,b.dirOk))return "Only the director's decision sets this.";
+          if(b.dirOk||billWithDirector(cur,b.id))return "This bill is with the director. It can't be changed now.";continue;}
         if(!tokens.has("accounts")&&!P)return "The accountant pays or rejects a bill.";
         if(!["paid","rejected"].includes(a.status))return "Pay or reject the bill.";
+        if(!same(a.dirOk,b.dirOk))return "Only the director's decision sets this.";
+        if(a.status==="paid"&&+a.amount>DIR_LIMITS.bill&&!b.dirOk)return "Bills over ₹"+DIR_LIMITS.bill.toLocaleString("en-IN")+" need the director's approval before paying.";
         const keep=["id","date","bus","type","amount","note","file","by","at"];if(keep.some(k=>!same(a[k],b[k])))return "The bill itself can't be changed when deciding it.";
       }
       return null;}
@@ -398,9 +416,11 @@ function guard(name,ctx){
         if(!c.a)return "Bills can't be deleted.";const a=c.a,b=c.b;
         if(!(+a.amount>0)||!Array.isArray(a.lines)||!a.lines.length||a.lines.some(l=>!String(l.name||"").trim()||!(+l.qty>0)))return "A bill needs its items, quantities and an amount.";
         const core=["id","date","vendor","lines","amount","note","file","by","at"];
-        if(!b){if(!tokens.has("pet")&&!P)return "Sports bills are sent by the P.E.T.";if(a.status!=="pending"||a.by!==uid)return "A new bill waits for the accountant, in your own name.";continue;}
+        if(!b){if(!tokens.has("pet")&&!P)return "Sports bills are sent by the P.E.T.";if(a.status!=="pending"||a.by!==uid)return "A new bill waits for the accountant, in your own name.";if(a.dirOk)return "Only the director's decision sets this.";continue;}
         if(core.some(k=>!same(a[k],b[k])))return "A bill can't be changed once sent.";
-        if(b.status==="pending"){if(!ACCT)return "The accountant pays or rejects a bill.";if(!["paid","rejected"].includes(a.status))return "Pay or reject the bill.";continue;}
+        if(!same(a.dirOk,b.dirOk))return "Only the director's decision sets this.";
+        if(b.status==="pending"){if(!ACCT)return "The accountant pays or rejects a bill.";if(!["paid","rejected"].includes(a.status))return "Pay or reject the bill.";
+          if(a.status==="paid"&&+a.amount>DIR_LIMITS.bill&&!b.dirOk)return "Bills over ₹"+DIR_LIMITS.bill.toLocaleString("en-IN")+" need the director's approval before paying.";continue;}
         if(b.status==="paid"&&a.status==="paid"&&a.stocked&&!b.stocked&&b.by===uid){const keep=Object.keys(a).filter(k=>k!=="stocked");if(keep.some(k=>!same(a[k],b[k])))return "Only the stock mark can change.";continue;}
         return "This bill is already "+b.status+".";
       }
@@ -583,6 +603,9 @@ function guard(name,ctx){
           if(!c.a)continue;
           if(needsDirector(c.a,MEM,cur)&&(c.a.chain||[]).slice(-1)[0]!=="director")return "This request needs the director's approval as the last step.";
           if(c.a.type==="payroll"){if(!P&&!tokens.has("accounts"))return "The accountant sends the salary to the director.";const r=(cur("PAYRUNS")||{})[(c.a.data||{}).ym];if(!r||r.status!=="approval")return "Send the pay list first.";}
+          if(c.a.type==="bill"){if(!P&&!tokens.has("accounts"))return "The accountant sends big bills to the director.";const d=c.a.data||{},L=cur(d.kind)||[];const bl=["SBILLS","TBILLS"].includes(d.kind)&&L.find(x=>x.id===d.id);
+            if(!bl||bl.status!=="pending"||!(+bl.amount>DIR_LIMITS.bill))return "Only a waiting bill over ₹"+DIR_LIMITS.bill.toLocaleString("en-IN")+" goes to the director.";
+            if((cur("APPROVALS")||[]).some(x=>x.type==="bill"&&x.status!=="done"&&x.id!==c.a.id&&(x.data||{}).id===d.id))return "This bill is already with the director.";}
           if(c.a.type==="feeplan"){if(!P&&!tokens.has("accounts"))return "The accountant sends fee changes to the director.";const why=checkPlan((c.a.data||{}).plan);if(why)return why;
             if((cur("APPROVALS")||[]).some(x=>x.type==="feeplan"&&x.status!=="done"&&x.id!==c.a.id)||(before||[]).some(x=>x.type==="feeplan"&&x.status!=="done"))return "A fee change is already with the director.";}
           if(c.a.status==="done"&&c.a.result==="Approved"&&needsDirector(c.a,MEM,cur))return "Only the director can give the final approval for this.";
@@ -679,6 +702,16 @@ function smonthGuard(after,MEM){
 }
 /* pay lists: the admin (or HR, principal) prepares and sends a month; the accountant adds advances and deductions and releases it.
    Every figure is worked out again here from the inputs, so a browser can't send a wrong salary. */
+/* salary plan: automation settings, advances with a monthly recovery, monthly deductions */
+function payplanGuard(a,MEM){
+  if(!a||typeof a!=="object")return "Salary plan missing.";
+  const set=a.set||{};if(typeof set!=="object")return "Bad settings.";
+  if(set.sendDay!=null&&!(Number.isInteger(+set.sendDay)&&+set.sendDay>=1&&+set.sendDay<=28))return "The sending day must be between 1 and 28.";
+  const ids=new Set(allStaff(MEM).map(x=>x.id)),YM=/^\d{4}-\d{2}$/,seen=new Set();
+  for(const x of a.adv||[]){if(!x||!ids.has(x.sid))return "Unknown staff in advances.";if(!(+x.amt>0&&+x.amt<=1e7))return "Give the advance amount.";if(!(+x.emi>0&&+x.emi<=+x.amt))return "The monthly recovery must be more than 0 and not more than the advance.";if(!YM.test(x.from||""))return "Give the month the advance is given.";if(seen.has(x.id))return "Duplicate entry.";seen.add(x.id);}
+  for(const x of a.ded||[]){if(!x||!ids.has(x.sid))return "Unknown staff in deductions.";if(!(+x.amt>0&&+x.amt<=1e6))return "Give the deduction amount.";if(!YM.test(x.from||"")||(x.to&&(!YM.test(x.to)||x.to<x.from)))return "Check the months of the deduction.";if(!String(x.label||"").trim())return "Say what the deduction is for.";if(seen.has(x.id))return "Duplicate entry.";seen.add(x.id);}
+  return null;
+}
 function payrunGuard({before,after,MEM,prep,acc}){
   const keys=new Set([...Object.keys(before||{}),...Object.keys(after||{})]);
   for(const ym of keys){
@@ -687,20 +720,33 @@ function payrunGuard({before,after,MEM,prep,acc}){
     if(!a)return "A pay list can't be deleted.";
     if(!/^\d{4}-\d{2}$/.test(ym)||a.ym!==ym)return "A pay list is kept by month.";
     const was=b?b.status:"none";
-    if(was==="released")return "The salary for "+ym+" is already released and can't be changed.";
+    if(was==="released"){
+      /* only the accountant's "paid" note may change after release */
+      const strip=x=>{const o={...x};delete o.paid;return o;};
+      if(!same(strip(a),strip(b)))return "The salary for "+ym+" is already released and can't be changed.";
+      if(!acc)return "Only the accountant marks the salary as paid.";
+      const p=a.paid;
+      if(p!=null&&!(p&&typeof p==="object"&&/^\d{4}-\d{2}-\d{2}$/.test(p.on||"")&&typeof p.mode==="string"&&p.mode.length<=30&&String(p.ref||"").length<=60))return "Give the date and how the salary was paid.";
+      continue;
+    }
     if(was==="approval")return "The salary for "+ym+" is with the director for approval.";
     const staff=new Map(allStaff(MEM).map(s=>[s.id,s]));
     const ids=new Set();
     for(const r of a.rows||[]){if(!staff.has(r.id))return "Unknown staff "+r.id+" in the pay list.";if(ids.has(r.id))return r.id+" is twice in the pay list.";ids.add(r.id);}
     a.days=daysIn(ym);
-    if(["none","draft"].includes(was)){
-      if(!prep)return "The admin prepares the pay list and sends it to the accountant.";
-      if(!["draft","sent"].includes(a.status))return "Send the pay list to the accountant; the accountant releases it.";
-      /* pay and loss of pay come from the staff records and the attendance register */
-      const keepAdv=new Map(((b&&b.rows)||[]).map(r=>[r.id,r]));
-      a.rows=(a.rows||[]).map(r=>{const s=staff.get(r.id),p=payBase(s),o=keepAdv.get(r.id)||r;
+    if(["none","draft"].includes(was)||(was==="sent"&&acc)){
+      /* the accountant works the month out, types advances and deductions, and sends it to the director (v48) */
+      if(!prep)return "The accountant prepares the pay list.";
+      if(!["draft","sent","approval"].includes(a.status))return "Send the salary to the director for approval; the director releases it.";
+      if(a.paid!=null)return "The salary isn't released yet.";
+      /* pay and loss of pay come from the staff records and the attendance register; advances and deductions as typed */
+      a.rows=(a.rows||[]).map(r=>{const s=staff.get(r.id),p=payBase(s);
         return payRow({id:s.id,n:s.n,eno:s.eno||"",dept:p.dept||r.dept||"",kind:r.kind,pfNo:p.pfNo,esiNo:p.esiNo,con:p.con,cash:p.cash,epf:p.epf,esi:p.esi,lop:lopFor(s.id,ym,MEM.SATT,MEM.SATT_MONTH),days:a.days,
-          oAdv:o.oAdv,nAdv:o.nAdv,lessAdv:o.lessAdv,ded1:o.ded1,ded2:o.ded2,other:o.other!=null?o.other:p.other});});
+          oAdv:r.oAdv,nAdv:r.nAdv,lessAdv:r.lessAdv,ded1:r.ded1,ded2:r.ded2,other:r.other!=null?r.other:p.other,man:Array.isArray(r.man)?r.man.filter(k=>PAY_EDITS.includes(k)):[]});});
+      if(a.status==="approval"){
+        if(!a.rows.length)return "There is no one on the pay list.";
+        const neg=a.rows.find(r=>r.net<0);if(neg)return neg.n+"'s net pay is below zero. Reduce the deductions first.";
+      }
       continue;
     }
     if(was==="sent"){
@@ -719,7 +765,7 @@ function payrunGuard({before,after,MEM,prep,acc}){
    The director reads everything and gives the final decision on big
    requests: new employees, large concessions, purchases and expenses,
    long leave. The server itself applies what the director approves. */
-const DIR_LIMITS={concession:5000,purchase:10000,expense:25000,leaveDays:5};
+const DIR_LIMITS={concession:5000,purchase:10000,expense:25000,leaveDays:5,bill:10000};
 /* a fee structure sent to the director: every amount a number of rupees */
 function checkPlan(p){
   if(!p||typeof p!=="object"||!p.levels||!p.board)return "The fee structure is incomplete.";
@@ -734,15 +780,30 @@ function added(b,a){const bs=new Set((b||[]).map(x=>JSON.stringify(x)));return (
 function needsDirector(a,MEM,cur){
   if(!a||!a.type)return false;
   const d=a.data||{};
-  if(a.type==="hire"||a.type==="expense"||a.type==="payroll"||a.type==="feeplan")return true;
+  if(a.type==="hire"||a.type==="expense"||a.type==="payroll"||a.type==="feeplan"||a.type==="bill")return true;
   if(a.type==="concession")return (+d.amount||0)>DIR_LIMITS.concession;
   if(a.type==="leave")return (+d.days||0)>DIR_LIMITS.leaveDays;
   if(a.type==="purchase"){const P=(cur?cur("PURCHASES"):MEM.PURCHASES)||[];const p=P.find(x=>x.id===d.pr);return (+(p?p.amount:d.amount)||0)>DIR_LIMITS.purchase;}
   return false;
 }
+const TASK_STATES=["open","doing","done"],TASK_PRIO=["high","normal","low"];
+const billWithDirector=(cur,id)=>(cur("APPROVALS")||[]).some(x=>x.type==="bill"&&x.status!=="done"&&(x.data||{}).id===id);
+function dirTaskGuard(before,after){
+  if(!Array.isArray(after))return "Tasks missing.";
+  const ids=new Set();
+  for(const t of after){if(!t||!/^DT-[\w-]+$/.test(t.id||"")||ids.has(t.id))return "Bad task.";ids.add(t.id);
+    if(!String(t.title||"").trim()||String(t.title).length>120)return "Give the task a short title.";
+    if(String(t.detail||"").length>1500)return "The details are too long.";
+    if(t.due&&!/^\d{4}-\d{2}-\d{2}$/.test(t.due))return "Pick a due date.";
+    if(!TASK_PRIO.includes(t.prio)||!TASK_STATES.includes(t.status)||t.by!=="director")return "Bad task.";
+    if(!Array.isArray(t.notes||[])||(t.notes||[]).some(x=>!x||!["principal","director"].includes(x.by)||String(x.text||"").length>500))return "Bad note.";}
+  for(const b of before||[]){const a=after.find(x=>x.id===b.id);if(!a)continue;const bn=b.notes||[],an=a.notes||[];if(an.length<bn.length||!same(an.slice(0,bn.length),bn))return "Notes can only be added.";}
+  return null;
+}
 function dirGuard(name,{ops,before,after}){
   if(name==="AUDIT"||name==="MSG_LOG")return onlyAppends(ops)?null:"Logs can only be added to.";
   if(name==="SEQ"){Object.keys(before).forEach(k=>{if(!(after[k]>=before[k]))after[k]=before[k];});return null;}
+  if(name==="DIR_TASKS")return dirTaskGuard(before,after);
   if(name!=="APPROVALS")return "The director's login reads records and decides approvals. It does not change records.";
   const strip=x=>{const o={...x};["status","result","doneBy","step","back","decidedAt"].forEach(k=>delete o[k]);return JSON.stringify(o);};
   for(const c of changed(before,after)){
@@ -769,6 +830,21 @@ function afterWrite({sess,before,MEM,now,changed:names}){
     MEM.EMAILS.unshift({id:"EM-"+seq.GEN,to,toName:nameOf(MEM,to),addr:emailOf(MEM,to),subject,body,at:now(),from:actor,status:MEM.MAIL_SETUP&&MEM.MAIL_SETUP.configured?"Ready to send":"In outbox · mail account not set up"});
     extra.add("EMAILS");extra.add("SEQ");
   };
+  /* v50: bills over the limit go to the director by themselves */
+  ["TBILLS","SBILLS"].forEach(k=>{if(!names.includes(k))return;
+    (MEM[k]||[]).forEach(bl=>{if(bl.status!=="pending"||bl.dirOk||!(+bl.amount>DIR_LIMITS.bill))return;
+      if(MEM.APPROVALS.some(x=>x.type==="bill"&&x.status!=="done"&&(x.data||{}).id===bl.id))return;
+      const seq=MEM.SEQ;seq.AP=(seq.AP||300)+1;const id="AP-"+(seq.AP-1);
+      const what=k==="TBILLS"?`${bl.type||"Transport"} · ${bl.bus}`:`Sports items · ${bl.vendor||""}`;
+      MEM.APPROVALS.unshift({id,type:"bill",title:`Bill ${bl.id} · ${what} · ₹${(+bl.amount).toLocaleString("en-IN")}`,by:bl.by,chain:["director"],step:0,sla:"2 working days",raised:"Today "+String(now()).slice(-5),auto:true,data:{kind:k,id:bl.id,amount:+bl.amount,what,note:String(bl.note||"").slice(0,300)}});
+      extra.add("APPROVALS");extra.add("SEQ");});});
+  /* v50: a bill that is paid or rejected before the director decides closes its request */
+  ["TBILLS","SBILLS"].forEach(k=>{if(!names.includes(k))return;
+    (MEM.APPROVALS||[]).forEach(x=>{if(x.type!=="bill"||x.status==="done"||(x.data||{}).kind!==k)return;const bl=(MEM[k]||[]).find(y=>y.id===x.data.id);
+      if(bl&&bl.status!=="pending"){x.status="done";x.result="Rejected";x.doneBy="ERP";x.back={note:"Bill was "+bl.status+" before a decision",at:String(now())};extra.add("APPROVALS");}});});
+  /* v50: the principal hears about new work from the director */
+  if(names.includes("DIR_TASKS")&&principal){const old=new Set((before.DIR_TASKS||[]).map(t=>t.id));
+    (MEM.DIR_TASKS||[]).filter(t=>!old.has(t.id)).forEach(t=>mail(principal.id,"New task from the director: "+t.title,`${t.title}${t.due?"\nDue: "+t.due:""}\n\n${t.detail||""}\n\nOpen Tasks in the ERP to update it.`));}
   if(names.includes("QPAPERS")){
     changed(before.QPAPERS,MEM.QPAPERS).forEach(c=>{
       const a=c.a,b=c.b||{};if(!a||a.status===b.status)return;
@@ -876,6 +952,8 @@ function afterWrite({sess,before,MEM,now,changed:names}){
           const it=MEM.APPROVALS.find(x=>x.id===a.id);it.data={...it.data,empId:id};
           ["TEACHERS","OFFICE","LEAVE_BAL","APPROVALS"].forEach(n=>extra.add(n));
         }
+        if(a.type==="bill"){const bl=(MEM[d.kind]||[]).find(x=>x.id===d.id);if(bl&&bl.status==="pending"){bl.dirOk=true;extra.add(d.kind);
+          MEM.OFFICE.filter(o=>o.okey==="accounts").forEach(o=>mail(o.id,"Director approved bill "+d.id,`The director approved bill ${d.id} (₹${(+bl.amount).toLocaleString("en-IN")}). You can pay it now.`));}}
         if(a.type==="concession"){MEM.CONCESSIONS[d.sid]={amount:+d.amount,reason:d.reason};extra.add("CONCESSIONS");}
         if(a.type==="purchase"){const p=MEM.PURCHASES.find(x=>x.id===d.pr);if(p){p.step=2;extra.add("PURCHASES");}}
         if(a.type==="expense"){MEM.EXPENSES.unshift({date:"Today",head:d.head,vendor:d.vendor||"—",amount:+d.amount,mode:"Bank transfer"});extra.add("EXPENSES");}
@@ -890,6 +968,7 @@ function afterWrite({sess,before,MEM,now,changed:names}){
       }else if(a.status==="done"){
         if(a.type==="leave"){MEM.LEAVE_HISTORY.unshift({...d,state:"Rejected"});extra.add("LEAVE_HISTORY");}
         if(a.type==="purchase"){const p=MEM.PURCHASES.find(x=>x.id===d.pr);if(p){p.step=-1;extra.add("PURCHASES");}}
+        if(a.type==="bill"){const bl=(MEM[d.kind]||[]).find(x=>x.id===d.id);if(bl&&bl.status==="pending"){bl.status="rejected";bl.reason="Director: "+((a.back&&a.back.note)||"not approved");bl.decidedBy="Director";extra.add(d.kind);}}
         if(a.type==="payroll"){const r=(MEM.PAYRUNS||{})[d.ym];if(r&&r.status==="approval"){r.status="sent";r.note="Director: "+((a.back&&a.back.note)||"not approved");extra.add("PAYRUNS");}}
       }
       const verdict=a.status==="done"?(a.result==="Approved"?"approved":"rejected"):"sent back with a note";
