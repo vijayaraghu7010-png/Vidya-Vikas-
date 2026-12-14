@@ -47,7 +47,7 @@ const examsWithMarks=()=>EXAMS.filter(e=>hasMarks(e.id));
 /* today's attendance */
 function attToday(){
   let P=0,A=0,L=0,un=0;const byCls=[];
-  clsList().forEach(c=>{const r=TODAY_REG[c],n=STUDENTS.filter(s=>s.cls===c).length;
+  clsList().forEach(c=>{const r=TODAY_REG[c],n=STUDENTS.filter(s=>s.cls===c).length;/* class size: class is already in the chosen board */
     if(!r||!r.marked){un+=n;byCls.push({c,p:null,n});return;}
     const v=Object.values(r.marks||{});const p=v.filter(x=>x==="P").length,a=v.filter(x=>x==="A").length,l=v.filter(x=>x==="L").length;
     P+=p;A+=a;L+=l;byCls.push({c,p:v.length?(p+l)/v.length*100:0,n,a});});
@@ -90,12 +90,12 @@ const dash={name:"Home",icon:"home",mod:"core",title:"Home",sub:"",
   view(){
     const at=attToday(),dec=waiting(),T=tasks(),ex=examsWithMarks().filter(e=>!PUBLISHED||PUBLISHED[e.id]!==false).pop()||examsWithMarks().pop();
     const R=ex?results(ex.id):{rows:[]},avg=R.rows.length?sum(R.rows.map(r=>r.p))/R.rows.length:0,pass=R.rows.length?R.rows.filter(r=>!r.fails.length).length/R.rows.length*100:0;
-    const terms=TERMS.map(t=>t.id),billed=sum(STUDENTS.map(s=>sum(terms.map(t=>termBill(s,t))))),paid=sum(STUDENTS.map(s=>sum(terms.map(t=>termPaid(s,t)))));
+    const terms=TERMS.map(t=>t.id),billed=sum(studs().map(s=>sum(terms.map(t=>termBill(s,t))))),paid=sum(studs().map(s=>sum(terms.map(t=>termPaid(s,t)))));
     const SP=spends(),mo=lastMonths(6),thisM=sum(SP.filter(x=>YM(x.d)===mo[5]).map(x=>x.amt));
     const decMoney=sum(dec.filter(a=>GROUP[a.type]==="money").map(amountOf));
     const openT=T.filter(t=>t.status!=="done");
     return `<div class="dv">
-      ${kpis([kpi("Students",STUDENTS.length.toLocaleString("en-IN"),CLASSES.length+" classes"),
+      ${kpis([kpi("Students",studs().length.toLocaleString("en-IN"),clsList().length+" classes"),
         kpi("Present today",at.P+at.A+at.L?P1(at.rate):"—",at.un?at.un+" not marked":"all classes marked",at.rate&&at.rate<90?"bad":""),
         kpi("Fees in",billed?P1(paid/billed*100):"—",short(paid)+" of "+short(billed)),
         kpi("Waiting for you",dec.length,dec.length?short(decMoney)+" in requests":"all clear",dec.length?"hi":"")])}

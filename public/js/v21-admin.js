@@ -10,7 +10,7 @@
 const inB=c=>S.board==="both"||boardOf(c)===S.board;
 const bClasses=()=>CLASSES.filter(inB);
 const bStudents=()=>STUDENTS.filter(s=>inB(s.cls));
-const boardLabel=()=>S.board==="both"?"Matric and CBSE":S.board;
+const boardLabel=()=>S.board==="both"?"State board and CBSE":S.board==="Matric"?"State board":S.board;
 function boardSwitch(){
   const n=b=>STUDENTS.filter(s=>b==="both"||boardOf(s.cls)===b).length;
   return `<div class="row c board-sw"><span class="flabel">Board</span><div class="seg" role="group" aria-label="Board">${[["both","Both"],["Matric","Matric"],["CBSE","CBSE"]].map(([k,t])=>`<button data-act="boardSet" data-b="${k}" aria-pressed="${S.board===k}">${t} <small>${n(k)}</small></button>`).join("")}</div></div>`;
