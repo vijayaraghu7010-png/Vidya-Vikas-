@@ -411,3 +411,18 @@ MENUS.director=[
 if(MENUS.principal&&!MENUS.principal.some(([,ids])=>ids.includes("dtasks")))MENUS.principal[0][1].splice(1,0,"dtasks");
 if(typeof SHORT_NAMES!=="undefined")Object.assign(SHORT_NAMES,{dirdash:"Home",dirapprovals:"Decisions",dtasks:"Tasks",dresults:"Results",dattend:"Attendance",dspend:"Spending",dadmit:"Admissions",devents:"Events"});
 })();
+
+/* ============================ Profile → Change password (was not connected) ============================ */
+(function(){
+ACT.pwOpen=()=>openModal(()=>modalFrame("Change password",`<form data-form="pwSave" class="formgrid" autocomplete="off">
+  <div class="field full"><label for="pw-c">Current password</label><input id="pw-c" name="current" type="password" autocomplete="current-password" required></div>
+  <div class="field full"><label for="pw-n">New password</label><input id="pw-n" name="next" type="password" autocomplete="new-password" minlength="8" required><small class="sub">At least 8 characters</small></div>
+  <div class="field full"><label for="pw-r">New password again</label><input id="pw-r" name="again" type="password" autocomplete="new-password" minlength="8" required></div>
+  <div class="field full"><button class="btn primary">Change password</button></div></form>`));
+FORM.pwSave=async d=>{const n=String(d.next||"");
+  if(n.length<8){toast("Use at least 8 characters");return;}
+  if(n!==String(d.again||"")){toast("The two new passwords are not the same");return;}
+  try{await apiCall("POST","/api/password",{current:String(d.current||""),next:n});closeModal();toast("Password changed");}
+  catch(e){toast(e.message||"Couldn't change the password");}};
+DIR_FORMS.add("pwSave");
+})();

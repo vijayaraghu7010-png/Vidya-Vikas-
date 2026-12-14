@@ -1,7 +1,9 @@
 // Checks that a change is saved on the server, and that the director cannot change anything.
 const path=require("path");
+// Run on a TEST server with a data copy, never the live one:  node tests/save.cjs http://localhost:8091
+const BASE=process.argv[2]||"http://localhost:8091";
 const puppeteer=require(path.join("C:/Users/Raghu/Desktop/school/web/node_modules/puppeteer-core"));
-const login=async(b,tab,u,pw)=>{const c=await b.createBrowserContext(),p=await c.newPage();await p.goto("http://localhost:8090",{waitUntil:"networkidle0"});await p.click(`[data-tab="${tab}"]`);await p.type("#lu",u);await p.type("#lp",pw);await p.click("#loginBtn");await new Promise(r=>setTimeout(r,1500));return p;};
+const login=async(b,tab,u,pw)=>{const c=await b.createBrowserContext(),p=await c.newPage();await p.goto(BASE,{waitUntil:"load",timeout:60000});await p.waitForSelector(`[data-tab="${tab}"]`,{timeout:60000});await p.click(`[data-tab="${tab}"]`);await p.type("#lu",u);await p.type("#lp",pw);await p.click("#loginBtn");await new Promise(r=>setTimeout(r,1500));return p;};
 (async()=>{
   const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:"new"});
   const p=await login(b,"principal","principal","principal123");

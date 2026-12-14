@@ -1,10 +1,12 @@
 // Runs the version 2.1 workflows through the real server, as different logins.
 const path=require("path");
+// Run on a TEST server with a data copy, never the live one:  node tests/flows.cjs http://localhost:8091
+const BASE=process.argv[2]||"http://localhost:8091";
 const puppeteer=require(path.join("C:/Users/Raghu/Desktop/school/web/node_modules/puppeteer-core"));
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(name,cond,extra="")=>{console.log((cond?"PASS ":"FAIL ")+name+(extra?" · "+extra:""));if(!cond)fails++;};
 async function login(b,tab,u,pw){const c=await b.createBrowserContext(),p=await c.newPage();const errs=[];p.on("pageerror",e=>errs.push(e.message));p.errs=errs;
-  await p.goto("http://localhost:8090",{waitUntil:"networkidle0"});await p.click(`[data-tab="${tab}"]`);await p.type("#lu",u);await p.type("#lp",pw);await p.click("#loginBtn");await wait(1500);return p;}
+  await p.goto(BASE,{waitUntil:"load",timeout:60000});await p.waitForSelector(`[data-tab="${tab}"]`,{timeout:60000});await p.click(`[data-tab="${tab}"]`);await p.type("#lu",u);await p.type("#lp",pw);await p.click("#loginBtn");await wait(1500);return p;}
 const go=(p,page,ui={})=>p.evaluate((page,ui)=>{Object.assign(S.ui,ui);S.page=page;render();},page,ui);
 const act=(p,sel)=>p.evaluate(s=>{const el=document.querySelector(s);if(!el)return false;el.click();return true;},sel);
 const flush=async p=>{await p.evaluate(()=>syncFlush());await wait(700);};

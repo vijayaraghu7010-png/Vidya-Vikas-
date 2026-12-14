@@ -62,6 +62,7 @@ function redact(name,v,sess,MEM){
       case "CONCESSIONS":case "PREV_DUES":case "REMARKS":case "CHATS":case "BOARDED":{const o={};Object.keys(v).forEach(id=>{if(kid(id))o[id]=v[id];});return o;}
       case "CONSENT":{const o={};Object.entries(v).forEach(([e,m])=>{o[e]={};Object.keys(m).forEach(id=>{if(kid(id))o[e][id]=m[id];});});return o;}
       case "READ_BY":{const o={};Object.entries(v).forEach(([n,m])=>{o[n]={};if(m[f.fam])o[n][f.fam]=m[f.fam];});return o;}
+      case "DIARY":return v.filter(d=>d.cls==="all"||f.classes.has(d.cls));
       case "HOMEWORK":return v.filter(h=>f.classes.has(h.cls)).map(h=>{const d={};Object.keys(h.done||{}).forEach(id=>{if(kid(id))d[id]=h.done[id];});return{...h,done:d};});
       case "AUTOPAY":return v[f.fam]?{[f.fam]:v[f.fam]}:{};
       case "EARLY":return v.filter(e=>kid(e.sid));

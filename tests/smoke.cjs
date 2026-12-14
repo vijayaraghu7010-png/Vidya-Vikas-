@@ -1,7 +1,8 @@
 // Logs in as each role, opens every menu page, and reports page errors.
 const path=require("path");
 const puppeteer=require(path.join("C:/Users/Raghu/Desktop/school/web/node_modules/puppeteer-core"));
-const BASE="http://localhost:8090";
+// Run on a TEST server:  node tests/smoke.cjs http://localhost:8091
+const BASE=process.argv[2]||"http://localhost:8091";
 const LOGINS=[["director","director","director123"],["principal","principal","principal123"],["teacher","EMP-104","teacher123"],["teacher","EMP-131","teacher123"],["teacher","EMP-109","teacher123"],["teacher","EMP-181","teacher123"],["examcell","EMP-220","office123"],["office","EMP-225","office123"],["office","EMP-215","office123"],["office","EMP-235","office123"],["family","ST24037","parent123"],["family","ST24082","student123"]];
 (async()=>{
   const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:"new"});

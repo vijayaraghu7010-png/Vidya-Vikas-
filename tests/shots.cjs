@@ -1,11 +1,11 @@
-// Screenshots of key screens in light and dark mode: node tests/shots.cjs <out-dir>
+// Screenshots of key screens in light and dark mode, on a TEST server: node tests/shots.cjs <out-dir> http://localhost:8091
 const path=require("path");
 const puppeteer=require(path.join("C:/Users/Raghu/Desktop/school/web/node_modules/puppeteer-core"));
 const out=process.argv[2]||".";const W=+(process.argv[3]||1360),H=+(process.argv[4]||860);const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
   const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:"new"});
   const p=await b.newPage();await p.setViewport({width:W,height:H});
-  await p.goto("http://localhost:8090",{waitUntil:"networkidle0"});await wait(400);
+  await p.goto(process.argv[3]||"http://localhost:8091",{waitUntil:"networkidle0"});await wait(400);
   await p.screenshot({path:path.join(out,"1-login.png")});
   await p.click('[data-tab="principal"]');await p.type("#lu","principal");await p.type("#lp","principal123");await p.click("#loginBtn");await wait(1500);
   await p.screenshot({path:path.join(out,"2-dashboard.png")});
