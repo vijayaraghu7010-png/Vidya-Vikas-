@@ -226,7 +226,7 @@ function gate(){
     :k==="teacher"
     ?`<div>Any faculty · password <code>${PASS.teacher}</code>. Duties given by the principal add screens to the same login.</div><div class="row"><select id="demoPick" aria-label="Demo faculty">${opts(TEACHERS.map(t=>[t.id,`${t.id} · ${t.n} · ${t.subs.join(", ")}${dutyTxt(t)?" · "+dutyTxt(t):""}`]),"EMP-131")}</select><button type="button" class="btn sm" data-fill="teacher">Fill in</button></div>${(()=>{const pe=TEACHERS.find(t=>(t.subs||[]).length&&t.subs.every(x=>x==="Physical Education"))||{id:"EMP-279",n:"K. Murugan"};return `<div class="demo-pet"><span><b>P.E.T (sports)</b> · username <code>${pe.id}</code> · password <code>${PASS.teacher}</code> · ${esc(pe.n)}</span><button type="button" class="btn sm" onclick="document.getElementById('lu').value='${pe.id}';document.getElementById('lp').value='${PASS.teacher}';document.getElementById('lu').dispatchEvent(new Event('input',{bubbles:true}))">Fill in P.E.T</button></div>`;})()}`
     :k==="office"
-    ?`<div>Each office role sees only its own screens · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo office staff">${opts(OFFICE.filter(o=>o.okey!=="principal"&&o.okey!=="exam"&&o.okey!=="admin"&&o.okey!=="librarian"&&o.okey!=="nurse").map(o=>[o.id,`${o.id} · ${o.n} · ${o.counsellor?"Counsellor":OFFICE_ROLES[o.okey].t}`]),"EMP-215")}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>`
+    ?`<div>Each office role sees only its own screens · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo office staff">${opts(OFFICE.filter(o=>o.okey!=="principal"&&o.okey!=="exam"&&o.okey!=="admin"&&o.okey!=="librarian"&&o.okey!=="nurse").map(o=>[o.id,`${o.id} · ${o.n} · ${o.counsellor?"Counsellor":OFFICE_ROLES[o.okey].t}`]),"EMP-215")}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>${(()=>{const wd=OFFICE.find(o=>o.okey==="warden")||{id:"EMP-260",n:"Kavitha Raman"};return wd?`<div class="demo-pet"><span><b>Hostel warden</b> · username <code>${wd.id}</code> · password <code>${PASS.office}</code> · ${esc(wd.n)}</span><button type="button" class="btn sm" data-fill="office" data-u="${wd.id}">Fill in warden</button></div>`:"";})()}`
     :k==="admin"
     ?`<div>Keeps student and staff records, logins and backups · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo admin">${opts(OFFICE.filter(o=>o.okey==="admin").map(o=>[o.id,`${o.id} · ${o.n} · Admin`]))}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>`
     :k==="examcell"
@@ -377,7 +377,7 @@ document.addEventListener("click",e=>{
   const tb=t.closest("[data-tab]");
   if(tb){S.loginTab=tb.dataset.tab;render();$("#lu")?.focus();return;}
   const fill=t.closest("[data-fill]");
-  if(fill){const k=fill.dataset.fill,p=$("#demoPick");$("#lu").value=k==="principal"||k==="director"?k:p.value;$("#lp").value=PASS[k];loginError("");$("#lp").focus();return;}
+  if(fill){const k=fill.dataset.fill,p=$("#demoPick");$("#lu").value=fill.dataset.u||(k==="principal"||k==="director"?k:p.value);$("#lp").value=PASS[k];loginError("");$("#lp").focus();return;}
   if(t.closest("#showPw")){const p=$("#lp"),b=t.closest("#showPw"),show=p.type==="password";p.type=show?"text":"password";b.textContent=show?"Hide":"Show";b.setAttribute("aria-label",show?"Hide password":"Show password");}
 });
 document.addEventListener("keydown",e=>{
