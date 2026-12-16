@@ -400,7 +400,6 @@ const TC_REQ=[
 
 /* ---------------- parents and messages ---------------- */
 const NOTICES=[
-  {id:"N-88",title:"Term 3 fees due by 10 December",body:"Pay online with UPI, card or net banking, or at the office counter from 09:00 to 13:00. A late fee of ₹250 applies from 11 December.",tag:"Accounts",aud:"All parents",ch:["App","SMS","WhatsApp"],date:"Today, 08:25",by:"Accounts",read:212,total:268},
   {id:"N-87",title:"Annual sports day on 12 December",body:"Students report in house T-shirts by 07:45. Parents are welcome from 09:00. Please give consent for the off-campus relay in the app.",tag:"Events",aud:"Everyone",ch:["App","WhatsApp"],date:"Yesterday",by:"Principal",read:301,total:330},
   {id:"N-86",title:"Unit test 2 answer scripts shown on Friday",body:"Class 10-A students will see their marked answer scripts in the English period.",tag:"Exams",aud:"Class 10-A",ch:["App"],date:"Yesterday",by:"Deepa Menon",read:7,total:9},
   {id:"N-85",title:"Route 4 pickup moves to 07:05",body:"Because of road work near Station Road, Bus 4 will reach Gandhi Nagar at 07:05 until 15 December.",tag:"Transport",aud:"Route R4",ch:["App","SMS"],date:"1 Dec",by:"Transport",read:16,total:18},
@@ -614,7 +613,7 @@ const CAL=[
   {d:3,title:"Inter-house quiz, round 1",type:"Event"},{d:4,title:"Staff meeting 14:30",type:"Meeting"},
   {d:5,title:"UT-2 marks entry closes",type:"Exam"},{d:5,title:"Parent-teacher meeting",type:"PTM"},
   {d:7,title:"Fire drill",type:"Event"},{d:8,title:"Class photo day",type:"Event"},
-  {d:9,title:"Science centre field trip (8–10)",type:"Event"},{d:10,title:"Term 3 fees due",type:"Fees"},
+  {d:9,title:"Science centre field trip (8–10)",type:"Event"},
   {d:11,title:"Heads of department meeting",type:"Meeting"},{d:12,title:"Annual sports day",type:"Event"},
   {d:15,title:"UT-2 results published",type:"Exam"},{d:18,title:"Annual day rehearsal",type:"Event"},
   {d:19,title:"Annual day",type:"Event"},{d:23,title:"Christmas celebration",type:"Event"},
