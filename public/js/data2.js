@@ -278,6 +278,19 @@ const ACHIEVE=(()=>{const pick=(cls,i)=>(STUDENTS.filter(s=>s.cls===cls)[i]||{})
     .map(([c,i,event,level,pos,date,venue],n)=>({id:"ACH-"+(n+1),sid:pick(c,i),event,level,pos,date,venue,by:null,at:date})).filter(a=>a.sid);})();
 const OD_FORMS=[];
 
+/* the class teacher's part of the student record sheet (v54): details the admission record doesn't have yet,
+   health observation, sports and activities, and remarks. ASSESS[sid] = {caste,community,religion,lang,emis,fQual,mQual,
+   fJob,mJob,idm1,idm2,height,weight,vision,dental,hearing,healthNote,sports,clubs,talents,remark,photo:{id},by,at} */
+const ASSESS={};
+
+/* student feedback from the class teacher, shown on the student and to the parents
+   FEEDBACK: [{id,sid,cls,by,byName,date:"YYYY-MM-DD",at,rating:"excellent"|"good"|"improve"|"concern",tags:[],text}] */
+const FEEDBACK=(()=>{const pick=(cls,i)=>STUDENTS.filter(s=>s.cls===cls)[i],ct=cls=>TEACHERS.find(t=>t.ct===cls)||{};
+  return [["10-A",0,"2026-12-11","excellent",["Attentive","Helpful to classmates","Takes part in class"],"Leads the group work in science very well and helps slower classmates without being asked. Keep it up."],
+    ["10-A",1,"2026-12-12","improve",["Homework not done","Distracted in class"],"Homework was not submitted three times this week. Please check the diary every evening and make sure the work is finished."],
+    ["10-A",0,"2026-11-27","good",["Punctual","Neat work"],"Comes on time every day and keeps the notebooks neat."]]
+    .map(([c,i,date,rating,tags,text],n)=>{const s=pick(c,i),t=ct(c);return s&&t.id?{id:"FB-"+(n+1),sid:s.id,cls:c,by:t.id,byName:t.n,date,at:date+"T10:00:00.000Z",rating,tags,text}:null;}).filter(Boolean);})();
+
 /* victory posts by the P.E.T: a team or individual photo shown on every portal's home page
    WINS: [{id,kind:"team"|"individual",title,event,level,pos,date,caption,sids:[],names:[],photo:fileId,by,byName,at,hidden}] */
 const WINS=[];

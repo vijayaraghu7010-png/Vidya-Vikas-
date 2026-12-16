@@ -21,6 +21,7 @@ const DATA=path.resolve((process.argv.find(x=>/^--data=/.test(x))||"").slice(7)|
 const {sapply,sdiff}=require(path.join(PUB,"js","store.js"));
 const {redact,guard,afterWrite,roleTokens,changed,needsDirector,winForFamily}=require("./rules.js");
 const {sendMail,okAddr}=require("./mail.js");
+const grammar=require("./grammar.js");
 
 const args=process.argv.slice(2);
 const PORT=+(process.env.PORT||(args.find(a=>/^--port=/.test(a))||"").split("=")[1]||8090);
@@ -317,7 +318,7 @@ function roleOf(sess){if(!sess)return "";if(sess.role==="director")return "Direc
 const AREA={TEACHERS:"Staff",OFFICE:"Staff",STUDENTS:"Students",BOARDS:"Boards",GRID:"Timetable",ASSIGN:"Subject allotment",SUBS:"Substitution",SUBS_AUTO:"Substitution",STAFF_TODAY:"Staff attendance",
   TODAY_REG:"Attendance FN",TODAY_REG_AN:"Attendance AN",HOMEWORK:"Homework",DIARY:"Class diary",SYLLABUS:"Syllabus",EXAMS:"Exams",MARKS:"Marks",LOCK:"Marks lock",REMARKS:"Report card remarks",PUBLISHED:"Results",
   CONCESSIONS:"Fee concessions",PAYMENTS:"Fee payments",PREV_DUES:"Arrears",REMINDERS:"Fee reminders",AUTOPAY:"Autopay",EXPENSES:"Expenses",FUNNEL:"Admissions",SEATS:"Admissions",ENQUIRIES:"Enquiries",APPLICATIONS:"Applications",
-  CERTS:"Certificates",WINS:"Victory posts",ACHIEVE:"Sports achievements",OD_FORMS:"On-duty forms",TC_REQ:"Transfer certificates",NOTICES:"Circulars",AUTO_RULES:"Auto messages",EVENTS:"Events",CONSENT:"Consent forms",PTM:"Parent meetings",PTM_MEET:"Parent meetings",CHATS:"Parent chat",
+  CERTS:"Certificates",WINS:"Victory posts",ACHIEVE:"Sports achievements",FEEDBACK:"Student feedback",ASSESS:"Student records",OD_FORMS:"On-duty forms",TC_REQ:"Transfer certificates",NOTICES:"Circulars",AUTO_RULES:"Auto messages",EVENTS:"Events",CONSENT:"Consent forms",PTM:"Parent meetings",PTM_MEET:"Parent meetings",CHATS:"Parent chat",
   ROUTES:"Transport",BOARDED:"Bus boarding",VISITORS:"Gate visitors",EARLY:"Early leave",HANDOVERS:"Child pickup",HEALTH:"Health",INCIDENTS:"Incidents",COUNSEL:"Counselling",LEAVE_BAL:"Leave",LEAVE_HISTORY:"Leave",
   ROSTER:"Duty roster",BOOKS:"Library",ISSUES:"Library",STOCK:"Stores",PURCHASES:"Purchases",TICKETS:"Help desk",BOOKINGS:"Room booking",HOSTEL:"Hostel",APPROVALS:"Approvals",MODULES:"Settings",CHECKLIST:"Checklist",
   ASSEMBLY:"Assembly",CAL:"Calendar",QP:"Question papers",QPAPERS:"Question papers",EXAM_TT:"Exam timetable",WORK_HANDOVERS:"Work handover",OTHER_WORKS:"Other works",OBSERVATIONS:"Observation",
@@ -687,6 +688,28 @@ async function api(req,res,url){
     hist(sess,"change","Files","Uploaded file "+name,null,ip);
     json(res,200,{id,name,size:data.length});return;
   }
+  /* grammar correction for a teacher's student feedback note (Gemini when a key is set, else the built-in fixer) */
+  if(route==="POST /api/grammar"){
+    const tok=roleTokens(sess,MEM);
+    if(!(tok.has("ci")||tok.has("principal"))){json(res,403,{error:"Only class teachers and the principal can use this."});return;}
+    const b=await body(req,8192);
+    json(res,200,await grammar.correct(String(b.text||"")));return;
+  }
+  /* Tamil version of a feedback note, made once by Gemini and kept with the note.
+     Anyone who can see the note may ask (the parent, the class teacher, the principal). */
+  if(route==="POST /api/feedback/tamil"){
+    const b=await body(req,4096),id=String(b.id||"");
+    const seen=redact("FEEDBACK",MEM.FEEDBACK||[],sess,MEM).some(e=>e.id===id);
+    const e=seen&&(MEM.FEEDBACK||[]).find(x=>x.id===id);
+    if(!e){json(res,404,{error:"This feedback is no longer there."});return;}
+    if(e.text&&(e.textTaSrc!==e.text||!e.textTa)){
+      const ta=await grammar.toTamil(e.text);
+      if(!ta){json(res,503,{error:"Tamil translation is not available right now."});return;}
+      const cur=(MEM.FEEDBACK||[]).find(x=>x.id===id);
+      if(cur&&cur.text===e.text){cur.textTa=ta;cur.textTaSrc=cur.text;save(["FEEDBACK"]);}
+    }
+    json(res,200,{data:stateFor(sess,["FEEDBACK"])});return;
+  }
   /* congratulate a victory post (tap again to take it back). Everyone who can see the post may do this, the director too. */
   if(route==="POST /api/cheer"){
     const b=await body(req,4096),w=(MEM.WINS||[]).find(x=>x.id===String(b.id||""));
@@ -733,6 +756,19 @@ async function api(req,res,url){
     hist(sess,"view","Gate register","Downloaded the gate register for "+monthName(m),null,ip);
     const body=Buffer.from(grCsv(rows),"utf8");
     res.writeHead(200,headers({"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="gate-register-${m}.csv"`,"Content-Length":body.length}));res.end(body);return;
+  }
+  /* a student's photo, shown on the record sheet: from the admission documents, or the one the class teacher added */
+  const sp=/^GET \/api\/stuphoto\/(ST\d+)$/.exec(route);
+  if(sp){
+    if(sess.role==="student"){json(res,403,{error:"Not allowed."});return;}
+    const st=(MEM.STUDENTS||[]).find(x=>x.id===sp[1]),tok=roleTokens(sess,MEM);
+    const me=sess.role==="teacher"?(MEM.TEACHERS.find(t=>t.id===sess.uid)||{}):{};
+    const may=st&&(sess.role!=="teacher"||me.ct===st.cls||tok.has("principal"));
+    const pid=may&&((((MEM.ASSESS||{})[st.id]||{}).photo||{}).id||((st.docs||{}).photo||{}).id);
+    const f=pid&&q.getFile.get(pid);
+    if(!f||!/^image\/(jpeg|png|webp)$/.test(f.type)){json(res,404,{error:"No photo."});return;}
+    res.writeHead(200,headers({"Content-Type":f.type,"Content-Length":f.size,"Cache-Control":"private, max-age=300"}));
+    res.end(Buffer.from(f.data));return;
   }
   const fm=/^GET \/api\/file\/([a-f0-9]{18})$/.exec(route);
   if(fm){

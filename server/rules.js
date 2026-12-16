@@ -67,6 +67,8 @@ function redact(name,v,sess,MEM){
       case "AUTOPAY":return v[f.fam]?{[f.fam]:v[f.fam]}:{};
       case "EARLY":return v.filter(e=>kid(e.sid));
       case "ACHIEVE":return v.filter(e=>kid(e.sid));
+      case "FEEDBACK":return v.filter(e=>kid(e.sid));
+      case "ASSESS":return {};
       case "WINS":return v.filter(w=>winForFamily(w,MEM)).map(w=>({...w,by:undefined}));
       case "CHEERS":{const mine=sess.uid+(sess.parent?":parent":":student"),o={};
         Object.entries(v||{}).forEach(([id,m])=>{const w=(MEM.WINS||[]).find(x=>x.id===id);if(!w||!winForFamily(w,MEM))return;let k=0;o[id]={};
@@ -133,6 +135,14 @@ function redact(name,v,sess,MEM){
       const o={};Object.entries(v||{}).forEach(([ym,r])=>{if(r&&r.status==="released"){const mine=(r.rows||[]).filter(x=>x.id===sess.uid);if(mine.length)o[ym]={ym,days:r.days,status:r.status,relAt:r.relAt,rows:mine};}});return o;}
     case "TBILLS":return tok.has("transport")||tok.has("accounts")||tok.has("principal")||tok.has("director")?v:[];
     case "OBSERVATIONS":return tok.has("principal")||tok.has("director")?v:v.filter(o=>o.faculty===sess.uid||o.observer===sess.uid).map(o=>o.faculty===sess.uid||o.observer===sess.uid?o:null).filter(Boolean);
+    case "ASSESS":{/* the student record sheet: the heads, HR and the admission cell see all; a class teacher sees their own class */
+      if(tok.has("principal")||tok.has("director")||tok.has("hr")||tok.has("front"))return v;
+      const me=r==="teacher"?(MEM.TEACHERS.find(t=>t.id===sess.uid)||{}):{};if(!me.ct)return {};
+      const o={};Object.keys(v||{}).forEach(id=>{const st=MEM.STUDENTS.find(x=>x.id===id);if(st&&st.cls===me.ct)o[id]=v[id];});return o;}
+    case "FEEDBACK":{/* the heads and HR see all; a class teacher sees their own class and what they wrote */
+      if(tok.has("principal")||tok.has("director")||tok.has("hr"))return v;
+      const me=r==="teacher"?(MEM.TEACHERS.find(t=>t.id===sess.uid)||{}):{};
+      return v.filter(e=>e.by===sess.uid||(me.ct&&e.cls===me.ct));}
     case "OTHER_WORKS":return tok.has("principal")||tok.has("director")?v:v.filter(o=>o.to===sess.uid);
     case "LESSON_PLANS":{/* own plans; a substitute also sees the plan for a class they cover today */
       if(tok.has("principal")||tok.has("director"))return v;
@@ -151,7 +161,7 @@ const BUS_KINDS=["driver","attendant"];
 const W={
   WORKERS:["principal","hr","transport"],SATT:["principal","hr","transport"],SATT_MONTH:["principal","hr"],PAYRUNS:["principal","accounts"],PAYPLAN:["principal","accounts"],DIR_TASKS:["principal"],
   TBILLS:["transport","accounts","principal"],FEE_PLAN:["accounts","principal"],SYS:[],OLDDATA:[],HSTL:["warden","principal","gate"],GATELOG:["gate"],GATE_REPORTS:[],
-  TEACHERS:["principal"],OFFICE:["principal"],STUDENTS:["principal","front","hr"],BOARDS:["principal"],
+  TEACHERS:["principal"],OFFICE:["principal"],STUDENTS:["principal","front","hr","ci"],BOARDS:["principal"],
   GRID:["tt"],ASSIGN:["tt","principal"],SUBS:["tt"],SUBS_AUTO:["tt"],STAFF_TODAY:["principal","hr"],
   TODAY_REG:["teacher","front","principal"],TODAY_REG_AN:["teacher","principal"],
   HOMEWORK:["teacher"],DIARY:["teacher"],SYLLABUS:["teacher","principal"],LESSON_PLANS:["teacher","principal"],PREV_PAPERS:["teacher","principal"],HALLS:["exam","principal"],HALL_ALLOC:["exam","principal"],EXAMS:["principal","exam"],
@@ -173,7 +183,7 @@ const W={
   OTHER_WORKS:["principal","teacher"],OBSERVATIONS:["principal","teacher"],
   BUS_PAPERS:["accounts","principal","transport"],VOUCHERS:["accounts","principal"],MESS:["accounts","principal"],
   FEE_REMIND_LOG:["ci","accounts","principal"],MAIL_SETUP:["principal"],SEQ:["any"],
-  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal"],SBILLS:["pet","accounts","principal"]
+  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal"],SBILLS:["pet","accounts","principal"]
 };
 const onlyAppends=ops=>ops.every(o=>o.o==="arradd"&&!(o.p||[]).length);
 const keyOf=el=>isObj(el)?el.v:el;
@@ -345,6 +355,21 @@ function guard(name,ctx){
     case "STUDENTS":{
       /* the admission cell only admits new students; their records are kept by HR (and the principal) */
       if(P||tokens.has("hr"))return null;
+      /* a class teacher corrects the personal details of their own class from the record sheet; class, seat, bus and fees stay with the office */
+      if(tokens.has("ci")&&!tokens.has("front")){
+        const me=MEM.TEACHERS.find(t=>t.id===uid)||{};
+        const OK=new Set(["name","first","gender","dob","blood","aadhaar","prevSchool","father","mother","phone","phone2","email","addr","emis","community","caste","religion","lang","fQual","fJob","mQual","mJob","idm1","idm2"]);
+        for(const c of changed(before,after)){
+          if(!c.b||!c.a)return "A class teacher can only correct the details of students already in their class.";
+          if(c.b.cls!==me.ct)return "You can edit the record only for students of your own class.";
+          for(const k of new Set([...Object.keys(c.b),...Object.keys(c.a)])){
+            if(JSON.stringify(c.b[k])===JSON.stringify(c.a[k]))continue;
+            if(!OK.has(k))return "The admission cell changes the class, roll, house, bus and other office details.";
+            if(c.a[k]!=null&&(typeof c.a[k]!=="string"||c.a[k].length>300))return "A detail is too long.";
+          }
+          if(!String(c.a.name||"").trim())return "Every student needs a name.";
+        }
+        return null;}
       for(const c of changed(before,after))if(c.b)return "Student records are kept by HR. The admission cell only admits new students.";
       return null;}
     case "HSTL":{
@@ -440,6 +465,29 @@ function guard(name,ctx){
         if(!String(x.name||"").trim()||!(+x.qty>=0)||+x.qty>10000)return "Each item needs a name and a quantity.";
         const out=(x.issues||[]).filter(i=>!i.back).reduce((a,i)=>a+(+i.qty||0),0);
         if(out+(+x.damaged||0)>+x.qty)return "More issued or damaged than the school has of "+x.name+".";}
+      return null;}
+    case "ASSESS":{
+      const me=MEM.TEACHERS.find(t=>t.id===uid)||{};
+      for(const c of changed(before,after)){
+        const st=MEM.STUDENTS.find(x=>x.id===c.id);
+        if(!st)return "Unknown student.";
+        if(!P&&st.cls!==me.ct)return "You can fill the record only for students of your own class.";
+        if(c.a&&JSON.stringify(c.a).length>20000)return "This record is too long.";
+      }
+      return null;}
+    case "FEEDBACK":{
+      const me=MEM.TEACHERS.find(t=>t.id===uid)||{};
+      for(const c of changed(before,after)){
+        if(!P&&c.b&&c.b.by!==uid)return c.a&&c.a.by===uid?"This feedback could not be saved (its number is already used). Reload the page and save it again.":"You can change only the feedback you wrote.";
+        if(!c.a)continue;
+        if(!P&&c.a.by!==uid)return "Feedback must be saved under your own name.";
+        const st=MEM.STUDENTS.find(s=>s.id===c.a.sid);
+        if(!st)return "Unknown student.";
+        if(!P&&st.cls!==me.ct)return "You can write feedback only for students of your own class.";
+        if(c.a.cls!==st.cls)return "The class on the feedback does not match the student.";
+        if(!String(c.a.text||"").trim()&&!(c.a.tags||[]).length)return "Choose a behaviour or write a note.";
+        if(String(c.a.text||"").length>2000)return "The note is too long.";
+      }
       return null;}
     case "ACHIEVE":case "OD_FORMS":{
       if(P)return null;

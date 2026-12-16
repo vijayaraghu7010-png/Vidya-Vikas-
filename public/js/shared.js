@@ -121,8 +121,9 @@ function profileHTML(id){
       ${block("Counselling notes",c.length?c.map(x=>note(x.date+" · "+x.by,esc(x.note),"purple")).join(""):`<p class="sub">No notes.</p>`)}`;}
   }
   if(t==="docs")body=table(["Document","Status","Verified"],[["Birth certificate","12 Apr 2024"],["Photographs","12 Apr 2024"],["Address proof","12 Apr 2024"],["Previous school record",s.cls.startsWith("UKG")||s.cls.startsWith("1-")?null:"15 Apr 2024"]].map(([d,v])=>`<tr><td>${d}</td><td>${v?pill("Verified","ok"):pill("Not needed","mute")}</td><td class="sub">${v||"—"}</td></tr>`),380);
+  if(t==="feedback"&&typeof fbListHTML==="function")body=fbListHTML(s.id,{drawer:true});
   return `<div class="mhd"><div class="av lg">${ini(s.name)}</div><div style="min-width:0"><h2>${esc(s.name)}</h2><p class="sub">${cl(s.cls)} · roll ${s.roll} · ${s.id}</p></div><button class="x" data-act="closeModal" aria-label="Close">✕</button></div>
-    ${subtabs("ptab",[["profile","Profile"],["parents","Parents"],["academics","Marks"],["fees","Fees"],["transport","Bus & library"],["health","Health"],["docs","Documents"]])}
+    ${subtabs("ptab",[["profile","Profile"],["parents","Parents"],["academics","Marks"],["fees","Fees"],["transport","Bus & library"],["health","Health"],["docs","Documents"]].filter(x=>!(x[0]==="fees"&&window.MONEY_OFF)).flatMap(x=>x[0]==="profile"&&typeof fbTabOK==="function"&&fbTabOK()?[x,["feedback","Feedback"]]:[x]))}
     ${body}
     <div class="row" style="margin-top:auto"><button class="btn sm" data-act="certFor" data-sid="${s.id}" data-type="Bonafide">Bonafide certificate</button>${isAdminSide()?`<button class="btn sm" data-act="startTC" data-sid="${s.id}">Start TC</button>`:""}</div>`;
 }

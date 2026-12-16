@@ -18,6 +18,11 @@ OFFICE_ROLES.front={t:"Admission cell",menu:[["Admission cell",["acnew","acfees"
 /* early leave used to stop at the front office: now the class teacher, then the principal */
 EARLY_STEPS[2]=["Principal","releases"];
 
+/* register lists (Tamil Nadu) */
+const COMMUNITIES=["OC","BC","BCM","MBC","DNC","SC","SCA","ST"];
+const RELIGIONS=["Hindu","Christian","Muslim","Jain","Sikh","Buddhist","Other"];
+const LANGS=["Tamil","Telugu","Kannada","Malayalam","Hindi","Urdu","English","Marathi","Gujarati","Bengali","Other"];
+window.REG_LISTS={COMMUNITIES,RELIGIONS,LANGS};
 /* ---------- documents ---------- */
 const DOCS=[["aadhaar","Aadhaar card"],["birth","Birth certificate"],["mark10","10th mark sheet"],["tc","Transfer certificate (old school)"],["photo","Photo"]];
 const DOC_NAME=Object.fromEntries(DOCS);
@@ -129,18 +134,28 @@ function stuFields(s,{isNew}){
     ${F("dob","Date of birth",dobToIso(s.dob)," type='date' required")}
     <div class="field"><label for="ac-cls">Class</label><select id="ac-cls" name="cls"${isNew?` data-chg="acClsPick"`:""}>${opts(CLASSES.map(x=>[x,cl(x)+" · "+(boardOf(x)==="CBSE"?"CBSE":"State Board")]),c)}</select></div>
     <div class="field"><label for="ac-blood">Blood group</label><select id="ac-blood" name="blood">${opts([["","Not known"],...BLOODS],s.blood&&s.blood!=="—"?s.blood:"")}</select></div>
-    ${F("aadhaar","Aadhaar number",s.aadhaar&&!/^not/i.test(s.aadhaar)?s.aadhaar:""," inputmode='numeric' maxlength='14' placeholder='12 digits'")}
+    ${/^X/i.test(s.aadhaar||"")?F("aadhaar","Aadhaar number","",` inputmode='numeric' maxlength='14' placeholder='On file: ${esc(s.aadhaar)} · type 12 digits to replace'`):F("aadhaar","Aadhaar number",s.aadhaar&&!/^not/i.test(s.aadhaar)?s.aadhaar:""," inputmode='numeric' maxlength='14' placeholder='12 digits'")}
     ${F("prevSchool","Previous school",s.prevSchool)}
     <div class="field"><span class="flabel">Seat</span><label class="ec-opt ec-opt-in"><input type="checkbox" name="rte"${s.rte?" checked":""}><span><b>RTE seat</b><small>no fees</small></span></label></div>
+    <div class="field full ad-sec-h"><b>For the school register</b></div>
+    ${F("emis","EMIS number",s.emis," inputmode='numeric' maxlength='20' placeholder='Tamil Nadu EMIS ID'")}
+    <div class="field"><label for="ac-community">Community</label><select id="ac-community" name="community">${opts([["","Choose"],...COMMUNITIES.map(x=>[x,x])],s.community||"")}</select></div>
+    ${F("caste","Caste",s.caste," maxlength='60'")}
+    <div class="field"><label for="ac-religion">Religion</label><select id="ac-religion" name="religion">${opts([["","Choose"],...RELIGIONS.map(x=>[x,x])],s.religion||"")}</select></div>
+    <div class="field"><label for="ac-lang">Mother tongue</label><select id="ac-lang" name="lang">${opts([["","Choose"],...LANGS.map(x=>[x,x])],s.lang||"")}</select></div>
+    ${F("idm1","Identification mark 1",s.idm1," maxlength='80' placeholder='e.g. A mole on the right cheek'","")}
+    ${F("idm2","Identification mark 2",s.idm2," maxlength='80'")}
     <div class="field full ad-sec-h"><b>Parents</b></div>
     ${F("father","Father's name",s.father&&s.father!=="—"?s.father:"")}${F("mother","Mother's name",s.mother&&s.mother!=="—"?s.mother:"")}
+    ${F("fQual","Father's qualification",s.fQual," maxlength='60' placeholder='e.g. B.Com'")}${F("fJob","Father's occupation",s.fJob," maxlength='60'")}
+    ${F("mQual","Mother's qualification",s.mQual," maxlength='60'")}${F("mJob","Mother's occupation",s.mJob," maxlength='60'")}
     ${F("phone","Parent's phone",s.phone," inputmode='tel' required placeholder='+91'")}${F("phone2","Other phone",s.phone2&&s.phone2!==s.phone?s.phone2:""," inputmode='tel'")}
     ${F("email","Parent's email",s.email," type='email'")}${F("addr","Home address",s.addr,"",true)}
     <div class="field full ad-sec-h"><b>Hostel</b></div>
-    <label class="field full ac-hostel"><input type="checkbox" name="hostel"${s.hostel?" checked":""}> <span><b>Hostel student</b> <small>Stays in the school hostel. The warden gives the room; the hostel fee is added to every term's bill. Hostel students don't use the school bus.</small></span></label>
+    <label class="field full ac-hostel"><input type="checkbox" name="hostel"${s.hostel?" checked":""}> <span><b>Hostel student</b> <small>Stays in the school hostel. The warden gives the room. Hostel students don't use the school bus.</small></span></label>
     <div class="field full ad-sec-h"><b>School bus</b></div>
-    <div class="field"><label for="ac-route">Route</label><select id="ac-route" name="route">${opts([["","Own transport"],...ROUTES.map(r=>[r.id,r.id+" · "+String(r.bus.split("·")[1]||r.bus).trim()])],s.route||"")}</select></div>
-    <div class="field"><label for="ac-stop">Stop number</label><input id="ac-stop" name="stop" type="number" min="1" max="20" value="${s.route?(+s.stop||0)+1:""}" placeholder="1 = first stop"></div>`;
+    <div class="field full"><label for="ac-route">Route</label><select id="ac-route" name="route">${opts([["","Own transport"],...ROUTES.map(r=>[r.id,r.id+" · "+String(r.bus.split("·")[1]||r.bus).trim()])],s.route||"")}</select></div>
+    <input type="hidden" name="stop" value="${s.route?(+s.stop||0)+1:""}">`;
 }
 function docInputs(c){return `<div class="field full ad-sec-h"><b>Documents</b> <span class="sub">${SENIOR(c)?"Class 11 and 12: Aadhaar, birth certificate and 10th mark sheet":"Aadhaar and birth certificate"} · photo or PDF, up to 5 MB each</span></div>
   ${[...needDocs(c),"tc","photo"].map(k=>`<div class="field"><label for="ac-d-${k}">${DOC_NAME[k]}${needDocs(c).includes(k)?"":" (optional)"}</label><input id="ac-d-${k}" type="file" name="doc_${k}" accept="${k==="photo"?"image/*":"image/*,application/pdf"}"></div>`).join("")}`;}
@@ -167,9 +182,10 @@ function checkStu(d){
 const digits=p=>String(p||"").replace(/\D/g,"").slice(-10);
 function applyStu(s,d){
   const stops=d.route?(ROUTES.find(r=>r.id===d.route)||{stops:[]}).stops.length:0;
-  Object.assign(s,{name:String(d.name).trim().replace(/\s+/g," "),gender:d.gender==="F"?"F":"M",dob:isoToDob(d.dob),blood:d.blood||"—",aadhaar:d.aadhaar?String(d.aadhaar).replace(/\s/g,""):"Not collected",
+  Object.assign(s,{name:String(d.name).trim().replace(/\s+/g," "),gender:d.gender==="F"?"F":"M",dob:isoToDob(d.dob),blood:d.blood||"—",aadhaar:d.aadhaar?String(d.aadhaar).replace(/\s/g,""):/^X/i.test(s.aadhaar||"")?s.aadhaar:"Not collected",
     prevSchool:String(d.prevSchool||"").trim(),rte:!!d.rte,father:String(d.father||"").trim()||"—",mother:String(d.mother||"").trim()||"—",phone:String(d.phone).trim(),phone2:String(d.phone2||"").trim()||String(d.phone).trim(),
     email:String(d.email||"").trim(),addr:String(d.addr||"").trim(),route:d.route&&!d.hostel?d.route:null,stop:d.route&&!d.hostel?Math.max(0,Math.min(stops-1,(parseInt(d.stop,10)||1)-1)):null,hostel:!!d.hostel});
+  ["emis","community","caste","religion","lang","idm1","idm2","fQual","fJob","mQual","mJob"].forEach(k=>{const v=String(d[k]||"").trim().slice(0,80);if(v)s[k]=v;else delete s[k];});
   s.first=s.name.split(" ")[0];
 }
 FORM.acAdmit=async(d,f)=>{

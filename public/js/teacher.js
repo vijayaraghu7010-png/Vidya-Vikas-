@@ -165,8 +165,9 @@ PAGES.tclass={name:"My class",icon:"students",mod:"core",title:()=>me().ct?"My c
       body=`<div class="row"><div class="field"><label for="ui-trs">Student</label><select id="ui-trs" data-set="trs">${opts(list.map(s=>[s.id,s.roll+". "+s.name+(REMARKS[s.id]?" ✓":"")]),sid)}</select></div><span class="sub" style="align-self:center">${Object.keys(REMARKS).filter(k=>sById(k).cls===c).length} of ${list.length} remarks edited</span></div>${reportCard(sById(sid),{edit:true})}`;}
     if(t==="chat"){const sid=list.some(s=>s.id===S.ui.tcs)?S.ui.tcs:list[0].id;
       body=`<div class="row"><div class="field"><label for="ui-tcs">Parent of</label><select id="ui-tcs" data-set="tcs">${opts(list.map(s=>[s.id,s.name+((CHATS[s.id]||[]).length?" · "+(CHATS[s.id]||[]).length+" messages":"")]),sid)}</select></div></div>${chatBox(sid,"teacher")}`;}
+    if(t==="feedback"&&typeof fbTeacherHTML==="function")body=fbTeacherHTML(c,list);
     const n=APPROVALS.filter(a=>canAct(a)).length;
-    return `${subtabs("tctab",[["list","Students"],["approve","Approvals"+(n?" ("+n+")":"")],["remarks","Report card remarks"],["chat","Parent messages"]])}${body}`;
+    return `${subtabs("tctab",[["list","Students"],["approve","Approvals"+(n?" ("+n+")":"")],["feedback","Student feedback"],["remarks","Report card remarks"],["chat","Parent messages"]])}${body}`;
   }};
 function chatBox(sid,side){
   const th=CHATS[sid]||[],s=sById(sid),ct=STAFF.find(x=>x.ct===s.cls);

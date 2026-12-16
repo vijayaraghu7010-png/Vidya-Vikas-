@@ -16,3 +16,6 @@ node_modules/
 .env.*
 .vercel/
 *.log
+
+# Gemini API key for the grammar fix (never in git)
+gemini.key

@@ -166,6 +166,20 @@ STUDENTS.forEach(s=>{s.fam="FAM-"+s.id.slice(2);});
 /* roll numbers go in alphabetical order within each class */
 STUDENTS.sort((a,b)=>CLASSES.indexOf(a.cls)-CLASSES.indexOf(b.cls)||a.name.localeCompare(b.name));
 CLASSES.forEach(c=>STUDENTS.filter(s=>s.cls===c).forEach((s,i)=>{s.roll=i+1;}));
+/* register details from the admission form (v54): sample values for the demo, with their own random stream */
+(()=>{const COM=[["BC","Vanniyar"],["BC","Mudaliar"],["MBC","Vanniyakula Kshatriya"],["OC","Brahmin"],["BC","Naidu"],["SC","Adi Dravidar"],["BCM","Labbai"],["BC","Chettiar"],["MBC","Maravar"],["BC","Nadar"],["OC","Pillai"],["ST","Malayali"]];
+  const LG=["Tamil","Tamil","Tamil","Tamil","Telugu","Tamil","Malayalam","Tamil","Kannada","Tamil","Urdu","Hindi"];
+  const QF=["B.Com","B.E.","M.A.","Diploma","B.Sc.","12th Std","M.B.A.","B.A.","10th Std","M.Sc.","B.Ed.","ITI"],JF=["Business","Engineer","Bank officer","Farmer","Teacher","Driver","Shop owner","IT professional","Electrician","Govt. employee"],JM=["Home maker","Teacher","Nurse","Home maker","Tailor","Bank clerk","Home maker","Software engineer","Home maker","Doctor"];
+  const IDM=["A mole on the right cheek","A mole on the left hand","A scar on the forehead","A scar on the right knee","A black mole on the neck","A birthmark on the left arm","A scar near the left eyebrow","A mole on the chin"];
+  const STR=["12, Gandhi Street","45, Anna Nagar 2nd Street","7, Kamarajar Salai","19/3, Bharathi Street","88, Nehru Nagar","3, Periyar Road","56, Vivekananda Street","21, Temple Street"],AREA=["Tambaram","Chromepet","Pallavaram","Guduvanchery","Urapakkam","Vandalur","Perungalathur"];
+  const PREV=["St. Mary's Matric School","Govt. Primary School, Tambaram","Little Flower Nursery","Sri Vidya Mandir","Holy Cross Matric School","Kendriya Vidyalaya"];
+  STUDENTS.forEach((s,i)=>{const r=rng(s.id+"rec"),p=a=>a[Math.floor(r()*a.length)];const c=COM[i%COM.length];
+    Object.assign(s,{emis:"3"+String(Math.floor(1e15+r()*8.9e15)).slice(0,15),community:c[0],caste:c[1],religion:c[0]==="BCM"?"Muslim":r()<.12?"Christian":"Hindu",lang:LG[i%LG.length],
+      idm1:IDM[i%IDM.length],idm2:IDM[(i+3)%IDM.length]});
+    /* brothers and sisters share parents and home */
+    const f=rng(s.fam+"par"),q=a=>a[Math.floor(f()*a.length)];
+    Object.assign(s,{fQual:q(QF),fJob:q(JF),mQual:q(QF),mJob:q(JM),addr:q(STR)+", "+q(AREA)+", Chennai 6000"+(40+Math.floor(f()*60))});
+    if(!s.prevSchool&&!s.cls.startsWith("UKG")&&!s.cls.startsWith("1-"))s.prevSchool=p(PREV);});})();
 const byName=(a,b)=>a.name.localeCompare(b.name);
 STUDENTS.forEach(s=>{
   const r=rng(s.id+"pk");
