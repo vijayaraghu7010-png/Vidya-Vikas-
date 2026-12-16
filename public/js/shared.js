@@ -14,12 +14,12 @@ const visibleNotices=st=>NOTICES.filter(n=>["All parents","Everyone","Faculty an
 
 /* ---------- student table ---------- */
 function studentTable(list,showClass=true){
-  const rows=list.map(s=>{const f=feeOf(s);return `<tr data-student="${s.id}" tabindex="0">
+  const rows=list.map(s=>{return `<tr data-student="${s.id}" tabindex="0">
     <td><div class="cell"><span class="av">${ini(s.name)}</span><div><b>${esc(s.name)}</b><div class="sub">${s.id}${s.rte?" · RTE":""}</div></div></div></td>
     ${showClass?`<td>${s.cls}</td>`:""}<td class="num">${s.roll}</td>
     <td>${attPill(s.att)}</td><td class="num">${term1Pct(s)}%</td><td>${pill(grade(term1Pct(s)),term1Pct(s)>=71?"ok":term1Pct(s)>=41?"warn":"bad")}</td>
-    <td>${pill(f.status,f.overdue?"bad":f.upcoming?"warn":"ok")}</td><td class="sub">${s.route?s.route:"Own"}</td></tr>`;});
-  return table(["Student",...(showClass?["Class"]:[]),"#Roll","Attendance","#Term 1","Grade","Fees","Bus"],rows,showClass?860:800);
+<td class="sub">${s.route?s.route:"Own"}</td></tr>`;});
+  return table(["Student",...(showClass?["Class"]:[]),"#Roll","Attendance","#Term 1","Grade","Bus"],rows,showClass?780:720);
 }
 
 /* ---------- timetable ---------- */

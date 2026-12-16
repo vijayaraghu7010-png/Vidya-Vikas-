@@ -29,10 +29,6 @@ const SET=[
    D.STUDENTS.forEach(s=>{const f=(D.TODAY_REG||{})[s.cls]||{},a=(D.TODAY_REG_AN||{})[s.cls]||{};const t=m=>({P:"Present",A:"Absent",L:"Late"})[m]||"";
      rows.push([s.cls,s.roll,s.id,s.name,f.marked?t((f.marks||{})[s.id]):"Not marked",a.marked?t((a.marks||{})[s.id]):"Not marked",s.att!=null?s.att+"%":""]);});
    return {cols:["Class","Roll","Adm. no.","Name","Forenoon","Afternoon","Attendance this term"],rows};}],
- ["fees","Fee receipts","Every payment received",D=>{const sn=sNames(D);return {cols:["Receipt","Adm. no.","Name","Class","Term","Amount","Date","Paid by","From old software"],
-   rows:(D.PAYMENTS||[]).map(p=>[p.rc,p.sid,(sn[p.sid]||{}).name||"",(sn[p.sid]||{}).cls||"",p.term,p.amount,p.date,p.mode,yes(p.src==="old data")])};}],
- ["dues","Fee dues","For each student: the year's fees, paid and balance",D=>({cols:["Adm. no.","Name","Class","Year's fees","Paid","Balance","Status"],
-   rows:D.STUDENTS.map(s=>{let total=0,st="";try{total=billsOf(s).reduce((a,b)=>a+b.amount,0);}catch(e){}const paid=(D.PAYMENTS||[]).filter(p=>p.sid===s.id).reduce((a,p)=>a+(+p.amount||0),0);st=total-paid>0?"Due":"Paid up";return [s.id,s.name,s.cls,total,paid,total-paid,st];})})],
  ["marks","Marks","Every student's marks in every exam and subject",D=>{const sn=sNames(D),rows=[],ex=Object.fromEntries((D.EXAMS||[]).map(e=>[e.id,e.name||e.id]));
    Object.entries(D.MARKS||{}).forEach(([sid,es])=>Object.entries(es||{}).forEach(([e,subs])=>Object.entries(subs||{}).forEach(([sub,m])=>{if(m!=null&&m!=="")rows.push([sid,(sn[sid]||{}).name||"",(sn[sid]||{}).cls||"",ex[e]||e,sub,m]);})));
    return {cols:["Adm. no.","Name","Class","Exam","Subject","Marks"],rows};}],
@@ -65,7 +61,7 @@ PAGES.hdata={name:"All data",icon:"clip",mod:"core",title:"All data",sub:"Downlo
   view(){
     if(!HR())return page(note("HR only","This page is for HR and the principal.","red"));
     const n=S.ui.hdN||{};
-    return page(`<div class="card hd-all"><div><b>Everything in one Excel file</b><div class="sub">${SET.length} sheets: students, staff, attendance, fees, marks, hostel, gate, timetable and more</div></div>
+    return page(`<div class="card hd-all"><div><b>Everything in one Excel file</b><div class="sub">${SET.length} sheets: students, staff, attendance, marks, hostel, gate, timetable and more</div></div>
         <button class="btn primary" data-act="hdAll"${S.ui.hdBusy?" disabled":""}>${S.ui.hdBusy?"Preparing…":"Download everything"}</button></div>
       <div class="hd-grid">${SET.map(([k,t,d])=>`<div class="card hd-item"><div class="grow"><b>${esc(t)}</b><small>${esc(d)}</small>${n[k]!=null?`<small class="hd-n">${n[k]} rows</small>`:""}</div><button class="btn sm" data-act="hdOne" data-k="${k}">Download</button></div>`).join("")}</div>
       ${note("What is in the files","The files open in Excel or Google Sheets. They hold the full records of the school, so keep them safe and don't share them outside the office. Salary data (pay lists and staff pay), passwords, logins, and confidential health and counselling notes are never included. Every download is written in History.","amber")}`);

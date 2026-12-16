@@ -226,10 +226,10 @@ function workerForm(w,kinds){
     <div class="field"><label for="w-j">Joined</label><input id="w-j" name="joined" value="${esc(w?w.joined:"")}" placeholder="e.g. Jun 2024"></div>
     ${kinds.includes("driver")?`<div class="field"><label for="w-l">Driving licence no.</label><input id="w-l" name="licence" value="${esc(w?w.licence||"":"")}"></div><div class="field"><label for="w-lt">Licence valid till</label><input id="w-lt" name="licTill" value="${esc(w?w.licTill||"":"")}" placeholder="e.g. 11 Sep 2028"></div>
       <div class="field"><label for="w-r">Vehicle</label><select id="w-r" name="route">${opts([["","Not given yet"],...ROUTES.map(r=>[r.id,r.id+" · "+r.bus])],w?w.route||"":"")}</select></div>`:""}
-    <div class="field"><label for="w-c">Con. pay a month (₹)</label><input id="w-c" name="con" type="number" min="0" step="50" value="${p.con||""}" required></div>
-    <div class="field"><label for="w-cs">Cash pay a month (₹)</label><input id="w-cs" name="cash" type="number" min="0" step="50" value="${p.cash||""}"></div>
-    <div class="field"><label for="w-pf">PF number</label><input id="w-pf" name="pfNo" value="${esc(p.pfNo)}"></div>
-    <div class="field full"><span class="flabel">Deductions</span><div class="checks"><label><input type="checkbox" name="epf"${p.epf?" checked":""}> EPF 12%</label><label><input type="checkbox" name="esi"${p.esi?" checked":""}> ESI 0.75%</label>${w?`<label><input type="checkbox" name="left"${w.left?" checked":""}> Has left (no more salary)</label>`:""}</div></div>
+    <div class="field"${window.MONEY_OFF?" hidden":""}><label for="w-c">Con. pay a month (₹)</label><input id="w-c" name="con" type="number" min="0" step="50" value="${p.con||(window.MONEY_OFF?0:"")}"${window.MONEY_OFF?"":" required"}></div>
+    <div class="field"${window.MONEY_OFF?" hidden":""}><label for="w-cs">Cash pay a month (₹)</label><input id="w-cs" name="cash" type="number" min="0" step="50" value="${p.cash||""}"></div>
+    <div class="field"${window.MONEY_OFF?" hidden":""}><label for="w-pf">PF number</label><input id="w-pf" name="pfNo" value="${esc(p.pfNo)}"></div>
+    <div class="field full"><span class="flabel">${window.MONEY_OFF?"Status":"Deductions"}</span><div class="checks"><label${window.MONEY_OFF?" hidden":""}><input type="checkbox" name="epf"${p.epf?" checked":""}> EPF 12%</label><label${window.MONEY_OFF?" hidden":""}><input type="checkbox" name="esi"${p.esi?" checked":""}> ESI 0.75%</label>${w?`<label><input type="checkbox" name="left"${w.left?" checked":""}> Has left (no more salary)</label>`:""}</div></div>
     <div class="field full"><button class="btn primary">${w?"Save":"Add"}</button></div></form>`;
 }
 window.vvWorkerForm=workerForm;

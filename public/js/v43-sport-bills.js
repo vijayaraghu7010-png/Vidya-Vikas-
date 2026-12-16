@@ -25,7 +25,7 @@ if(PAGES.petitems){const oldView=PAGES.petitems.view;
   PAGES.petitems.view=function(){
     const t=tab("piT","items")==="bills"?"bills":"items",pend=SBILLS.filter(b=>b.status==="pending").length,toStock=SBILLS.filter(b=>b.status==="paid"&&!b.stocked).length;
     const tabs=`<div class="seg ad-seg">${[["items","Items"],["bills","Bill requests"]].map(([k,l])=>`<button class="segbtn${t===k?" on":""}" data-ui="piT:${k}" aria-pressed="${t===k}">${l}${k==="bills"&&(pend||toStock)?` <small>${pend+toStock}</small>`:""}</button>`).join("")}</div>`;
-    return page(tabs+(t==="bills"?billsView():itemsView()));
+    return page(itemsView());   /* bill requests removed with the money features */
   };}
 function itemsView(){
   const sp=tab("piS","all"),q=nrm(tab("piQ",""));

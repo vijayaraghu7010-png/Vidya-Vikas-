@@ -76,7 +76,7 @@ const GROUP={hire:"people",leave:"people",feeplan:"fees",concession:"fees",payro
 const GROUP_NAME={people:"People",fees:"Fees",money:"Money",other:"Other"};
 const GCOL={people:"var(--vz3)",fees:"var(--vz2)",money:"var(--vz1)",other:"var(--vz-mute)"};
 const groupOf=a=>GROUP[a.type]||"other";
-const waiting=()=>APPROVALS.filter(a=>a.status!=="done"&&a.chain[a.step]==="director");
+const waiting=()=>APPROVALS.filter(a=>a.status!=="done"&&a.chain[a.step]==="director"&&!(window.isMoneyAp&&isMoneyAp(a)));
 function amountOf(a){const d=a.data||{};if(a.type==="payroll")return +d.net||0;if(a.type==="hire")return +d.basic||0;
   if(a.type==="purchase"){const p=PURCHASES.find(x=>x.id===d.pr);return p?+p.amount||0:0;}if(a.type==="feeplan")return (+d.after||0)-(+d.before||0);return +d.amount||0;}
 
@@ -97,8 +97,8 @@ const dash={name:"Home",icon:"home",mod:"core",title:"Home",sub:"",
     return `<div class="dv">
       ${kpis([kpi("Students",studs().length.toLocaleString("en-IN"),clsList().length+" classes"),
         kpi("Present today",at.P+at.A+at.L?P1(at.rate):"—",at.un?at.un+" not marked":"all classes marked",at.rate&&at.rate<90?"bad":""),
-        kpi("Fees in",billed?P1(paid/billed*100):"—",short(paid)+" of "+short(billed)),
-        kpi("Waiting for you",dec.length,dec.length?short(decMoney)+" in requests":"all clear",dec.length?"hi":"")])}
+        (()=>{const all=TEACHERS.length+(typeof OFFICE!=="undefined"?OFFICE.length:0),away=Object.values(STAFF_TODAY||{}).filter(x=>x.state!=="Late").length;return kpi("Staff in today",(all-away)+" of "+all,away?away+" away":"everyone in");})(),
+        kpi("Waiting for you",dec.length,dec.length?"decisions to make":"all clear",dec.length?"hi":"")])}
       <div class="dv-g2">
         ${card("Decisions",dec.length?`<div class="dv-list">${dec.slice(0,4).map(a=>`<button type="button" class="dv-li" data-act="apView" data-id="${a.id}"><span class="dv-tag t-${groupOf(a)}">${esc(GROUP_NAME[groupOf(a)])}</span><span class="grow">${esc(a.title)}</span>${amountOf(a)?`<b>${short(amountOf(a))}</b>`:""}</button>`).join("")}</div>
           <button class="dv-more" data-act="goPage" data-go2="dirapprovals">Open all ${dec.length} →</button>`:empty("✓ All clear"),{right:dec.length?`<span class="dv-n">${dec.length}</span>`:""})}
@@ -107,11 +107,10 @@ const dash={name:"Home",icon:"home",mod:"core",title:"Home",sub:"",
       <div class="dv-g2">
         ${card(ex?"Results · "+esc(ex.name):"Results",ex?`<div class="dv-mini">${kpi("Average",P1(avg))}${kpi("Passed",P1(pass))}${kpi("Failed",R.rows.filter(r=>r.fails.length).length,"",R.rows.some(r=>r.fails.length)?"bad":"")}</div>
           ${V.donut(gradeParts(R.rows),{label:"Grades",center:R.rows.length,sub:"students",table:false})}`:empty("No marks yet"),{right:`<button class="dv-link" data-act="goPage" data-go2="dresults">Open →</button>`})}
-        ${card("Spending · 6 months",V.bars(mo.map(m=>({k:monLabel(m),v:sum(SP.filter(x=>YM(x.d)===m).map(x=>x.amt))})),{fmt:inr,short,label:"Spending by month",kLabel:"Month",vLabel:"Spent",hiLast:true}),{right:`<span class="dv-r">${short(thisM)} this month</span>`})}
+        ${card("Admissions",V.hbars(FUNNEL.map(([k,v])=>({k,v})),{fmt:x=>x.toLocaleString("en-IN"),label:"Admissions funnel",vLabel:"Families"}),{right:`<button class="dv-link" data-act="goPage" data-go2="dadmit">Open →</button>`})}
       </div>
       <div class="dv-g2">
         ${card("Tasks for the principal",T.length?`<div class="dv-list">${openT.slice(0,4).map(taskLine).join("")||empty("✓ All done")}</div>`:empty("No tasks given"),{right:`<button class="dv-link" data-act="goPage" data-go2="dtasks">${openT.length} open →</button>`})}
-        ${card("Admissions",V.hbars(FUNNEL.map(([k,v])=>({k,v})),{fmt:x=>x.toLocaleString("en-IN"),label:"Admissions funnel",vLabel:"Families"}),{right:`<button class="dv-link" data-act="goPage" data-go2="dadmit">Open →</button>`})}
       </div></div>`;}};
 /* a student who fails any subject counts as failed; the rest by overall grade */
 function gradeParts(rows){const okR=rows.filter(r=>!r.fails.length),g=x=>okR.filter(r=>x.includes(r.g)).length;
@@ -257,7 +256,7 @@ const decView=function(){
   const money=sum(W.filter(a=>GROUP[a.type]==="money").map(amountOf));
   const appr=done.filter(a=>a.result==="Approved").length;
   return `<div class="dv">
-    ${kpis([kpi("Waiting",W.length,"",W.length?"hi":""),kpi("Money asked",short(money)),kpi("On the way",next.length),kpi("Decided",done.length,done.length?Math.round(appr/done.length*100)+"% approved":"")])}
+    ${kpis([kpi("Waiting",W.length,"",W.length?"hi":""),kpi("On the way",next.length),kpi("Decided",done.length,done.length?Math.round(appr/done.length*100)+"% approved":"")])}
     ${W.length?card("",V.split(["people","fees","money","other"].map(g=>({k:GROUP_NAME[g],v:cnt(g),c:GCOL[g]})).filter(x=>x.v),{label:"Waiting by kind"})):""}
     ${chips("dvDt",[["wait",`Waiting (${W.length})`],["next",`On the way (${next.length})`],["done","Decided"]],"wait")}
     ${t==="wait"?`${W.length?chips("dvDg",[["all","All"],...["people","fees","money","other"].filter(cnt).map(g=>[g,GROUP_NAME[g]+" "+cnt(g)])],"all"):""}

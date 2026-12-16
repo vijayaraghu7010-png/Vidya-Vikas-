@@ -150,7 +150,7 @@ const famSess=s=>s.role==="student";
 const idleOf=s=>Math.min(IDLE,Math.max(5,+(famSess(s)?SYSV().famMins:SYSV().staffMins)||60)*60e3);
 /* who may still use the ERP while the admin has it closed for maintenance */
 const maintOk=s=>s.role==="principal"||s.role==="director"||(s.role==="office"&&s.okey==="admin");
-const NO_PORTAL=["librarian","nurse"]; /* portals removed: these staff stay on record but have no login */
+const NO_PORTAL=["librarian","nurse","accounts"]; /* portals removed: these staff stay on record but have no login */
 function findUser(tab,user){
   const u=String(user||"").trim().toUpperCase();
   if(tab==="director")return u==="DIRECTOR"?{role:"director",uid:"director",kind:"director"}:null;
@@ -454,7 +454,7 @@ function grCsv(rows){const q=v=>{const s=String(v==null?"":v);return /[",\n]/.te
   return "\ufeff"+[GR_COLS.map(c=>c[1]).join(","),...rows.map(r=>GR_COLS.map(([k])=>q(k==="kind"?KIND_T[r.kind]||r.kind:r[k])).join(","))].join("\r\n");}
 function housekeep(){
   try{gateArchive();}catch(e){console.error("gate register:",e.message);}
-  try{AUTO_PAY_AT=Date.now();autoPayroll();}catch(e){console.error("salary autopilot:",e.message);}
+  /* salary autopilot off: money features removed (16 Dec 2026) */
   const S=SYSV(),day=864e5,now=Date.now();
   try{const n=binQ.old.run(now-Math.max(1,+S.binDays||30)*day).changes;if(n)hist(null,"security","Deleted items","Emptied "+n+" item(s) older than "+(+S.binDays||30)+" days from the bin",null,"server","Server");}catch(e){}
   let files=[];try{files=fs.readdirSync(BACKUPS).filter(f=>/^erp-[\d-]+\.db$/.test(f)).map(f=>({f,at:fs.statSync(path.join(BACKUPS,f)).mtimeMs})).sort((a,b)=>b.at-a.at);}catch(e){}
@@ -483,7 +483,7 @@ async function api(req,res,url){
     if(tooMany(ip)){json(res,429,{error:"Too many wrong tries. Wait 10 minutes and try again."});return;}
     const b=await body(req,4096);
     const u0=findUser(b.tab,b.user),pw=String(b.password||"");
-    if(u0&&u0.noPortal){json(res,403,{error:"The librarian and counsellor portals have been removed. Ask the admin."});return;}
+    if(u0&&u0.noPortal){json(res,403,{error:"This portal has been removed. Ask the admin."});return;}
     const u=u0;
     let ok=false,parent=false;
     if(u){
@@ -635,7 +635,7 @@ async function api(req,res,url){
     json(res,404,{error:"Unknown admin request."});return;
   }
   if(route==="POST /api/sync"){
-    if(process.env.VERCEL)autoPayrollSoon();   /* no hourly timer on Vercel: run the salary autopilot at most every 10 minutes */
+    /* salary autopilot off: money features removed */   /* no hourly timer on Vercel: run the salary autopilot at most every 10 minutes */
     const b=await body(req,3*1024*1024);
     const changes=b.changes||{},touched=[],rejected={};
     const tokens=roleTokens(sess,MEM);

@@ -528,10 +528,10 @@ ACT.ettDecide=d=>{
       ["Director","Everything, view only: dashboard, reports, accounts, transport, attendance, timetable, results, observation, staff, circulars","director / director123"],
       ["Principal","Dashboard, approvals, academics, staff and duties, accounts, circulars, safety, settings","principal / principal123"],
       ["Faculty","My day, schedule, homework, marks, question paper, syllabus, timetable, exam timetable, observation, other works, circulars, leave","EMP-xxx / teacher123"],
-      ["+ Class in-charge","Attendance (FN/AN), my class, fee reminders, class circular, parent meetings","given by the principal"],
+      ["+ Class in-charge","Attendance (FN/AN), my class, class circular, parent meetings","given by the principal"],
       ["+ Timetable in-charge","Timetable (edit), substitution and work handover","EMP-104"],["+ Exam timetable in-charge","Exam timetable","EMP-109"],["+ Observer","Classroom observation","EMP-181, EMP-118"],
-      ["Parent","Home, attendance, homework, results, exam timetable, fees, bus, circulars, meetings, pickup, chat","ST24037 / parent123"],["Student","My day, timetable, exam timetable, homework, results, library, circulars","ST24082 / student123"],
-      ["Office","Admission cell EMP-210, accountant EMP-215, exam coordinator EMP-220, HR EMP-225, transport EMP-235, gate EMP-240, stores EMP-255","office123"]
+      ["Parent","Home, attendance, homework, results, exam timetable, bus, circulars, meetings, pickup, chat","ST24037 / parent123"],["Student","My day, timetable, exam timetable, homework, results, library, circulars","ST24082 / student123"],
+      ["Office","Admission cell EMP-210, exam coordinator EMP-220, HR EMP-225, transport EMP-235, gate EMP-240, stores EMP-255","office123"]
     ].map(r=>`<tr><td><b>${r[0]}</b></td><td class="wrap">${r[1]}</td><td class="mono">${r[2]}</td></tr>`),900)+note("No vice-principal","Requests and leave go straight to the principal. Duties are added to a faculty's own login, not given as separate logins.","teal");
     if(t==="boards")return tabsOnly+table(["Class","Board","#Students","Class in-charge"],CLASSES.map(c=>`<tr><td><b>${cl(c)}</b></td><td><select aria-label="Board for ${c}" data-chg="boardOfSet" data-c="${c}"${S.role!=="principal"?" disabled":""}>${opts(["Matric","CBSE"],boardOf(c))}</select></td><td class="num">${STUDENTS.filter(s=>s.cls===c).length}</td><td>${tname((STAFF.find(x=>x.ct===c)||{}).id)}</td></tr>`),620)+note("Fees follow the board",`CBSE classes pay ${inr(BOARD_FEE.CBSE)} more tuition each term. Changing a class's board changes its fee bills.`,"amber");
     const M=MAIL_SETUP;

@@ -132,7 +132,7 @@ PAGES.staff={name:"Staff",icon:"staff",mod:"staff",title:"Staff, leave and payro
       body=`${note("Training hours","CBSE asks each teacher to complete 50 hours of training in a year. Hours are recorded as sessions are attended.","orange")}
         ${card(hbars(TEACHERS.map(x=>({label:x.n,value:x.train,max:TRAINING_TARGET,show:x.train+" / "+TRAINING_TARGET+" h",tone:x.train>=TRAINING_TARGET?"green":x.train>=30?"orange":"red"})),true))}`;
     }
-    return `${subtabs("sftab",[["records","Staff records"],["leave","Attendance and leave"],["payroll","Payroll"],["duty","Duty roster"],["training","Training hours"]])}${body}`;
+    return `${subtabs("sftab",[["records","Staff records"],["leave","Attendance and leave"],["duty","Duty roster"],["training","Training hours"]])}${body}`;
   }};
 ACT.openPay=()=>{S.ui.payview=true;audit("Opened payroll register","Locked");toast("Opened. Your view is recorded");render(true);};
 ACT.runPayroll=()=>{audit("Ran December payroll","Locked");toast("December payroll calculated · payslips ready for "+STAFF.length+" staff");};
@@ -206,7 +206,6 @@ PAGES.reports={name:"Reports",icon:"chart",mod:"core",title:"Reports",sub:"Ready
     const groups=[
       ["Attendance",[["Daily attendance by class","att-daily"],["Students below 75%","att-low"]]],
       ["Exams",[["Half-yearly marks list","exam-hy"],["Pass percentage and weak subjects","exam-analysis"]]],
-      ["Fees",[["Collection by day and mode","fee-mode"],["Dues by class","fee-dues"],["Concessions given","fee-conc"]]],
       ["Staff",[["Staff list with certificate expiry","staff-list"],["Leave register","staff-leave"]]],
       ["Government and board",[["UDISE+ enrolment by grade and gender","udise"],["Board disclosure: staff and ratio","disclosure"]]]
     ];

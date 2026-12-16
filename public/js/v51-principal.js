@@ -80,7 +80,7 @@ function decisions(){
   return out.sort((a,b)=>(b.late-a.late)||(b.own-a.own)||(a.rank-b.rank));
 }
 const mine=()=>decisions().filter(d=>d.own);
-const withDirector=()=>APPROVALS.filter(a=>a.status!=="done"&&a.chain[a.step]==="director");
+const withDirector=()=>APPROVALS.filter(a=>a.status!=="done"&&a.chain[a.step]==="director"&&!(window.isMoneyAp&&isMoneyAp(a)));
 
 /* one decision as a row */
 function decRow(d,o={}){
@@ -137,24 +137,12 @@ function depts(){
     if(tet.length)I.push({lvl:tet.some(x=>daysFrom(x.tetTill)<0)?"bad":"warn",t:`${L(tet.length,"teaching certificate")} (TET/CTET) ending soon`,s:tet.slice(0,3).map(x=>x.n).join(", ")});
     if(away>3)I.push({lvl:"warn",t:`${away} staff away today`,s:"Check class cover"});
     return {head:(all-away)+" of "+all,sub:`in today${late?" · "+late+" late":""}`,issues:I};});
-  add("fees","Fees",()=>{const T=(TERMS||[]).find(t=>!t.past)||TERMS[TERMS.length-1];
-    const b=sum(st.map(s=>safe(()=>termBill(s,T.id),0))),c=sum(st.map(s=>safe(()=>termPaid(s,T.id),0))),p=pct(c,b);
-    const owing=st.filter(s=>safe(()=>arrearsTotal(s),0)>0),arrears=sum(owing.map(s=>arrearsTotal(s))),I=[];
-    if(owing.length)I.push({lvl:owing.length>st.length*.1?"bad":"warn",t:`${L(owing.length,"student")} owe past-term fees`,s:inr(arrears)+" outstanding"});
-    return {head:p+"%",sub:`${T.name} collected · due ${String(T.due||"").replace(/ \d{4}$/,"")}`,issues:I};});
-  add("accsal","Salary",()=>{const runs=Object.values(PAYRUNS||{}).sort((a,b)=>a.ym<b.ym?1:-1),r=runs[0],I=[];
-    if(!r)return {head:"—",sub:"no pay run yet",issues:[]};
-    const nm=MON[+r.ym.slice(5,7)-1]+" "+r.ym.slice(0,4),st2={approval:"With the director",released:"Paid",draft:"Being prepared",held:"On hold"}[r.status]||r.status;
-    if(r.status==="held")I.push({lvl:"warn",t:`${nm} salary is on hold`,s:"Open Salary to see why"});
-    return {head:st2,sub:nm+" salary",issues:I};});
   add("transport","Transport",()=>{const I=[];let bad=0,soon=0;
     arr(G("BUS_PAPERS")).forEach(p=>{const r=arr(G("ROUTES")).find(x=>x.id===p.id),bus=r?r.bus:p.id,gone=[],near=[];
       [["fc","fitness"],["ins","insurance"],["tax","road tax"],["permit","permit"]].forEach(([k,l])=>{const n=safe(()=>daysFrom(p[k]),null);if(n==null)return;if(n<0)gone.push(l);else if(n<=30)near.push(l+" in "+n+" days");});
       if(gone.length){bad++;I.push({lvl:"bad",t:`${bus}: ${gone.join(", ")} expired`,s:"Must not run until renewed"});}
       else if(near.length){soon++;I.push({lvl:"warn",t:`${bus}: papers ending`,s:near.join(", ")});}});
     arr(G("WORKERS")).filter(w=>w.kind==="driver"&&!w.left).forEach(w=>{const n=safe(()=>daysFrom(w.licTill),null);if(n!=null&&n<=30)I.push({lvl:n<0?"bad":"warn",t:`Driver ${w.n}: licence ${n<0?"expired":"ends in "+n+" days"}`,s:""});});
-    const bills=arr(G("TBILLS")).filter(b=>b.status==="pending");
-    if(bills.length)I.push({lvl:"info",t:`${L(bills.length,"bus bill")} waiting to be paid`,s:inr(sum(bills.map(b=>+b.amount||0)))});
     const n=arr(G("ROUTES")).length;
     return {head:bad?bad+" expired":soon?soon+" due soon":"Papers valid",sub:`bus papers · ${L(n,"route")}`,issues:I};});
   add("hsum","Hostel",()=>{const H=G("HSTL")||{},out=arr(H.outpass),now=out.filter(o=>o.status==="out"),wait=out.filter(o=>o.status==="pending"),I=[];
@@ -329,8 +317,6 @@ window.boardCompare=function(){
   const rows=[
     ["Students",A.students,B.students,null,x=>x.toLocaleString("en-IN"),(x,o)=>`${o.classes} classes`],
     ["Present today",A.att,B.att,100,pc,(x,o)=>o.un?o.un+" not marked":"all marked"],
-    ["Fees collected (year)",A.fees,B.fees,100,pc,(x,o)=>(typeof lakh==="function"?lakh(o.paid):inr(o.paid))+" in"],
-    ["Owe past-term fees",A.owing,B.owing,null,x=>String(x),()=>"students"],
     [A.ex?"Passed "+A.ex.name:"Passed last exam",A.pass,B.pass,100,pc,(x,o)=>o.avg!=null?"average "+o.avg+"%":""],
     ["Syllabus taught",A.syl,B.syl,100,pc,()=>"of the year"]];
   const bar=(v,max,o)=>max&&v!=null?`<span class="pc-bb"><i style="width:${Math.max(2,Math.min(100,v))}%"></i></span>`:"";
@@ -367,7 +353,7 @@ PAGES.approvals.view=function(){
     <p class="sub">You accepted these. The director gives the final answer; you see the result here.</p>
     ${dir.length?dir.map(a=>`<article class="pc-dec" data-g="${GRP[a.type]||"staff"}"><span class="pc-gbar"></span><div class="pc-dec-m"><div class="pc-dec-t"><span class="pc-type">${esc(typeName(a.type))}</span>${a.late?`<span class="pc-late">Past time limit</span>`:""}</div><b class="pc-dec-h">${esc(a.title)}</b><span class="pc-dec-d">${safe(()=>apDetail(a),"")}</span><small class="pc-dec-s">Raised ${esc(a.raised||"")} · ${esc(a.sla||"")}</small></div><div class="pc-dec-a"><button class="btn sm ghost" data-act="pcView" data-id="${a.id}">Details</button></div></article>`).join(""):`<div class="pc-clear"><b>Nothing is with the director.</b></div>`}
     </section></div>`;
-  if(v==="done"){const done=APPROVALS.filter(a=>a.status==="done").slice(0,30);
+  if(v==="done"){const done=APPROVALS.filter(a=>a.status==="done"&&!(window.isMoneyAp&&isMoneyAp(a))).slice(0,30);
     return `<div class="pc">${head}<section class="pc-card"><header><h3>Decided</h3><span class="pc-count">${done.length}</span></header>
     ${done.length?done.map(a=>`<div class="pc-line"><span class="grow"><b>${esc(a.title)}</b><small>${esc(a.id)} · ${esc(typeName(a.type))} · by ${esc(a.doneBy||"—")}</small></span>${pill(a.result,a.result==="Approved"?"ok":"bad")}</div>`).join(""):`<div class="sub">Nothing decided yet.</div>`}</section></div>`;}
   const f=tab("pcf","all");

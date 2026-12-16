@@ -87,7 +87,7 @@ function needsDirector(type,data){
 }
 
 /* ---------- director: approvals ---------- */
-const forDirector=()=>APPROVALS.filter(a=>a.status!=="done"&&a.chain[a.step]==="director");
+const forDirector=()=>APPROVALS.filter(a=>a.status!=="done"&&a.chain[a.step]==="director"&&!(window.isMoneyAp&&isMoneyAp(a)));
 function apFacts(a){
   const d=a.data||{},rows=[["Request",esc(a.id)+" · "+(APPROVAL_TYPES[a.type]||a.type)],["Raised by",esc(nameOf(a.by))+" · "+esc(a.raised||"")]];
   if(a.type==="hire")rows.push(["Name",esc(d.n)],["Post",d.kind==="office"?esc((OFFICE_ROLES[d.okey]||{}).t||"Office"):"Faculty · "+esc((d.subs||[]).join(", "))],["Qualification",esc(d.qual||"—")],["Experience",(+d.exp||0)+" years"],["Monthly basic pay",inr(+d.basic||0)],["Joins",esc(d.joined||"—")],...(d.tet?[["Teacher eligibility",esc(d.tet)+(d.tetTill?" · till "+esc(d.tetTill):"")]]:[]),...(d.reason?[["Why",esc(d.reason)]]:[]));

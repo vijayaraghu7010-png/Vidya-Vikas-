@@ -150,9 +150,9 @@ PAGES.acnew={name:"New admission",icon:"cap",mod:"core",title:"New admission",su
     const termFee=f.tuition+(P.board[boardOf(c)]||0);
     return page(`<div class="grid split ac-new"><div>${card(`<form data-form="acAdmit" class="formgrid">${stuFields({cls:c},{isNew:true})}${docInputs(c)}
         <div class="field full"><button class="btn primary">Admit student</button></div></form>`,"sheet")}</div>
-      <div>${block("Fees for "+cl(c),card(`<div class="rows"><div><span>Board</span><b>${boardOf(c)==="CBSE"?"CBSE":"State Board"}</b></div><div><span>Tuition each term</span><b>${inr(termFee)}</b></div><div><span>Books and activity (once)</span><b>${inr(f.books+f.activity)}</b></div><div><span>Admission fee (once)</span><b>${inr(P.admission)}</b></div><div><span>School bus each term</span><b>${inr(P.transport)}</b></div><div><span>Hostel each term (hostel students)</span><b>${inr(+P.hostel||0)}</b></div><div><span>Joins in</span><b>${esc((TERMS.find(t=>t.id===curTerm())||{}).name||"")}</b></div></div>`),"from the fee structure")}
+      <div>
         ${block("Seats in "+cl(c),card(`<div class="rows"><div><span>Students now</span><b>${STUDENTS.filter(s=>s.cls===c).length}</b></div><div><span>Class teacher</span><b>${esc((TEACHERS.find(t=>t.ct===c)||{}).n||"not given")}</b></div></div>`))}
-        ${note("Brother or sister already here?","If the parent's phone number matches a student already in the school, the new student joins the same family: one fee account, one parent login, and the sibling discount.","blue")}</div></div>`);
+        ${note("Brother or sister already here?","If the parent's phone number matches a student already in the school, the new student joins the same family with one parent login.","blue")}</div></div>`);
   }};
 ACT.acClsPick=(d,el)=>{S.ui.acCls=el.value;render(true);};
 function checkStu(d){

@@ -375,7 +375,7 @@ const ENQUIRIES=[
   {id:"ENQ-1314",child:"Rudra Joshi",parent:"Mr. Kunal Joshi",phone:"+91 90080 77213",grade:"Grade 1",source:"Referral",date:"29 Nov",follow:"6 Dec",status:"Applied"},
   {id:"ENQ-1313",child:"Ahana Sen",parent:"Mrs. Ritu Sen",phone:"+91 95380 66001",grade:"Grade 2",source:"Website",date:"28 Nov",follow:"—",status:"Closed"}
 ];
-const APP_STAGES=["Applied","Documents checked","Offer sent","Fee paid","Admitted"];
+const APP_STAGES=["Applied","Documents checked","Offer sent","Seat confirmed","Admitted"];
 const DOCS=[["birth","Birth certificate"],["photo","Photographs"],["address","Address proof"],["prev","Previous school record"]];
 const APPLICATIONS=[
   {id:"APP-0412",child:"Rudra Joshi",dob:"14-06-2021",grade:"Grade 1",cls:"1-A",parent:"Mr. Kunal Joshi",phone:"+91 90080 77213",stage:0,docs:{birth:true,photo:true,address:true,prev:false},rte:false,age:"5 y 5 m · fits Grade 1"},
