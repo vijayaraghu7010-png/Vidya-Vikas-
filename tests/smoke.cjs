@@ -11,7 +11,7 @@ const LOGINS=[["director","director","director123"],["principal","principal","pr
     const ctx=await b.createBrowserContext();const p=await ctx.newPage();const errs=[];
     p.on("pageerror",e=>errs.push(e.message));p.on("console",m=>{if(m.type()==="error")errs.push(m.text());});p.on("response",r=>{if(r.status()>=400)errs.push(r.status()+" "+r.url());});
     await p.goto(BASE+(tab==="examcell"?"/examcell":""),{waitUntil:"load",timeout:60000});
-    if(tab!=="examcell")await p.click(`[data-tab="${tab}"]`);await p.type("#lu",user);await p.type("#lp",pw);
+    if(tab!=="examcell"){await p.waitForSelector(`[data-tab="${tab}"]`,{timeout:30000});await p.click(`[data-tab="${tab}"]`);}await p.waitForSelector("#lu",{timeout:30000});await p.type("#lu",user);await p.type("#lp",pw);
     await Promise.all([p.click("#loginBtn"),new Promise(r=>setTimeout(r,1500))]);
     const ok=await p.$(".shell, .rail, nav");
     const pages=await p.$$eval("nav [data-go]",l=>[...new Set(l.map(x=>x.dataset.go))]).catch(()=>[]);
