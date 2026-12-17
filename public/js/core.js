@@ -503,7 +503,8 @@ function myPhoto(){
   return PHOTOS[k];
 }
 const PHOTOS={};
-const canPhoto=()=>!(S.role==="student"&&!S.parent);
+/* 17 Dec 2026: profile photo upload removed from every portal */
+const canPhoto=()=>false;
 function meAv(name,cls){const p=myPhoto();return p?`<img class="${cls} hasimg" src="${p}" alt="">`:`<span class="${cls}">${ini(name)}</span>`;}
 ACT.photoPick=(d,el)=>{
   const f=el.files&&el.files[0];el.value="";
