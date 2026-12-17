@@ -89,11 +89,11 @@ function popup(){
   let i=Math.max(0,P.findIndex(r=>r.id===S.ui.arCur));const r=P[i];S.ui.arCur=r.id;
   const nav=P.length>1?`<div class="ar-nav"><button class="btn sm" data-act="arGo" data-d="-1"${i?"":" disabled"} aria-label="Previous admission">‹</button><span>${i+1} of ${P.length}</span><button class="btn sm" data-act="arGo" data-d="1"${i<P.length-1?"":" disabled"} aria-label="Next admission">›</button></div>`:"";
   const rej=S.ui.arRej===r.id,rm=isRm(r);
-  return modalFrame(rm?"Remove a student? Your confirmation is needed":"New admission for your approval",`${nav}${rm?rmSheet(r):sheet(r)}
+  return modalFrame(isMv(r)?"Move a student? Your confirmation is needed":rm?"Remove a student? Your confirmation is needed":"New admission for your approval",`${nav}${rm?rmSheet(r):sheet(r)}
     ${rej?`<form class="ar-rej" data-form="arRejSave"><input type="hidden" name="id" value="${r.id}"><div class="field"><label for="ar-why">${rm?"Why the student stays (the class in-charge sees this)":"Reason for rejecting (Reception sees this)"}</label><textarea id="ar-why" name="why" rows="2" required maxlength="300" placeholder="${rm?"e.g. Meet the parents first":"e.g. No seat in this class, documents not right"}"></textarea></div>
-      <div class="row ar-btns"><button type="button" class="btn" data-act="arRejNo">Back</button><button class="btn danger">${rm?"Keep the student":"Reject the admission"}</button></div></form>`:""}`,
+      <div class="row ar-btns"><button type="button" class="btn" data-act="arRejNo">Back</button><button class="btn danger">${isMv(r)?"Don't move":rm?"Keep the student":"Reject the admission"}</button></div></form>`:""}`,
     {sub:P.length>1?P.length+" requests are waiting":"Check the details and decide",
-     actions:rej?"":rm?`<div class="ar-btns"><button class="btn" data-act="arLater">Later</button><button class="btn" data-act="arRej" data-id="${r.id}">Keep the student</button><button class="btn danger" data-act="arRmYes" data-id="${r.id}">Confirm removal</button></div>`
+     actions:rej?"":rm?`<div class="ar-btns"><button class="btn" data-act="arLater">Later</button><button class="btn" data-act="arRej" data-id="${r.id}">${isMv(r)?"Don't move":"Keep the student"}</button><button class="btn ${isMv(r)?"primary":"danger"}" data-act="arRmYes" data-id="${r.id}">${isMv(r)?"Confirm move":"Confirm removal"}</button></div>`
        :`<div class="ar-btns"><button class="btn" data-act="arLater">Later</button><button class="btn danger-ghost" data-act="arRej" data-id="${r.id}">Reject</button><button class="btn primary" data-act="arYes" data-id="${r.id}">Approve and admit</button></div>`});
 }
 const show=()=>{S.ui.arRej=null;openModal(popup,{wide:true});};
@@ -106,7 +106,7 @@ ACT.arRejNo=()=>{S.ui.arRej=null;render(true);};
 const next=()=>{S.ui.arRej=null;const P=pend();if(P.length){S.ui.arCur=P[0].id;render(true);}else closeModal();};
 FORM.arRejSave=d=>{if(!isP())return;const r=L().find(x=>x.id===d.id);if(!r||r.status!=="pending")return;const why=String(d.why||"").trim();if(!why){toast("Write the reason");return;}
   Object.assign(r,{status:"rejected",note:why.slice(0,300),decidedBy:S.user.id,decidedAt:nowTxt()});
-  if(isRm(r)){audit("Kept "+r.name+" ("+r.sid+") in "+r.cls+": "+why,"Staff only");toast(r.name+" stays in "+r.cls+" · the class in-charge is told");}
+  if(isRm(r)){audit((isMv(r)?"Did not move ":"Kept ")+r.name+" ("+r.sid+") in "+r.cls+": "+why,"Staff only");toast(r.name+" stays in "+r.cls+" · the class in-charge is told");}
   else{audit("Rejected the admission of "+r.d.name+" ("+clsTxt(r.d.cls)+"): "+why,"Staff only");toast("Admission rejected · "+(r.kind==="admit"?"the class in-charge":"Reception")+" is told");}if(typeof queueFlush==="function")queueFlush();next();};
 ACT.arYes=async d=>{if(!isP())return;const r=L().find(x=>x.id===d.id);if(!r||r.status!=="pending")return;
   const V=A(),dd={...r.d},dob=V.isoToDob?V.isoToDob(dd.dob):dd.dob;
@@ -136,32 +136,48 @@ const SEEN=new Set();
 {const c0=closeModal;closeModal=function(){if(isP()&&S.overlay&&S.overlay.fn===popup)pend().forEach(r=>SEEN.add(r.id));return c0.apply(this,arguments);};}
 
 /* a banner on the principal's Admissions page and Decisions page to open it again */
-const banner=()=>{const P=pend(),n=P.length,rmN=P.filter(isRm).length,adN=n-rmN;return n?`<div class="ar-banner"><div><b>${[adN?adN+" new admission"+(adN>1?"s":""):"",rmN?rmN+" student removal"+(rmN>1?"s":""):""].filter(Boolean).join(" and ")} waiting for you</b><span>${adN?"Admissions come with the admission sheet and documents. ":""}${rmN?"Removals are asked by the class in-charge with the reason.":""}</span></div><button class="btn primary" data-act="arOpen">Review now</button></div>`:"";};
+const banner=()=>{const P=pend(),n=P.length,rmN=P.filter(isRm).length,adN=n-rmN;return n?`<div class="ar-banner"><div><b>${[adN?adN+" new admission"+(adN>1?"s":""):"",rmN?rmN+" student removal or move"+(rmN>1?"s":""):""].filter(Boolean).join(" and ")} waiting for you</b><span>${adN?"Admissions come with the admission sheet and documents. ":""}${rmN?"Removals are asked by the class in-charge with the reason.":""}</span></div><button class="btn primary" data-act="arOpen">Review now</button></div>`:"";};
 ["admissions","approvals","students"].forEach(id=>{const P=PAGES[id];if(!P)return;const v=P.view;P.view=function(){const h=v.apply(this,arguments);return isP()?banner()+h:h;};});
 /* ---------- 3 · class in-charge: remove a student (the principal confirms) and admit a new child (the principal approves) ---------- */
 const CTc=()=>S.role==="teacher"&&typeof me==="function"&&me()&&me().ct;
-const isRm=r=>r.kind==="remove";
+const isRm=r=>r.kind==="remove"||r.kind==="move";const isMv=r=>r.kind==="move";
+const WHYMV=["Section change asked by the parents","Change of group (subjects)","Change of board (CBSE / State board)","Moved to another class","Other"];
 const WHY=["Left the school","Transfer certificate (TC) taken","Moved to another town","Long absence, not coming back","Other"];
 if(PAGES.tclass){const v=PAGES.tclass.view;PAGES.tclass.view=function(){let h=v.apply(this,arguments);if(!CTc()||(S.ui.tctab&&S.ui.tctab!=="list"))return h;
-  h=h.replace(/<button type="button" class="btn primary" data-act="ctAdd">\+ Add a student<\/button>/,`<div class="ar-ctb"><button type="button" class="btn" data-act="rmOpen">− Remove a student</button><button type="button" class="btn primary" data-act="ctAdd">+ Add a student</button></div>`);
+  h=h.replace(/<button type="button" class="btn primary" data-act="ctAdd">\+ Add a student<\/button>/,`<div class="ar-ctb"><button type="button" class="btn" data-act="rmOpen">− Remove or move a student</button><button type="button" class="btn primary" data-act="ctAdd">+ Add a student</button></div>`);
   const mine=L().filter(r=>r.by===S.user.id).slice(0,6);
   if(!mine.length)return h;
   const i=h.indexOf("</div>",h.indexOf('class="ct-addbar"'));
-  const list=`<section class="block ar-sent"><h2>Sent to the principal <small>${mine.filter(r=>r.status==="pending").length} waiting</small></h2><ul class="ar-list">${mine.map(r=>{const t=isRm(r)?({pending:["Waiting for the principal","warn"],approved:["Removed","ok"],rejected:["Kept in the class","bad"]})[r.status]:T[r.status];
-    return `<li><div><b>${isRm(r)?"Remove ":"Admit "}${esc(isRm(r)?r.name:r.d.name)}</b><span>${isRm(r)?esc(r.reason)+" · ":""}sent ${esc(r.at)}</span>${r.status==="rejected"&&r.note?`<span class="ar-why">Principal: ${esc(r.note)}</span>`:""}${!isRm(r)&&r.sid?`<span>Admission number <b class="mono">${esc(r.sid)}</b></span>`:""}</div>${pill((t||[r.status])[0],(t||[0,"mute"])[1])}</li>`;}).join("")}</ul></section>`;
+  const list=`<section class="block ar-sent"><h2>Sent to the principal <small>${mine.filter(r=>r.status==="pending").length} waiting</small></h2><ul class="ar-list">${mine.map(r=>{const t=isRm(r)?({pending:["Waiting for the principal","warn"],approved:[isMv(r)?"Moved to "+r.to:"Removed","ok"],rejected:["Kept in the class","bad"]})[r.status]:T[r.status];
+    return `<li><div><b>${isMv(r)?"Move ":isRm(r)?"Remove ":"Admit "}${esc(isRm(r)?r.name:r.d.name)}${isMv(r)?" to "+esc(r.to):""}</b><span>${isRm(r)?esc(r.reason)+" · ":""}sent ${esc(r.at)}</span>${r.status==="rejected"&&r.note?`<span class="ar-why">Principal: ${esc(r.note)}</span>`:""}${!isRm(r)&&r.sid?`<span>Admission number <b class="mono">${esc(r.sid)}</b></span>`:""}</div>${pill((t||[r.status])[0],(t||[0,"mute"])[1])}</li>`;}).join("")}</ul></section>`;
   /* after the whole add bar */
   const end=h.indexOf("</div>",h.indexOf('class="ar-ctb"'));const close=end>0?h.indexOf("</div>",end+6):-1;
   return close>0?h.slice(0,close+6)+list+h.slice(close+6):list+h;};}
 ACT.rmOpen=()=>{if(!CTc())return;const c=me().ct,kids=STUDENTS.filter(s=>s.cls===c).sort((a,b)=>(+a.roll||0)-(+b.roll||0));
   const waiting=new Set(pend().filter(isRm).map(r=>r.sid));
-  openModal(()=>modalFrame("Remove a student from "+esc(c),`<form data-form="rmSend" class="formgrid">
+  const others=[...CLASSES].filter(x=>x!==c).sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
+  const gr=x=>String(x).split("-")[0],bd=x=>(typeof boardOf==="function"&&boardOf(x)==="CBSE")?"CBSE":"State board";
+  const same=others.filter(x=>gr(x)===gr(c)),rest=others.filter(x=>gr(x)!==gr(c));
+  const oc=x=>`<option value="${x}">${esc(cl(x))} · ${bd(x)} · ${STUDENTS.filter(s=>s.cls===x).length} students</option>`;
+  openModal(()=>modalFrame("Remove or move a student · "+esc(c),`<form data-form="rmSend" class="formgrid rm-form">
+    <div class="field full"><span class="flabel">What should happen?</span><div class="rm-mode">
+      <label><input type="radio" name="mode" value="remove" checked><span><b>Remove from the school</b><small>Left, TC taken, moved town</small></span></label>
+      <label><input type="radio" name="mode" value="move"><span><b>Move to another section or class</b><small>Stays in the school</small></span></label></div></div>
     <div class="field full"><label for="rm-s">Student</label><select id="rm-s" name="sid" required><option value="">Choose the student</option>${kids.map(s=>`<option value="${s.id}"${waiting.has(s.id)?" disabled":""}>${esc(s.roll)}. ${esc(s.name)} · ${s.id}${waiting.has(s.id)?" (already sent)":""}</option>`).join("")}</select></div>
-    <div class="field full"><label for="rm-w">Reason</label><select id="rm-w" name="reason" required>${opts(WHY.map(x=>[x,x]),WHY[0])}</select></div>
+    <div class="field full rm-only-mv"><label for="rm-to">Move to</label><select id="rm-to" name="to"><option value="">Choose the section or class</option>${same.length?`<optgroup label="Other sections of ${esc(cl(c).replace(/-.*/,""))}">${same.map(oc).join("")}</optgroup>`:""}<optgroup label="Other classes">${rest.map(oc).join("")}</optgroup></select></div>
+    <div class="field full rm-only-rm"><label for="rm-w">Reason</label><select id="rm-w" name="reason">${opts(WHY.map(x=>[x,x]),WHY[0])}</select></div>
+    <div class="field full rm-only-mv"><label for="rm-wm">Reason</label><select id="rm-wm" name="reasonMv">${opts(WHYMV.map(x=>[x,x]),WHYMV[0])}</select></div>
     <div class="field full"><label for="rm-n">Note for the principal</label><textarea id="rm-n" name="note" rows="2" maxlength="300" placeholder="e.g. Father transferred to Chennai, parents met on 2 Dec"></textarea></div>
-    <p class="sub full">The student stays in your class until the principal confirms. Then they leave every class list and are kept in the former students' records.</p>
+    <p class="sub full rm-only-rm">The student stays in your class until the principal confirms. Then they leave every class list and are kept in the former students' records.</p>
+    <p class="sub full rm-only-mv">The student stays in your class until the principal confirms. Then they move with all their marks and records, and get the next roll number there.</p>
     <div class="field full asc-btns"><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn danger">Send to the principal</button></div></form>`));};
 FORM.rmSend=d=>{if(!CTc())return;const c=me().ct,s=STUDENTS.find(x=>x.id===d.sid&&x.cls===c);if(!s){toast("Choose the student");return;}
   if(pend().some(r=>isRm(r)&&r.sid===s.id)){toast(s.name+" is already waiting for the principal");return;}
+  if(d.mode==="move"){const to=d.to;if(!to||!CLASSES.includes(to)||to===c){toast("Choose the section or class to move to");return;}
+    const why=WHYMV.includes(d.reasonMv)?d.reasonMv:"Other";
+    ADM_REQ.unshift({id:"AR-"+Date.now().toString(36).toUpperCase(),kind:"move",status:"pending",by:S.user.id,byName:S.user.n||"",at:nowTxt(),sid:s.id,name:s.name,cls:c,roll:s.roll,to,reason:why,note:String(d.note||"").trim().slice(0,300),d:{}});
+    audit("Asked the principal to move "+s.name+" ("+s.id+") from "+c+" to "+to+": "+why,"Staff only");
+    closeModal();toast("Sent to the principal · "+s.name+" stays in "+c+" until confirmed");save();return;}
   ADM_REQ.unshift({id:"AR-"+Date.now().toString(36).toUpperCase(),kind:"remove",status:"pending",by:S.user.id,byName:S.user.n||"",at:nowTxt(),sid:s.id,name:s.name,cls:c,roll:s.roll,reason:WHY.includes(d.reason)?d.reason:"Other",note:String(d.note||"").trim().slice(0,300),d:{}});
   audit("Asked the principal to remove "+s.name+" ("+s.id+") from "+c+": "+d.reason,"Staff only");
   closeModal();toast("Sent to the principal · "+s.name+" stays in "+c+" until confirmed");save();};
@@ -179,8 +195,9 @@ function rmSheet(r){
   const EXm=new Map((EXAMS||[]).map(e=>[e.id,e]));let t=0,n=0;Object.entries(MARKS[r.sid]||{}).forEach(([e,subs])=>{const E=EXm.get(e);if(!E)return;Object.values(subs||{}).forEach(v=>{if(v!=null&&v!==""&&!isNaN(+v)){t+=+v*100/(E.max||100);n++;}});});
   const fb=(typeof FEEDBACK!=="undefined"?FEEDBACK:[]).filter(f=>f.sid===r.sid).length;
   return `<div class="ar-sheet">
-    <div class="ar-top ar-rm"><span class="ar-av" aria-hidden="true">${esc(ini(r.name||"?"))}</span><div><b>${esc(r.name)}</b><span>${esc(cl(r.cls))} · roll ${esc(r.roll)} · ${esc(r.sid)}</span><small>Asked by ${esc(r.byName||staffName(r.by))} (class in-charge) · ${esc(r.at)}</small></div></div>
-    <div class="ar-reason"><b>${esc(r.reason)}</b>${r.note?`<p>${esc(r.note)}</p>`:""}</div>
+    <div class="ar-top${isMv(r)?" ar-mv":" ar-rm"}"><span class="ar-av" aria-hidden="true">${esc(ini(r.name||"?"))}</span><div><b>${esc(r.name)}</b><span>${esc(cl(r.cls))} · roll ${esc(r.roll)} · ${esc(r.sid)}</span><small>Asked by ${esc(r.byName||staffName(r.by))} (class in-charge) · ${esc(r.at)}</small></div></div>
+    ${isMv(r)?`<div class="ar-move"><span>${esc(cl(r.cls))}</span><i aria-hidden="true">→</i><span><b>${esc(cl(r.to))}</b> · ${(typeof boardOf==="function"&&boardOf(r.to)==="CBSE")?"CBSE":"State board"} · ${STUDENTS.filter(x=>x.cls===r.to).length} students now</span></div>`:""}
+    <div class="ar-reason${isMv(r)?" mv":""}"><b>${esc(r.reason)}</b>${r.note?`<p>${esc(r.note)}</p>`:""}</div>
     ${s.id?`<div class="ar-cols">
       <div><h3>Student</h3><div class="rows">${row("Class",esc(cl(s.cls)))}${row("Joined",esc(s.joined||"—"))}${row("Date of birth",esc(s.dob||"—"))}${row("Hostel",s.hostel?"Yes":"No")}${row("School bus",s.route&&!s.hostel?esc(s.route):"No")}</div></div>
       <div><h3>Parents</h3><div class="rows">${row("Father",esc(s.father||"—"))}${row("Mother",esc(s.mother||"—"))}${row("Phone",esc(s.phone||"—"))}</div></div>
@@ -188,6 +205,14 @@ function rmSheet(r){
       :note("Already gone","This student is no longer in the school list.","blue")}</div>`;
 }
 ACT.arRmYes=d=>{if(!isP())return;const r=L().find(x=>x.id===d.id);if(!r||r.status!=="pending")return;
+  if(isMv(r)){const s=STUDENTS.find(x=>x.id===r.sid);if(!s){toast("This student is no longer in the school");return;}
+    if(!CLASSES.includes(r.to)){toast(r.to+" is not a class any more");return;}
+    const from=s.cls;s.cls=r.to;s.roll=Math.max(0,...STUDENTS.filter(x=>x.cls===r.to&&x.id!==s.id).map(x=>+x.roll||0))+1;
+    if(typeof SENIOR==="function"&&!SENIOR(r.to))delete s.group;
+    Object.assign(r,{status:"approved",decidedBy:S.user.id,decidedAt:nowTxt()});
+    audit("Moved "+s.name+" ("+s.id+") from "+from+" to "+r.to+": "+r.reason+" (asked by "+(r.byName||staffName(r.by))+")","Staff only");
+    toast(s.name+" moved to "+r.to+" · roll "+s.roll);try{deriveAll();}catch(e){}
+    if(typeof queueFlush==="function")queueFlush();next();return;}
   const i=STUDENTS.findIndex(s=>s.id===r.sid);
   if(i>=0){const s=STUDENTS[i];
     if(typeof ALUMNI!=="undefined")ALUMNI.push(Object.assign(JSON.parse(JSON.stringify(s)),{marks:JSON.parse(JSON.stringify(MARKS[s.id]||{})),left:{y:SCHOOL.year,at:nowTxt(),why:r.reason+(r.note?" · "+r.note:""),by:S.user.id,askedBy:r.by}}));

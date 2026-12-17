@@ -476,8 +476,10 @@ function guard(name,ctx){
       if((after||[]).length<(before||[]).length)return "Admission requests can't be deleted.";
       for(const a of after||[]){const b=bm.get(a.id);
         if(!b){if(a.status!=="pending"||a.by!==uid)return "A new admission goes to the principal as waiting.";if(JSON.stringify(a).length>40000)return "The admission is too long.";
-          if(a.kind==="remove"){const me=(MEM.TEACHERS||[]).find(t=>t.id===uid)||{},st=(MEM.STUDENTS||[]).find(x=>x.id===a.sid);
-            if(!tokens.has("ci")||!st||st.cls!==me.ct)return "A class in-charge asks to remove only a student of their own class.";}
+          if(a.kind==="remove"||a.kind==="move"){const me=(MEM.TEACHERS||[]).find(t=>t.id===uid)||{},st=(MEM.STUDENTS||[]).find(x=>x.id===a.sid);
+            if(!tokens.has("ci")||!st||st.cls!==me.ct)return "A class in-charge asks only about a student of their own class.";
+            if(a.kind==="move"){const secs=MEM.SECTIONS||{added:[]},known=new Set([...Object.keys(MEM.BOARDS||{}),...(secs.added||[]).map(x=>x.id)]);
+              if(!known.has(String(a.to))||a.to===me.ct)return "Choose another class or section to move to.";}}
           else if(!tokens.has("front")&&tokens.has("ci")&&String((a.d||{}).cls)!==String(((MEM.TEACHERS||[]).find(t=>t.id===uid)||{}).ct))return "A class in-charge sends admissions only for their own class.";
           continue;}
         if(JSON.stringify(a)===JSON.stringify(b))continue;

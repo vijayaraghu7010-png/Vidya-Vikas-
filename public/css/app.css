@@ -4045,3 +4045,15 @@ table.hc-month td.hc-p{color:#16a34a}
 @media (max-width:640px){.as-head{flex-direction:column;align-items:stretch}.as-acts{display:grid;grid-template-columns:1fr 1fr}.as-acts .btn.primary{grid-column:1/-1;order:-1}
   .as-row{grid-template-columns:1fr auto;padding:12px}.as-role{grid-column:1/-1;grid-row:2;padding-left:49px}.as-con{grid-column:1/-1;grid-row:3;padding-left:49px}.as-ed{grid-column:2;grid-row:1}}
 .hf-pw .btn{width:auto;flex:none}.hf-pw input{min-width:120px}
+/* v65 · remove or move */
+.rm-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rm-mode label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line,#d0d5dd);border-radius:12px;padding:10px 12px;cursor:pointer}
+.rm-mode label span{display:flex;flex-direction:column}.rm-mode small{color:var(--mute,#667085);font-size:12px}
+.rm-mode label:has(input:checked){border-color:var(--accent,#4d6b2f);background:color-mix(in srgb,var(--accent,#4d6b2f) 8%,transparent)}
+.rm-form:not(:has(input[name="mode"][value="move"]:checked)) .rm-only-mv{display:none}
+.rm-form:has(input[name="mode"][value="move"]:checked) .rm-only-rm{display:none}
+.rm-form:has(input[name="mode"][value="move"]:checked) button.btn.danger{background:var(--accent,#4d6b2f);border-color:var(--accent,#4d6b2f)}
+.ar-top.ar-mv{background:color-mix(in srgb,#2563eb 9%,transparent)}.ar-top.ar-mv .ar-av{background:#1d4ed8}
+.ar-move{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;border:1px solid var(--line,#e5e7eb);font-size:14px}.ar-move i{font-style:normal;font-size:20px;color:#1d4ed8}
+.ar-reason.mv{border-left-color:#2563eb;background:color-mix(in srgb,#2563eb 6%,transparent)}
+@media (max-width:560px){.rm-mode{grid-template-columns:1fr}}
