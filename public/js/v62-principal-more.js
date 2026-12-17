@@ -63,22 +63,34 @@ const avgMap=()=>{const m=new Map(),EX=new Map((EXAMS||[]).map(e=>[e.id,e]));
 const RW={concern:3,improve:1};
 const discOf=sid=>{const L=(typeof FEEDBACK!=="undefined"?FEEDBACK:[]).filter(f=>f.sid===sid&&RW[f.rating]);
   return {score:L.reduce((a,f)=>a+RW[f.rating],0),n:L.length,concern:L.filter(f=>f.rating==="concern").length,last:L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]};};
-window.vvStudentRanks=function(cls){
-  const pool=STUDENTS.filter(s=>cls==="all"||s.cls===cls);
+window.vvStudentRanks=function(cls,bd){bd=bd||"all";
+  const pool=STUDENTS.filter(s=>(cls==="all"||s.cls===cls)&&(bd==="all"||bName(s.cls)===bd));
   const AV=avgMap(),withM=pool.map(s=>({s,a:AV.get(s.id)})).filter(x=>x.a!=null);
   const top=withM.slice().sort((a,b)=>b.a-a.a).slice(0,5),low=withM.slice().sort((a,b)=>a.a-b.a).slice(0,5);
   const disc=pool.map(s=>({s,d:discOf(s.id)})).filter(x=>x.d.score>0).sort((a,b)=>b.d.score-a.d.score||b.d.concern-a.d.concern).slice(0,5);
   const row=(x,i,right,tone)=>`<li data-student="${x.s.id}" tabindex="0" role="button"><span class="v62-rk ${tone}">${i+1}</span>${av(x.s)}<span class="v62-rn"><b>${esc(x.s.name)}</b><small>${esc(cl(x.s.cls))} · ${esc(x.s.id)}</small></span>${right}</li>`;
-  const scope=cls==="all"?"whole school":cl(cls);
+  const scope=cls!=="all"?cl(cls):bd!=="all"?bd:"whole school";
   const col=(cls2,h,sub,items,empty)=>`<section class="v62-rank ${cls2}"><header><h3>${h}</h3><span class="sub">${sub}</span></header>${items.length?`<ol>${items}</ol>`:`<p class="sub">${empty}</p>`}</section>`;
   return `<div class="v62-ranks">
     ${col("top","🏆 Toppers","Highest average marks · "+scope,top.map((x,i)=>row(x,i,`<b class="v62-pc ok">${x.a}%</b>`,"ok")).join(""),"No marks entered yet.")}
     ${col("low","📉 Lowest marks","Need extra help · "+scope,low.map((x,i)=>row(x,i,`<b class="v62-pc ${x.a<35?"bad":"warn"}">${x.a}%</b>`,x.a<35?"bad":"warn")).join(""),"No marks entered yet.")}
     ${col("disc","⚠️ Discipline watch","Most behaviour complaints from teachers · "+scope,disc.map((x,i)=>row(x,i,`<span class="v62-dc"><b>${x.d.n} note${x.d.n>1?"s":""}</b><small>${x.d.concern?x.d.concern+" serious":"needs to improve"}</small></span>`,"bad")).join(""),"No behaviour complaints. 👍")}
   </div>`;};
-{const P=PAGES.students;if(P){const v=P.view;P.view=function(){const h=v.apply(this,arguments);if(!isP())return h;
-  const c=S.ui.scls||"all";
-  return h.replace(/(<div class="row"><div class="field" style="flex:1 1 260px">)/,`${window.vvStudentRanks(c)}$1`);};}}
+/* principal's directory: board switch (CBSE / State board), class list follows the board (17 Dec 2026) */
+{const P=PAGES.students;if(P){const v=P.view;P.view=function(){if(!isP())return v.apply(this,arguments);
+  const bd=["CBSE","State board"].includes(S.ui.sbd)?S.ui.sbd:"all";
+  const CL=CLASSES.filter(c=>bd==="all"||bName(c)===bd).slice().sort(byNum);
+  if(S.ui.scls&&S.ui.scls!=="all"&&!CL.includes(S.ui.scls))S.ui.scls="all";
+  const c=S.ui.scls||"all",q=nrm(S.ui.sq);
+  const pool=STUDENTS.filter(s=>bd==="all"||bName(s.cls)===bd);
+  const list=pool.filter(s=>(c==="all"||s.cls===c)&&(!q||nrm(s.name+" "+s.id+" "+s.father).includes(q)));
+  const cnt=k=>STUDENTS.filter(s=>k==="all"||bName(s.cls)===k).length;
+  const seg=`<div class="field"><span class="flabel">Board</span><div class="seg ad-seg v62-bseg" role="group" aria-label="Board">${[["all","Both"],["CBSE","CBSE"],["State board","State board"]].map(([k,l])=>`<button type="button" class="segbtn${bd===k?" on":""}" data-ui="sbd:${k}" aria-pressed="${bd===k}">${l} <small>${cnt(k)}</small></button>`).join("")}</div></div>`;
+  return `${window.vvStudentRanks(c,bd)}
+    <div class="v62-filt">${seg}<div class="field v62-grow"><label for="sq">Search by name, admission number or parent</label><input id="sq" type="search" data-set="sq" value="${esc(S.ui.sq||"")}" placeholder="e.g. Meera or ST24015" autocomplete="off"></div>
+      ${selectUI("scls","Class",[["all",bd==="all"?"All classes":"All "+bd+" classes"],...CL.map(x=>[x,cl(x)])],"all")}</div>
+    <p class="sub">${list.length} of ${pool.length} students${bd==="all"?"":" in "+bd}${c==="all"?"":" · "+cl(c)} · ${list.filter(s=>s.rte).length} on RTE seats</p>
+    ${studentTable(list,true)}`;};}}
 
 /* ---------- Hostel: one clear screen ---------- */
 forP("hsum",function(){
