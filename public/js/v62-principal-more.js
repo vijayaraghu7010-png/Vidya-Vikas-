@@ -19,19 +19,10 @@ const av=s=>`<span class="v62-av" aria-hidden="true">${esc(ini(s.name||"?"))}</s
 const OFF=["certificates","tptm"];
 if(MENUS.principal)MENUS.principal=MENUS.principal.map(([g,ids])=>[g,ids.filter(id=>!OFF.includes(id))]).filter(([,ids])=>ids.length);
 if(PAGES.certificates){const v=PAGES.certificates.view;PAGES.certificates.view=function(){if(isP()&&S.page==="certificates"){S.page="students";return PAGES.students.view.apply(PAGES.students,arguments);}return v.apply(this,arguments);};}
-if(PAGES.tptm){const v=PAGES.tptm.view;PAGES.tptm.view=function(){if(isP()&&S.page==="tptm"){S.page="pmeet";S.ui.pmT="ptm";return PAGES.pmeet.view.apply(PAGES.pmeet,arguments);}return v.apply(this,arguments);};}
+if(PAGES.tptm){const v=PAGES.tptm.view;PAGES.tptm.view=function(){if(isP()&&S.page==="tptm"){S.page="pmeet";S.ui.pmT="up";return PAGES.pmeet.view.apply(PAGES.pmeet,arguments);}return v.apply(this,arguments);};}
 
-/* ---------- Meetings: parent-meeting attendance as a tab ---------- */
-if(PAGES.pmeet){const v=PAGES.pmeet.view;PAGES.pmeet.view=function(){
-  if(!isP())return v.apply(this,arguments);
-  const ptm=S.ui.pmT==="ptm";if(ptm)S.ui.pmT="up";
-  let h=v.apply(this,arguments);if(ptm)S.ui.pmT="ptm";
-  /* add the tab to the existing tab bar */
-  const tabBtn=`<button type="button" role="tab" aria-selected="${ptm}" data-ui="pmT:ptm">Parent attendance</button>`;
-  h=h.replace(/(<div class="subtabs" role="tablist">[\s\S]*?)(<\/div>)/,(m,a,b)=>(ptm?a.replace(/aria-selected="true"/g,'aria-selected="false"'):a)+tabBtn+b);
-  if(!ptm)return h;
-  const bar=(h.match(/<div class="subtabs" role="tablist">[\s\S]*?<\/div>/)||[""])[0];
-  return bar+`<p class="sub v62-lead">Mark each parent present or absent for a class meeting. Parents who miss it move to the follow-up list.</p>`+PAGES.tptm.view.call(PAGES.tptm);};}
+/* ---------- Meetings: parent-meeting attendance removed from the principal portal (17 Dec 2026) ---------- */
+if(PAGES.pmeet){const v=PAGES.pmeet.view;PAGES.pmeet.view=function(){if(isP()&&S.ui.pmT==="ptm")S.ui.pmT="up";return v.apply(this,arguments);};}
 
 /* ---------- Admissions: only new students ---------- */
 const MON=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
