@@ -31,9 +31,9 @@ function checks(){
   const noCt=CLASSES.filter(c=>!TEACHERS.some(t=>t.ct===c)&&STUDENTS.some(s=>s.cls===c));
   const stu=STUDENTS.filter(s=>studentIssues(s).length),staff=[...TEACHERS,...OFFICE].filter(t=>staffIssues(t).length);
   return [
-    {n:stu.length,t:"students with missing details",d:"parent name, phone, date of birth, Aadhaar or blood group · the Admission cell fills these",go:null},
+    {n:stu.length,t:"students with missing details",d:"parent name, phone, date of birth, Aadhaar or blood group · Reception fills these",go:null},
     {n:staff.length,t:"staff with missing contact details",d:"phone, email or emergency contact",go:["adstaff",{adsMiss:true}]},
-    {n:rollDup.length,t:"repeated roll numbers",d:rollDup.slice(0,4).join(", ")+(rollDup.length?" · the Admission cell corrects these":""),go:null},
+    {n:rollDup.length,t:"repeated roll numbers",d:rollDup.slice(0,4).join(", ")+(rollDup.length?" · Reception corrects these":""),go:null},
     {n:noCt.length,t:"classes without a class teacher",d:noCt.slice(0,6).join(", ")+(noCt.length?" · the principal gives this duty":""),go:null}
   ];
 }
@@ -49,7 +49,7 @@ PAGES.addash={name:"Dashboard",icon:"home",mod:"core",title:"Admin",sub:()=>`${T
         ${stat("Logins",ACC.loaded?live+" signed in":"…",ACC.loaded?locked+" locked":"loading",{tone:locked?"red":""})}${stat("Last backup",last?when(last.at):"none",last?fmtSize(last.size):"make one today",{tone:last?"":"red"})}</div>
       <div class="grid split">${block("Record checks",card(`<div class="list">${ck.map(c=>`<div><span class="dot${c.n?"":" ok"}"></span><div class="grow"><b>${c.n?c.n+" "+c.t:"No "+c.t}</b>${c.n&&c.d?`<div class="sub">${esc(c.d)}</div>`:""}</div>${c.n&&c.go?`<button class="btn sm" data-act="adGo" data-p="${c.go[0]}" data-u='${esc(JSON.stringify(c.go[1]))}'>Fix</button>`:""}</div>`).join("")}</div>`),bad.length?bad.length+" to look at":"all good")}
         ${block("Quick actions",card(`<div class="ec-quick">${[["adGoUp","Upload old data","clip"],["adsNew","Add staff","staff"],["adGoSys","System settings","grid"],["adBackup","Make a backup now","lock"],["adGoSec","Reset a password","staff"]].map(([a,t,i])=>`<button class="btn" data-act="${a}">${svg(i)} ${t}</button>`).join("")}</div>`))}</div>
-      ${note("Every change is recorded","Your changes, password resets, locks and backups are written in History with your name and the time. The server lets this login change staff records, class boards and system settings, and bring in old records. Students are admitted and corrected by the Admission cell. Pay, duties, marks, fees and approvals stay with the people in charge of them.","blue")}`);
+      ${note("Every change is recorded","Your changes, password resets, locks and backups are written in History with your name and the time. The server lets this login change staff records, class boards and system settings, and bring in old records. Students are admitted and corrected by Reception. Pay, duties, marks, fees and approvals stay with the people in charge of them.","blue")}`);
   }};
 ACT.adGo=d=>{try{Object.assign(S.ui,JSON.parse(d.u||"{}"));}catch(e){}go(d.p);};
 ACT.adGoSec=()=>go("adsec");ACT.adGoUp=()=>go("adup");ACT.adGoSys=()=>go("adsys");
@@ -132,7 +132,7 @@ function newStudent(v){
     pickup:[v.father?{name:v.father,rel:"Father",phone:v.phone||"",code:String(1000+Math.floor(Math.random()*9000)),ok:true}:null,v.mother?{name:v.mother,rel:"Mother",phone:v.phone2||v.phone||"",code:String(1000+Math.floor(Math.random()*9000)),ok:true}:null].filter(Boolean)};
   STUDENTS.push(st);
   /* an empty marks sheet for every exam, as the front office does on admission */
-  MARKS[id]={};EXAMS.forEach(E=>{MARKS[id][E.id]={};(SUBJECTS[v.cls]||[]).forEach(sb=>{MARKS[id][E.id][sb]=null;});});
+  MARKS[id]={};EXAMS.forEach(E=>{MARKS[id][E.id]={};subsOf(v).forEach(sb=>{MARKS[id][E.id][sb]=null;});});
   return st;
 }
 FORM.adAddSave=d=>{if(!ADM())return;const v=readForm(d,{});if(typeof v==="string"){toast(v);return;}

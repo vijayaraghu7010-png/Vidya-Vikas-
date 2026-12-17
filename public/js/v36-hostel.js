@@ -1,5 +1,5 @@
 /* v36 · Hostel and the warden portal
-   Hostel students study in the school like everyone else; the admission cell ticks "Hostel student".
+   Hostel students study in the school like everyone else; Reception ticks "Hostel student".
    The warden (office role "warden") gives rooms and beds, takes the morning and night roll call and runs outpasses.
    Parents of a hostel student see the room, last roll call and their outpasses, and can ask for an outpass.
    The principal (and director) see a summary. The hostel fee comes from the fee structure (accountant).
@@ -18,7 +18,7 @@ const waiting=()=>boarders().filter(s=>!HSTL.stay[s.id]);
 const blockName=b=>(HSTL.blocks.find(x=>x.id===b)||{name:b}).name;
 const roomOf=sid=>HSTL.stay[sid];
 const occ=r=>Object.entries(HSTL.stay).filter(([,v])=>v.room===r.id);
-const OP={pending:["Waiting for the warden","warn"],approved:["Approved · at the gate","info"],rejected:["Not approved","bad"],out:["Out now","acc"],back:["Back","ok"]};
+const OP={pending:["Waiting for the principal","warn"],meet:["Principal asked to meet","warn"],approved:["Approved · at the gate","info"],rejected:["Not approved","bad"],out:["Out now","acc"],back:["Back","ok"]};
 const outNow=()=>HSTL.outpass.filter(o=>o.status==="out");
 const isOut=sid=>outNow().some(o=>o.sid===sid);
 const ROLL=[["morning","Morning"],["night","Night"]];
@@ -42,10 +42,10 @@ if(PAGES.services){const v=PAGES.services.view;PAGES.services.view=function(){if
 PAGES.hwdash={name:"Hostel home",icon:"home",mod:"core",title:"Hostel",sub:()=>`${TODAY.long} · rooms, roll call and outpasses`,
   view(){
     const b=boarders(),h=housed(),beds=HSTL.rooms.reduce((a,r)=>a+(+r.beds||0),0);
-    const pend=HSTL.outpass.filter(o=>o.status==="pending"),out=outNow(),late=out.filter(o=>o.back<TODAY_ISO());
+    const pend=HSTL.outpass.filter(o=>o.status==="pending"||o.status==="meet"),out=outNow(),late=out.filter(o=>o.back<TODAY_ISO());
     const k=curRoll(),r=rollOf(TODAY_ISO(),k),abs=r?Object.entries(r.marks||{}).filter(([,v])=>v==="A").map(([id])=>sById(id)).filter(Boolean):[];
     const opRow=o=>{const s=sById(o.sid);return `<div class="hs-op"><div class="grow"><b>${nm(s)}</b><small>To ${esc(o.to)} · ${nice(o.from)} → ${nice(o.back)}${o.with?" · with "+esc(o.with):""}${o.by==="parent"?" · asked by parent":""}</small>${o.reason?`<small>${esc(o.reason)}</small>`:""}</div>
-      ${o.status==="pending"?`<div class="acts"><button class="btn sm" data-act="hoNo" data-id="${o.id}">Not approve</button><button class="btn sm primary" data-act="hoYes" data-id="${o.id}">Approve</button></div>`:
+      ${o.status==="pending"||o.status==="meet"?`<div class="acts">${pill(OP[o.status][0],"warn")}</div>`:
         `<div class="acts">${o.back<TODAY_ISO()?pill("Late","bad"):""}${pill("Out · checked at the gate","acc")}</div>`}</div>`;};
     return page(`<div class="grid g4">${stat("Hostel students",b.length,h.length+" in rooms"+(b.length-h.length?" · "+(b.length-h.length)+" waiting":""))}${stat("Beds",h.length+" / "+beds,beds-h.length+" free")}
         ${stat((k==="morning"?"Morning":"Night")+" roll call",r?(h.length-abs.length-out.length)+" present":"Not taken",r?"taken "+esc(r.at||""):"take it now",{tone:r?(abs.length?"red":"green"):"amber"})}${stat("Out on outpass",out.length,late.length?late.length+" late to return":"",{tone:late.length?"red":""})}</div>
@@ -72,7 +72,7 @@ PAGES.hwroom={name:"Rooms and boarders",icon:"grid",mod:"core",title:"Rooms and 
     return page(tabs+`<div class="ad-bar"><div class="field"><label for="ui-hrQ">Find a student</label><input id="ui-hrQ" type="search" data-set="hrQ" value="${esc(tab("hrQ",""))}" placeholder="Name or admission no."></div><div class="row ad-btns"><button class="btn" data-act="hoRoomNew">Add a room</button></div></div>
       ${waiting().length?note(waiting().length+" hostel student"+(waiting().length>1?"s":"")+" waiting for a bed",waiting().map(s=>esc(s.name)+" ("+s.cls+")").join(", ")+". Tap an empty bed to give one.","amber"):""}
       <div class="hs-rooms">${rooms.map(card1).join("")||`<div class="card"><div class="empty">No rooms in this block yet. Press Add a room.</div></div>`}</div>
-      ${note("Who is a hostel student","The admission cell ticks “Hostel student” when admitting; HR can change it later in Students. Then the student appears here to be given a bed, and the hostel fee is added to their bill.","blue")}`);
+      ${note("Who is a hostel student","Reception ticks “Hostel student” when admitting; HR can change it later in Students. Then the student appears here to be given a bed, and the hostel fee is added to their bill.","blue")}`);
   }};
 ACT.hoBed=d=>{if(!W())return;const e=Object.entries(HSTL.stay).find(([,v])=>v.room===d.room&&+v.bed===+d.bed),s=e&&sById(e[0]);
   S.ui.hoSpot=[d.room,+d.bed];
@@ -134,16 +134,16 @@ ACT.hoRollSave=()=>{if(!W())return;const d=TODAY_ISO(),k=S.ui.hrDraft.k,m={...S.
 /* ================= warden: outpasses ================= */
 PAGES.hwout={name:"Outpasses",icon:"leave",mod:"core",title:"Outpasses",sub:"Let a hostel student leave and come back. Parents can ask from their app.",
   view(){
-    const t=tab("hoT","now"),L={now:HSTL.outpass.filter(o=>["pending","approved","out"].includes(o.status)),all:HSTL.outpass};
+    const t=tab("hoT","now"),L={now:HSTL.outpass.filter(o=>["pending","meet","approved","out"].includes(o.status)),all:HSTL.outpass};
     const list=L[t].slice().reverse(),T=TODAY_ISO();
-    const acts=o=>o.status==="pending"?`<button class="btn sm" data-act="hoNo" data-id="${o.id}">Not approve</button><button class="btn sm primary" data-act="hoYes" data-id="${o.id}">Approve</button>`
+    const acts=o=>o.status==="pending"?`<span class="sub">The principal decides</span>`:o.status==="meet"?`<span class="sub">The principal wants to meet${o.meet&&o.meet.when?" · "+esc(o.meet.when):""}</span>`
       :o.status==="approved"?`<span class="sub">Security checks the student out at the gate</span>`:"";
     const st=o=>pill(OP[o.status][0],OP[o.status][1])+(o.status==="out"&&o.back<T?" "+pill("Late","bad"):"");
     return page(`<div class="ad-bar"><div class="seg ad-seg" style="margin:0">${[["now","Open"],["all","All"]].map(([k,l])=>`<button class="segbtn${t===k?" on":""}" data-ui="hoT:${k}" aria-pressed="${t===k}">${l} <small>${L[k].length}</small></button>`).join("")}</div><div class="row ad-btns"><button class="btn primary" data-act="hoNew">New outpass</button></div></div>
       ${list.length?mob(`<div class="ec-mlist">${list.map(o=>{const s=sById(o.sid);return `<div class="ec-mrow"><div><b>${s?esc(s.name):o.sid}</b><span>${s?s.cls:""} · to ${esc(o.to)}</span><span>${nice(o.from)} → ${nice(o.back)}${o.with?" · with "+esc(o.with):""}</span>${st(o)}</div><div class="acts">${acts(o)}</div></div>`;}).join("")}</div>`)+
         desk(table(["Student","Going to","With","Leaves","Back by","Asked by","Status",""],list.map(o=>{const s=sById(o.sid);return `<tr><td><b>${s?esc(s.name):o.sid}</b> <span class="sub">${s?s.cls:""}</span>${o.reason?`<div class="sub">${esc(o.reason)}</div>`:""}</td><td>${esc(o.to)}</td><td>${esc(o.with||"—")}</td><td class="nowrap">${nice(o.from)}${o.outAt?`<div class="sub">left ${esc(o.outAt)}${o.outBy?" · "+esc(o.outBy):""}</div>`:""}</td><td class="nowrap">${nice(o.back)}${o.inAt?`<div class="sub">back ${esc(o.inAt)}${o.inBy?" · "+esc(o.inBy):""}</div>`:""}</td><td>${o.by==="parent"?"Parent":"Warden"}</td><td>${st(o)}</td><td><div class="acts">${acts(o)}</div></td></tr>`;}),960))
         :card(`<div class="empty">No outpasses.</div>`)}
-      ${note("How it works","You approve the outpass. At the gate, security checks the student's ID and the person collecting them, then lets the student out, and checks them back in on return. The parent is told at each step. A student who is out is marked for you in the roll call.","blue")}`);
+      ${note("How it works","The principal approves, rejects or asks to meet first; you and the parent are told. At the gate, security checks the student's ID and the person collecting them, then lets the student out, and checks them back in on return. The parent is told at each step. A student who is out is marked for you in the roll call.","blue")}`);
   }};
 ACT.hoNew=()=>{if(!W())return;if(S.page!=="hwout")go("hwout");openModal(()=>modalFrame("New outpass",opForm(housed(),"hoNewSave")));};
 function opForm(list,form){const T=TODAY_ISO();
@@ -157,9 +157,9 @@ function opForm(list,form){const T=TODAY_ISO();
     <div class="field full"><button class="btn primary">${form==="hoNewSave"?"Save and approve":"Ask the warden"}</button></div></form>`;}
 const opOk=d=>!String(d.to||"").trim()?"Say where the student is going":!d.from||!d.back?"Choose the dates":d.back<d.from?"The return date is before the leaving date":null;
 FORM.hoNewSave=d=>{if(!W())return;const bad=opOk(d);if(bad){toast(bad);return;}const s=sById(d.sid);if(!s)return;
-  HSTL.outpass.push({id:"OP-"+(HSTL.seq++),sid:s.id,to:String(d.to).trim(),with:String(d.with||"").trim(),from:d.from,back:d.back,reason:String(d.reason||"").trim(),by:"warden",status:"approved",at:nice(TODAY_ISO())+" "+nowT(),decidedBy:S.user.n});
-  message(s.father,`Outpass for ${s.first}: to ${String(d.to).trim()}, ${nice(d.from)} to ${nice(d.back)}. Approved by the warden.`,"App + SMS","hostel");
-  closeModal();audit(`Hostel outpass for ${s.name}: ${d.to}, ${d.from} → ${d.back}`,"Staff only");toast("Outpass approved · parent told");save();};
+  HSTL.outpass.push({id:"OP-"+(HSTL.seq++),sid:s.id,to:String(d.to).trim(),with:String(d.with||"").trim(),from:d.from,back:d.back,reason:String(d.reason||"").trim(),by:"warden",status:"pending",at:nice(TODAY_ISO())+" "+nowT()});
+  message(s.father,`Outpass for ${s.first}: to ${String(d.to).trim()}, ${nice(d.from)} to ${nice(d.back)}. Sent to the principal for approval.`,"App + SMS","hostel");
+  closeModal();audit(`Hostel outpass for ${s.name}: ${d.to}, ${d.from} → ${d.back}`,"Staff only");toast("Sent to the principal for approval");save();};
 const opOf=id=>HSTL.outpass.find(o=>o.id===id);
 ACT.hoYes=d=>{if(!W())return;const o=opOf(d.id),s=o&&sById(o.sid);if(!o)return;o.status="approved";o.decidedBy=S.user.n;o.decidedAt=nowT();if(s)message(s.father,`Outpass for ${s.first} to ${o.to} (${nice(o.from)} – ${nice(o.back)}) is approved.`,"App + SMS","hostel");audit(`Approved outpass ${o.id}${s?" for "+s.name:""}`,"Staff only");toast("Approved · parent told");save();};
 ACT.hoNo=d=>{if(!W())return;const o=opOf(d.id),s=o&&sById(o.sid);if(!o)return;o.status="rejected";o.decidedBy=S.user.n;o.decidedAt=nowT();if(s)message(s.father,`Outpass for ${s.first} to ${o.to} was not approved. Please call the warden.`,"App + SMS","hostel");audit(`Did not approve outpass ${o.id}${s?" for "+s.name:""}`,"Staff only");toast("Not approved · parent told");save();};
@@ -170,7 +170,7 @@ ACT.hoBack=d=>{if(!W())return;const o=opOf(d.id),s=o&&sById(o.sid);if(!o)return;
 OFFICE_ROLES.gate.menu=[["Gate",["gout","gate"]]];
 const G=()=>S.role==="office"&&S.okey==="gate";
 const photoOf=s=>s&&s.docs&&s.docs.photo&&s.docs.photo.id?`/api/file/${s.docs.photo.id}`:"";
-PAGES.gout={name:"Hostel outpass",icon:"gate",mod:"core",title:"Hostel outpass check",sub:"A hostel student may leave only with an outpass approved by the warden. Check the ID and the person collecting them.",
+PAGES.gout={name:"Hostel outpass",icon:"gate",mod:"core",title:"Hostel outpass check",sub:"A hostel student may leave only with an outpass approved by the principal. Check the ID and the person collecting them.",
   view(){
     const T=TODAY_ISO(),q=String(tab("goQ","")).toLowerCase().trim();
     const match=s=>!q||(s&&(s.name+" "+s.id+" "+s.cls).toLowerCase().includes(q));
@@ -193,7 +193,7 @@ PAGES.gout={name:"Hostel outpass",icon:"gate",mod:"core",title:"Hostel outpass c
         <button class="btn primary go-btn" data-act="goIn" data-id="${o.id}">Back in · checked</button></div>`;};
     return page(`<div class="ad-bar"><div class="field"><label for="ui-goQ">Student at the gate</label><input id="ui-goQ" type="search" data-set="goQ" value="${esc(tab("goQ",""))}" placeholder="Name or admission no." autocomplete="off"></div></div>
       ${noPass.map(s=>`<div class="go-stop"><b>STOP · ${esc(s.name)} (${s.cls}) has no approved outpass.</b> Do not let them out. Call the warden${HSTL.phone?" on "+esc(HSTL.phone):""}.</div>`).join("")}
-      ${block("Leaving · approved by the warden",leave.length?`<div class="go-grid">${leave.map(leaveCard).join("")}</div>`:`<p class="sub">${q?"No approved outpass for this name.":"Nobody is due to leave."}</p>`,leave.length+"")}
+      ${block("Leaving · approved by the principal",leave.length?`<div class="go-grid">${leave.map(leaveCard).join("")}</div>`:`<p class="sub">${q?"No approved outpass for this name.":"Nobody is due to leave."}</p>`,leave.length+"")}
       ${block("Out now · check them back in",out.length?`<div class="go-grid">${out.map(outCard).join("")}</div>`:`<p class="sub">Every hostel student is in.</p>`,out.length+"")}
       ${later.length?block("Approved for later days",table(["Student","Going to","Leaves","Back by"],later.map(o=>{const s=sById(o.sid);return `<tr><td><b>${s?esc(s.name):o.sid}</b> <span class="sub">${s?s.cls:""}</span></td><td>${esc(o.to)}</td><td>${nice(o.from)}</td><td>${nice(o.back)}</td></tr>`;}),560)):""}
       ${today.length?block("Today at the gate",table(["Student","Out","In"],today.map(o=>{const s=sById(o.sid);return `<tr><td>${s?esc(s.name):o.sid}</td><td>${esc(o.outAt||"—")}</td><td>${esc(o.inAt||"—")}</td></tr>`;}),480)):""}`);

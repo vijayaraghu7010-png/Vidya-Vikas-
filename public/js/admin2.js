@@ -22,7 +22,7 @@ PAGES.exams={name:"Exams",icon:"doc",mod:"exams",title:"Exams and report cards",
     if(t==="marks"){
       const ex=tab("exm","UT2"),E=EXAMS.find(e=>e.id===ex);
       const rows=[];
-      CLASSES.forEach(c=>SUBJECTS[c].forEach(s=>{const list=STUDENTS.filter(x=>x.cls===c),n=list.filter(x=>MARKS[x.id][ex][s]!=null).length,locked=!!LOCK[ex][c+"|"+s];
+      CLASSES.forEach(c=>SUBJECTS[c].forEach(s=>{const list=STUDENTS.filter(x=>x.cls===c&&takes(x,s)),n=list.filter(x=>MARKS[x.id][ex][s]!=null).length,locked=!!LOCK[ex][c+"|"+s];
         rows.push(`<tr><td>${cl(c)}</td><td><b>${s}</b></td><td>${tname(teacherFor(c,s))}</td><td class="num">${n} / ${list.length}</td>
           <td>${locked?pill("Locked","lock"):n===list.length?pill("Complete","ok"):pill("Pending","warn")}</td>
           <td>${!locked&&n===list.length&&(roleKey()==="exam"||S.role==="principal")?`<button class="btn sm" data-act="lockMarks" data-k="${c}|${s}" data-ex="${ex}">Lock</button>`:!locked&&n<list.length?`<button class="btn sm" data-act="chaseMarks" data-t="${teacherFor(c,s)}" data-k="${cl(c)} ${s}">Remind teacher</button>`:""}</td></tr>`);}));
@@ -36,7 +36,7 @@ PAGES.exams={name:"Exams",icon:"doc",mod:"exams",title:"Exams and report cards",
     if(t==="analysis"){
       const ex=tab("exa","HY"),E=EXAMS.find(e=>e.id===ex);
       const pass=c=>{const l=STUDENTS.filter(x=>x.cls===c);return pct(l.filter(x=>{const p=examPct(x,ex);return p!=null&&p>=33;}).length,l.length);};
-      const subAvg={};CLASSES.forEach(c=>SUBJECTS[c].forEach(s=>{const v=STUDENTS.filter(x=>x.cls===c).map(x=>MARKS[x.id][ex][s]).filter(v=>v!=null);if(!v.length)return;(subAvg[s]=subAvg[s]||[]).push(...v.map(m=>m/E.max*100));}));
+      const subAvg={};CLASSES.forEach(c=>SUBJECTS[c].forEach(s=>{const v=STUDENTS.filter(x=>x.cls===c&&takes(x,s)).map(x=>MARKS[x.id][ex][s]).filter(v=>v!=null);if(!v.length)return;(subAvg[s]=subAvg[s]||[]).push(...v.map(m=>m/E.max*100));}));
       const sa=Object.entries(subAvg).map(([s,v])=>[s,avgOf(v)]).sort((a,b)=>a[1]-b[1]);
       const help=STUDENTS.filter(x=>{const p=examPct(x,ex);return p!=null&&p<45;}).sort((a,b)=>examPct(a,ex)-examPct(b,ex));
       body=`<div class="row">${selectUI("exa","Exam",EXAMS.filter(e=>e.id!=="ANN").map(e=>[e.id,e.name]),"HY")}</div>
@@ -44,7 +44,7 @@ PAGES.exams={name:"Exams",icon:"doc",mod:"exams",title:"Exams and report cards",
           ${block("Pass percentage by class",card(bars(CLASSES.map(c=>[c,pass(c)]),{min:0,max:100,tone:"purple",fmt:v=>Math.round(v),hi:-1})))}
           ${block("Subject averages",card(hbars(sa.map(([s,v])=>({label:s,value:v,show:v+"%",tone:v<55?"red":v<65?"orange":"purple"})),true)),"weakest first")}
         </div>
-        ${block("Students who need extra help",table(["Student","Class","#Score","Weakest subject",""],help.slice(0,10).sort(alpha).map(x=>{const w=SUBJECTS[x.cls].map(s=>[s,MARKS[x.id][ex][s]]).filter(v=>v[1]!=null).sort((a,b)=>a[1]-b[1])[0];
+        ${block("Students who need extra help",table(["Student","Class","#Score","Weakest subject",""],help.slice(0,10).sort(alpha).map(x=>{const w=subsOf(x).map(s=>[s,MARKS[x.id][ex][s]]).filter(v=>v[1]!=null).sort((a,b)=>a[1]-b[1])[0];
           return `<tr data-student="${x.id}" tabindex="0"><td><b>${esc(x.name)}</b></td><td>${x.cls}</td><td class="num" style="color:var(--red);font-weight:600">${examPct(x,ex)}%</td><td>${w?w[0]+" · "+w[1]+"/"+E.max:"—"}</td><td><button class="btn sm" data-act="remedial" data-sid="${x.id}">Add to remedial</button></td></tr>`;}),640),"below 45%")}`;
     }
     if(t==="cards"){
@@ -58,7 +58,7 @@ PAGES.exams={name:"Exams",icon:"doc",mod:"exams",title:"Exams and report cards",
       ${t==="setup"?note("CBSE and State Board notes","<ul><li>CBSE: the marks or grade pattern your board directs. For Classes 10 and 12, the candidate list and internal marks are prepared for the board from the same records.</li><li>State board: marks-based unit tests and term exams. Formats differ by state; the report card template is set once.</li></ul>","purple"):""}`;
   }};
 ACT.lockMarks=d=>{LOCK[d.ex][d.k]=true;audit(`Locked ${d.ex} marks for ${d.k}`);toast("Locked. Any change now needs the exam coordinator's approval");render(true);};
-ACT.lockAll=d=>{let n=0;CLASSES.forEach(c=>SUBJECTS[c].forEach(s=>{const k=c+"|"+s;if(LOCK[d.ex][k])return;if(STUDENTS.filter(x=>x.cls===c).every(x=>MARKS[x.id][d.ex][s]!=null)){LOCK[d.ex][k]=true;n++;}}));audit(`Locked ${n} complete class-subjects for ${d.ex}`);toast(n+" complete class-subjects locked");render(true);};
+ACT.lockAll=d=>{let n=0;CLASSES.forEach(c=>SUBJECTS[c].forEach(s=>{const k=c+"|"+s;if(LOCK[d.ex][k])return;if(STUDENTS.filter(x=>x.cls===c).every(x=>!takes(x,s)||MARKS[x.id][d.ex][s]!=null)){LOCK[d.ex][k]=true;n++;}}));audit(`Locked ${n} complete class-subjects for ${d.ex}`);toast(n+" complete class-subjects locked");render(true);};
 ACT.chaseMarks=d=>{message(tname(d.t),`${d.k}: unit test 2 marks are pending (closes 5 Dec)`,"App","marks");toast("Reminder sent to "+tname(d.t));};
 ACT.publishUT2=()=>{PUBLISHED.UT2=!PUBLISHED.UT2;audit((PUBLISHED.UT2?"Published":"Unpublished")+" UT-2 results");toast(PUBLISHED.UT2?"UT-2 marks visible in the parent and student app":"UT-2 marks hidden from parents");render(true);};
 ACT.remedial=d=>{audit("Added "+d.sid+" to remedial group");toast(sname(d.sid)+" added to the remedial group · parent told");};

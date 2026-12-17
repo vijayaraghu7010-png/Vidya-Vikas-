@@ -39,7 +39,7 @@ if(PAGES.adpay){PAGES.adpay.name="Prepare salary";}
 MENUS.parent=MENUS.parent.map(([g,ids])=>[g,ids.filter(i=>i!=="phw")]);
 MENUS.student=MENUS.student.map(([g,ids])=>[g,ids.filter(i=>i!=="shw")]);
 /* "Lessons taken" (principal, director) showed the day updates, so it is removed with them */
-/* the fee structure is edited by the accountant; the Admission cell keeps a read-only sheet of it */
+/* the fee structure is edited by the accountant; Reception keeps a read-only sheet of it */
 if(OFFICE_ROLES.accounts){const g=OFFICE_ROLES.accounts.menu[0][1];if(!g.includes("acfees"))g.splice(g.indexOf("fees")+1,0,"acfees");}
 if(OFFICE_ROLES.admin){const g=OFFICE_ROLES.admin.menu[0][1];if(!g.includes("adsyl"))g.splice(g.indexOf("adallot")+1,0,"adsyl");}
 /* salary slips: only once the accountant has released a salary for this person */

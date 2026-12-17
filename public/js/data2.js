@@ -322,7 +322,7 @@ const TBILLS=[
   {id:"TB-1",date:"2026-12-02",bus:"R4",type:"Repair",amount:6850,note:"Clutch plate and labour, Sri Murugan Motors",by:"EMP-235",at:"2 Dec 16:10",status:"pending"},
   {id:"TB-2",date:"2026-12-01",bus:"R2",type:"Fuel",amount:5400,note:"Diesel 58 litres",by:"EMP-235",at:"1 Dec 18:02",status:"pending"}
 ];
-/* fee structure, kept by the admission cell. levels: tuition per term, books and activity once a year (Term 1) */
+/* fee structure, kept by Reception. levels: tuition per term, books and activity once a year (Term 1) */
 const FEE_PLAN={levels:JSON.parse(JSON.stringify(FEE_STRUCT)),board:{...BOARD_FEE},transport:TRANSPORT_TERM,sibling:10,admission:5000,by:"",at:""};
 
 /* ---- v34 · system settings (set by the admin) and old records brought in from earlier software ---- */

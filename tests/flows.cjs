@@ -21,18 +21,18 @@ const fresh=async p=>{await p.evaluate(()=>pollOnce());await wait(500);};
   for(const bd of ["Matric","CBSE","both"]){await pr.evaluate(x=>{S.board=x;},bd);for(const pg of ["dash","fees","attendance","reports"]){const n=pr.errs.length;await go(pr,pg);if(pr.errs.length>n)ok(`board ${bd} ${pg}`,false,pr.errs.at(-1));}}
   ok("principal: all tabs and board views render",pr.errs.length===0,pr.errs[0]||"");
 
-  // question paper: teacher forwards, principal approves, email in outbox
+  // question paper (v59): the teacher forwards the final paper to the HR office; no principal approval
   const t1=await login(b,"teacher","EMP-131","teacher123");
   await go(t1,"tqpaper",{qpk:"10-A|English"});
   const blocked=await t1.evaluate(()=>{const q=QPAPERS["10-A|English"];return q.status;});
-  ok("QP: seeded 10-A English is forwarded",blocked==="forwarded");
+  ok("QP: seeded 10-A English is with the HR office",blocked==="forwarded");
   await fresh(pr);await go(pr,"qpapers");
   await pr.evaluate(()=>{ACT.qpView({k:"10-A|English"});});await wait(200);
-  await pr.evaluate(()=>{const f=document.querySelector('form[data-form="qpDecide"]');f.querySelector("textarea").value="Fine.";f.requestSubmit();});
-  await flush(pr);
-  const em=await pr.evaluate(()=>EMAILS.filter(e=>/Approved: Class 10-A English/.test(e.subject)).length);
-  ok("QP: principal approves, faculty email in outbox",em===1);
-  await fresh(t1);ok("QP: teacher sees approved",await t1.evaluate(()=>QPAPERS["10-A|English"].status)==="approved");
+  ok("QP: principal only views (no approve form)",await pr.evaluate(()=>!document.querySelector('form[data-form="qpDecide"]')));
+  const hr=await login(b,"office","EMP-225","office123");await go(hr,"hqp");
+  await hr.evaluate(()=>{ACT.hqOpen({k:"10-A|English"});});await wait(300);
+  await hr.evaluate(()=>{ACT.hqDone({k:"10-A|English"});});await flush(hr);
+  await fresh(t1);ok("QP: HR marks it printed, the teacher sees it",!!(await t1.evaluate(()=>(QPAPERS["10-A|English"].hr||{}).printed)));
 
   // a teacher can't approve their own paper (server check)
   const r=await t1.evaluate(async()=>{const x=await fetch("/api/sync",{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"vv"},body:JSON.stringify({changes:{QPAPERS:[{p:["12-A|Chemistry","status"],o:"set",v:"approved"}]}})});return (await x.json()).rejected;});

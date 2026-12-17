@@ -111,7 +111,7 @@ PAGES.tmarks={name:"Enter marks",icon:"doc",mod:"exams",title:"Enter marks",sub:
     const pairs=myPairs();if(!pairs.length)return note("No classes given yet","You can enter marks once the timetable in-charge gives you classes for your subjects.","blue");
     const key=pairs.some(p=>p.join("|")===S.ui.tmp)?S.ui.tmp:pairs[0].join("|");
     const [c,s]=key.split("|"),ex=tab("tme","UT2"),E=EXAMS.find(e=>e.id===ex),shut=!LOCK[ex][key]&&typeof entryOpen==="function"&&!entryOpen(E),locked=!!LOCK[ex][key]||shut;
-    const list=STUDENTS.filter(x=>x.cls===c),vals=list.map(x=>MARKS[x.id][ex][s]);
+    const list=STUDENTS.filter(x=>x.cls===c&&takes(x,s)),vals=list.map(x=>MARKS[x.id][ex][s]);
     const entered=vals.filter(v=>v!=null),mean=entered.length?round1(sum(entered)/entered.length):0;
     return `<div class="row">${selectUI("tmp","Class and subject",pairs.map(([a,b])=>[a+"|"+b,cl(a)+" · "+b]),key)}${selectUI("tme","Exam",EXAMS.filter(e=>e.id!=="ANN").map(e=>[e.id,e.name+" (out of "+e.max+")"]),"UT2")}
         ${shut?pill("Entry closed","warn"):locked?pill("Locked","lock"):`<button class="btn primary" data-act="saveMarks" data-k="${key}" data-ex="${ex}">Save marks</button>`}</div>
@@ -126,7 +126,7 @@ PAGES.tmarks={name:"Enter marks",icon:"doc",mod:"exams",title:"Enter marks",sub:
   }};
 ACT.markIn=(d,el)=>{const v=el.value===""?null:Math.max(0,Math.min(+d.max,parseInt(el.value,10)||0));MARKS[d.sid][d.ex][d.sub]=v;render(true);};
 ACT.saveMarks=d=>{audit(`Saved ${d.ex} marks for ${d.k.replace("|"," ")}`);toast("Marks saved. Totals and grades updated");};
-FORM.paste=d=>{const [c,s]=d.k.split("|"),E=EXAMS.find(e=>e.id===d.ex);const nums=(d.text||"").split(/[\s,;]+/).filter(Boolean).map(x=>parseInt(x,10));const list=STUDENTS.filter(x=>x.cls===c);let n=0;list.forEach((x,i)=>{if(i<nums.length&&!isNaN(nums[i])){MARKS[x.id][d.ex][s]=Math.max(0,Math.min(E.max,nums[i]));n++;}});toast(n?n+" marks filled from the paste":"No numbers found");render(true);};
+FORM.paste=d=>{const [c,s]=d.k.split("|"),E=EXAMS.find(e=>e.id===d.ex);const nums=(d.text||"").split(/[\s,;]+/).filter(Boolean).map(x=>parseInt(x,10));const list=STUDENTS.filter(x=>x.cls===c&&takes(x,s));let n=0;list.forEach((x,i)=>{if(i<nums.length&&!isNaN(nums[i])){MARKS[x.id][d.ex][s]=Math.max(0,Math.min(E.max,nums[i]));n++;}});toast(n?n+" marks filled from the paste":"No numbers found");render(true);};
 ACT.askChange=d=>openModal(()=>modalFrame("Request a marks change",`<form data-form="markChange" class="formgrid"><input type="hidden" name="sid" value="${d.sid}"><input type="hidden" name="sub" value="${esc(d.sub)}"><input type="hidden" name="ex" value="${d.ex}">
   <div class="field full"><span class="flabel">${esc(sname(d.sid))} · ${esc(d.sub)} · now ${MARKS[d.sid][d.ex][d.sub]}</span></div>
   <div class="field"><label for="mc1">New mark</label><input id="mc1" name="to" type="number" min="0" max="${EXAMS.find(e=>e.id===d.ex).max}" style="width:100%" required></div>

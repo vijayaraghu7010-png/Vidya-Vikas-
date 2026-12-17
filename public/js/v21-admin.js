@@ -71,7 +71,7 @@ PAGES.dirdash={name:"Dashboard",icon:"home",mod:"core",title:"Good morning, Dire
   PAGES.dash.view=function(){
     if(S.role!=="principal")return old.call(this);
     const st=bStudents(),a=fnAn(st);
-    const qp=Object.values(QPAPERS).filter(q=>q.status==="forwarded").length,ett=EXAM_TT.filter(t=>t.status==="sent").length,
+    const qp=0/* v59: papers go to HR, nothing to approve */,ett=EXAM_TT.filter(t=>t.status==="sent").length,
       wh=WORK_HANDOVERS.filter(w=>w.status==="pending").length,ow=OTHER_WORKS.filter(w=>w.status==="submitted").length;
     const items=[[qp,"Question papers to review","qpapers"],[ett,"Exam timetable to approve","exams","extab:ett"],[wh,"Work handover to approve","approvals"],[ow,"Other-work reports to check","otherworks"]].filter(x=>x[0]);
     return `${boardSwitch()}
@@ -354,15 +354,15 @@ ACT.dutySet=(d,el)=>{const t=TEACHERS.find(x=>x.id===d.id);t.duties={...(t.dutie
 ACT.dutyCt=(d,el)=>{const t=TEACHERS.find(x=>x.id===d.id),c=el.value;if(c&&TEACHERS.some(x=>x.ct===c&&x.id!==t.id)){toast(cl(c)+" already has a class in-charge. Remove it there first.");render(true);return;}if(c)t.ct=c;else delete t.ct;audit(`Class in-charge of ${c||"none"}: ${t.n}`,"Staff only");toast(c?t.n+" is now class in-charge of "+c:"Class in-charge duty removed");render(true);};
 
 /* ---------- question papers inbox (principal) ---------- */
-const QP_STATUS={draft:["Draft","mute"],forwarded:["Forwarded","info"],approved:["Approved","ok"],returned:["Returned","warn"]};
-PAGES.qpapers={name:"Question papers",icon:"doc",mod:"exams",title:"Question papers",sub:"Papers forwarded by faculty. Review the paper and answer key, then approve or return with comments.",
+const QP_STATUS={draft:["Draft","mute"],forwarded:["With HR office","info"],approved:["Approved (earlier)","ok"],returned:["Returned (earlier)","warn"]};
+PAGES.qpapers={name:"Question papers",icon:"doc",mod:"exams",title:"Question papers",sub:"Final papers the faculty have forwarded to the HR office. The HR office downloads and prints them; no approval is needed.",
   view(){
-    const t=tab("qptab","forwarded");
+    const t=["forwarded","all"].includes(tab("qptab","forwarded"))?tab("qptab","forwarded"):"forwarded";
     const list=Object.values(QPAPERS).filter(q=>t==="all"||q.status===t).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
     const n=s=>Object.values(QPAPERS).filter(q=>q.status===s).length;
-    return `${subtabs("qptab",[["forwarded",`To review (${n("forwarded")})`],["returned","Returned"],["approved","Approved"],["all","All"]])}
-      ${table(["Class · subject","Faculty","Exam","Status","Last change",""],list.map(q=>{const [c,s]=q.key.split("|");return `<tr><td><b>${cl(c)} · ${esc(s)}</b><div class="sub">${boardOf(c)}</div></td><td>${esc(nameOf(q.by))}</td><td>${esc(q.exam)}</td><td>${pill(...QP_STATUS[q.status])}</td><td class="sub">${esc(q.at)}</td><td><button class="btn sm${q.status==="forwarded"?" primary":""}" data-act="qpView" data-k="${esc(q.key)}">${q.status==="forwarded"?"Review":"View"}</button></td></tr>`;}),820)}
-      ${note("Email","The faculty is emailed when you approve or return a paper. Until the school mail account is set up, the emails wait in Settings → Email.","blue")}`;
+    return `${subtabs("qptab",[["forwarded",`With HR office (${n("forwarded")})`],["all","All"]])}
+      ${table(["Class · subject","Faculty","Exam","Status","Last change",""],list.map(q=>{const [c,s]=q.key.split("|");return `<tr><td><b>${cl(c)} · ${esc(s)}</b><div class="sub">${boardOf(c)}</div></td><td>${esc(nameOf(q.by))}</td><td>${esc(q.exam)}</td><td>${pill(...QP_STATUS[q.status])}</td><td class="sub">${esc(q.at)}</td><td><button class="btn sm" data-act="qpView" data-k="${esc(q.key)}">View</button></td></tr>`;}),820)}
+      ${note("How it works now","Teachers forward the final paper straight to the HR office, which is emailed, downloads and prints it. You can open any paper here to read it.","blue")}`;
   }};
 ACT.qpView=d=>{
   const q=QPAPERS[d.k],P=QP[d.k];
@@ -370,7 +370,8 @@ ACT.qpView=d=>{
     `${P?qpPaperHTML(P,{key:true}):note("Paper not found","The faculty may have deleted it.","amber")}
      ${block("History",table(["When","Who","What"],(q.history||[]).map(h=>`<tr><td>${esc(h[0])}</td><td>${esc(h[1])}</td><td>${esc(h[2])}</td></tr>`),480))}
      ${q.comments?note("Comments",esc(q.comments),"amber"):""}
-     ${S.role==="principal"&&q.status==="forwarded"?`<form data-form="qpDecide" class="formgrid noprint"><input type="hidden" name="k" value="${esc(d.k)}"><div class="field full"><label for="qd1">Comments (needed to return)</label><textarea id="qd1" name="comments" rows="2"></textarea></div>
+     ${q.hr?note("HR office",(q.hr.printed?"Printed "+esc(q.hr.printed)+" by "+esc(q.hr.byN||""):"Received "+esc(q.hr.recv||"")+" by "+esc(q.hr.byN||"")),"green"):""}
+     ${false&&S.role==="principal"&&q.status==="forwarded"?`<form data-form="qpDecide" class="formgrid noprint"><input type="hidden" name="k" value="${esc(d.k)}"><div class="field full"><label for="qd1">Comments (needed to return)</label><textarea id="qd1" name="comments" rows="2"></textarea></div>
        <div class="field full"><div class="row"><button class="btn primary" name="act" value="approved">Approve</button><button class="btn" name="act" value="returned" data-act="qpReturn">Return with comments</button></div></div></form>`:""}`,
     {sub:`${esc(nameOf(q.by))} · ${esc(q.exam)} · ${QP_STATUS[q.status][0]} · answer key shown`}),{wide:true});
 };
@@ -455,7 +456,7 @@ FORM.circSend=async(d,f)=>{
     const h=old.call(this);
     if(S.role!=="principal"||tab("aptab","wait")!=="wait")return h;
     const wh=WORK_HANDOVERS.filter(w=>w.status==="pending");
-    const qp=Object.values(QPAPERS).filter(q=>q.status==="forwarded").length,ett=EXAM_TT.filter(t=>t.status==="sent").length,ow=OTHER_WORKS.filter(w=>w.status==="submitted").length;
+    const qp=0/* v59: papers go to HR, nothing to approve */,ett=EXAM_TT.filter(t=>t.status==="sent").length,ow=OTHER_WORKS.filter(w=>w.status==="submitted").length;
     return `${wh.length?block("Work handover",wh.map(w=>card(`<div class="row c" style="justify-content:space-between"><div><b>${cl(w.cls)} · ${esc(w.sub)}</b> <span class="sub">from ${esc(nameOf(w.from))} to ${esc(nameOf(w.to))} · ${esc(w.reason)} · raised ${esc(w.raised)} by ${esc(nameOf(w.by))}</span></div>
         <div class="row"><button class="btn sm primary" data-act="whDecide" data-id="${w.id}" data-v="approved">Approve</button><button class="btn sm" data-act="whDecide" data-id="${w.id}" data-v="rejected">Reject</button></div></div>${packHTML(w.pack)}`)).join("")):""}
       ${qp||ett||ow?card(`<div class="list">${qp?`<div><span class="dot"></span><div class="grow">${qp} question paper(s) to review</div><button class="btn sm" data-act="goPage" data-go2="qpapers">Open</button></div>`:""}${ett?`<div><span class="dot"></span><div class="grow">${ett} exam timetable(s) to approve</div><button class="btn sm" data-act="goPage" data-go2="exams" data-ui2="extab:ett">Open</button></div>`:""}${ow?`<div><span class="dot"></span><div class="grow">${ow} other-work report(s) to check</div><button class="btn sm" data-act="goPage" data-go2="otherworks">Open</button></div>`:""}</div>`):""}
@@ -531,7 +532,7 @@ ACT.ettDecide=d=>{
       ["+ Class in-charge","Attendance (FN/AN), my class, class circular, parent meetings","given by the principal"],
       ["+ Timetable in-charge","Timetable (edit), substitution and work handover","EMP-104"],["+ Exam timetable in-charge","Exam timetable","EMP-109"],["+ Observer","Classroom observation","EMP-181, EMP-118"],
       ["Parent","Home, attendance, homework, results, exam timetable, bus, circulars, meetings, pickup, chat","ST24037 / parent123"],["Student","My day, timetable, exam timetable, homework, results, library, circulars","ST24082 / student123"],
-      ["Office","Admission cell EMP-210, exam coordinator EMP-220, HR EMP-225, transport EMP-235, gate EMP-240, stores EMP-255","office123"]
+      ["Office","Reception EMP-210, exam coordinator EMP-220, HR EMP-225, transport EMP-235, gate EMP-240, stores EMP-255","office123"]
     ].map(r=>`<tr><td><b>${r[0]}</b></td><td class="wrap">${r[1]}</td><td class="mono">${r[2]}</td></tr>`),900)+note("No vice-principal","Requests and leave go straight to the principal. Duties are added to a faculty's own login, not given as separate logins.","teal");
     if(t==="boards")return tabsOnly+table(["Class","Board","#Students","Class in-charge"],CLASSES.map(c=>`<tr><td><b>${cl(c)}</b></td><td><select aria-label="Board for ${c}" data-chg="boardOfSet" data-c="${c}"${S.role!=="principal"?" disabled":""}>${opts(["Matric","CBSE"],boardOf(c))}</select></td><td class="num">${STUDENTS.filter(s=>s.cls===c).length}</td><td>${tname((STAFF.find(x=>x.ct===c)||{}).id)}</td></tr>`),620)+note("Fees follow the board",`CBSE classes pay ${inr(BOARD_FEE.CBSE)} more tuition each term. Changing a class's board changes its fee bills.`,"amber");
     const M=MAIL_SETUP;

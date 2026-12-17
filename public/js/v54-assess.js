@@ -42,7 +42,7 @@ function attRows(st){
 
 /* ---------- marks: every exam, every subject ---------- */
 function markTable(st){
-  const subs=SUBJECTS[st.cls]||[],M=MARKS[st.id]||{};
+  const subs=subsOf(st)||[],M=MARKS[st.id]||{};
   const exams=EXAMS.filter(e=>subs.some(x=>(M[e.id]||{})[x]!=null));
   const cur=exams[exams.length-1];
   const cell=(e,x)=>{const v=(M[e.id]||{})[x];return v==null?"—":v;};
@@ -88,7 +88,7 @@ function sheet(s,edit){
         <h2>Student Assessment Record</h2><em>Academic year ${esc(SCHOOL.year)} · Class ${esc(s.cls)}${board?" · "+board:""}</em></div>
       ${photo}
     </header>
-    <div class="asx-idband"><div><span>Admission no.</span><b>${s.id}</b></div><div><span>Class &amp; roll</span><b>${esc(s.cls)} · ${s.roll}</b></div><div><span>House</span><b>${esc(s.house||"—")}</b></div><div><span>Joined</span><b>${esc(s.joined||"—")}</b></div></div>
+    <div class="asx-idband"><div><span>Admission no.</span><b>${s.id}</b></div><div><span>Class &amp; roll</span><b>${esc(s.cls)} · ${s.roll}</b>${groupOf(s)?`<small class="asx-grp">${esc(groupOf(s).name)}</small>`:""}</div><div><span>House</span><b>${esc(s.house||"—")}</b></div><div><span>Joined</span><b>${esc(s.joined||"—")}</b></div></div>
 
     ${sec("I","Personal particulars",edit?`<div class="asx-grid">
       ${fld("name","Name of the student",s.name,{wide:true,req:true})}
@@ -98,6 +98,7 @@ function sheet(s,edit){
       ${fld("emis","EMIS number",get(s,"emis").v,{attr:' inputmode="numeric"',max:20})}
       ${/^X/i.test(s.aadhaar||"")?fld("aadhaar","Aadhaar number","",{ph:"On file "+s.aadhaar+" · type to change",attr:' inputmode="numeric"',max:14}):fld("aadhaar","Aadhaar number",/^not/i.test(s.aadhaar||"")?"":s.aadhaar,{ph:"12 digits",attr:' inputmode="numeric"',max:14})}
       ${fld("prevSchool","Previous school",s.prevSchool,{wide:true,max:120})}
+      ${groupOf(s)?row("Group (department)",groupOf(s).name+" · "+groupOf(s).subs,{wide:true}):""}
       ${fld("blood","Blood group",val(s.blood)?s.blood:"",{list:BLOOD})}${row("RTE seat",s.rte?"Yes":"No")}</div>`
       :`<div class="asx-grid">
       ${row("Name of the student",s.name,{wide:true})}
@@ -106,6 +107,7 @@ function sheet(s,edit){
       ${R("religion","Religion")}${R("lang","Mother tongue")}
       ${R("emis","EMIS number")}${row("Aadhaar number",s.aadhaar)}
       ${row("Previous school",s.prevSchool||"",{wide:true})}
+      ${groupOf(s)?row("Group (department)",groupOf(s).name+" · "+groupOf(s).subs,{wide:true}):""}
       ${row("Blood group",s.blood)}${row("RTE seat",s.rte?"Yes":"No")}</div>`)}
 
     ${sec("II","Parent particulars",edit?`<div class="asx-grid asx-par">
@@ -191,7 +193,7 @@ PAGES.tassess={name:"Assessment record",icon:"doc",mod:"core",
     const bar=`<div class="asx-bar">
       <div class="asx-st"><span class="asx-ring lg" style="--p:${p}"><i>${p}%</i></span><div><b>${p===100?"Record complete":"Record "+p+"% filled"}</b><span>${p===100?"Ready to print and sign.":"Still to fill: "+miss.map(k=>NAMES[k]).join(", ")}</span></div></div>
       <div class="asx-acts">${canEdit()?(edit?`<button type="button" class="btn" data-ui="asxEdit:">Cancel</button><button class="btn primary" form="asx-form">Save record</button>`:`<button type="button" class="btn primary" data-ui="asxEdit:${s.id}">Edit record</button>`):""}<button type="button" class="btn" data-act="asxPrint">Print</button></div></div>`;
-    const body=edit?`<form id="asx-form" data-form="asxSave" class="asx-form" autocomplete="off"><input type="hidden" name="sid" value="${s.id}"><p class="asx-editnote">Every detail can be corrected here. It saves to the student's record, so the admission cell and all other pages see the change. Admission number, class, house, RTE seat and transport are changed by the admission cell.</p>${sheet(s,true)}</form>`:sheet(s,false);
+    const body=edit?`<form id="asx-form" data-form="asxSave" class="asx-form" autocomplete="off"><input type="hidden" name="sid" value="${s.id}"><p class="asx-editnote">Every detail can be corrected here. It saves to the student's record, so Reception and all other pages see the change. Admission number, class, house, RTE seat and transport are changed by Reception.</p>${sheet(s,true)}</form>`:sheet(s,false);
     return `<div class="asx">${list}<div class="asx-main">${pick}${bar}${body}</div></div>`;
   }};
 
@@ -216,7 +218,7 @@ FORM.asxSave=d=>{
   if(!canEdit())return;const s=sById(d.sid);if(!s)return;
   if(isCT()&&s.cls!==S.user.ct){toast("You can edit the record only for your own class");return;}
   const err=checkRec(d);if(err){toast(err);return;}
-  /* 1 · the student's own record (the same one the admission cell keeps) */
+  /* 1 · the student's own record (the same one Reception keeps) */
   const T=v=>String(v==null?"":v).trim().replace(/\s+/g," ");
   const ns={name:T(d.name).slice(0,80),gender:d.gender==="F"?"F":"M",dob:isoToDob(d.dob),blood:d.blood||"—",
     aadhaar:d.aadhaar?String(d.aadhaar).replace(/\s/g,""):/^X/i.test(s.aadhaar||"")?s.aadhaar:"Not collected",

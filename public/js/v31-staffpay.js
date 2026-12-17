@@ -124,7 +124,7 @@ function freeId(eno,taken){
   const nums=[...taken].map(x=>+String(x).split("-")[1]||0).filter(n=>n<1000);let n=Math.max(300,...nums);let id;do{id="EMP-"+String(++n).padStart(3,"0");}while(taken.has(id));taken.add(id);return id;
 }
 const SIMP=()=>S.ui.simp||(S.ui.simp={});
-ACT.spImport=()=>{S.ui.simp={};if(S.page!=="adstaff")go("adstaff");openModal(importModal,{wide:true});};
+ACT.spImport=()=>{S.ui.simp={};if(S.page!=="adstaff"&&roleKey()==="admin")go("adstaff");openModal(importModal,{wide:true});};
 function importModal(){
   const P=SIMP();
   if(!P.rows)return modalFrame("Upload staff data",`<p>Choose the staff list as an <b>Excel</b> (.xlsx, .xls), <b>CSV</b> or <b>PDF</b> file. One row per person with column names in the first row.</p>

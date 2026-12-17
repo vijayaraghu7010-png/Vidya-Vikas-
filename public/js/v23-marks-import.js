@@ -123,7 +123,7 @@ async function openFile(file,k,ex){
   toast("Reading "+file.name+"…");
   try{
     const sheets=await readSheets(file);
-    const [c,s]=k.split("|"),E=EXAMS.find(e=>e.id===ex),list=STUDENTS.filter(x=>x.cls===c);
+    const [c,s]=k.split("|"),E=EXAMS.find(e=>e.id===ex),list=STUDENTS.filter(x=>x.cls===c&&takes(x,s));
     if(!sheets.some(sh=>sh.grid.length)){toast(/\.pdf$/i.test(file.name)?"No text found. This PDF looks like a scanned picture. Upload the Excel file, or a PDF saved from Excel.":"The file is empty");return;}
     let bi=0,bn=-1;sheets.forEach((sh,i)=>{const n=analyse(sh.grid,list,E,s).got.size;if(n>bn){bn=n;bi=i;}});
     Object.assign(IMP,{name:file.name,sheets,sheet:bi,col:null,k,ex});
@@ -131,7 +131,7 @@ async function openFile(file,k,ex){
   }catch(e){console.error(e);toast("Could not read that file. Save it as .xlsx, .csv or PDF and try again.");}
 }
 function importModal(){
-  const [c,s]=IMP.k.split("|"),E=EXAMS.find(e=>e.id===IMP.ex),list=STUDENTS.filter(x=>x.cls===c);
+  const [c,s]=IMP.k.split("|"),E=EXAMS.find(e=>e.id===IMP.ex),list=STUDENTS.filter(x=>x.cls===c&&takes(x,s));
   const sh=IMP.sheets[IMP.sheet],A=analyse(sh.grid,list,E,s,IMP.col);
   const fill=[...A.got.values()].filter(g=>g.v!=null).length,miss=list.filter(st=>!A.got.has(st.id)).length;
   const issues=[...A.got.values()].filter(g=>g.over||g.bad||g.dup).length;
@@ -160,7 +160,7 @@ ACT.marksFile=(d,el)=>{const f=el.files&&el.files[0];el.value="";openFile(f,d.k,
 ACT.impSheet=(d,el)=>{IMP.sheet=+el.value;IMP.col=null;render(true);};
 ACT.impCol=(d,el)=>{IMP.col=+el.value;render(true);};
 ACT.impApply=()=>{
-  const [c,s]=IMP.k.split("|"),E=EXAMS.find(e=>e.id===IMP.ex),list=STUDENTS.filter(x=>x.cls===c);
+  const [c,s]=IMP.k.split("|"),E=EXAMS.find(e=>e.id===IMP.ex),list=STUDENTS.filter(x=>x.cls===c&&takes(x,s));
   const A=analyse(IMP.sheets[IMP.sheet].grid,list,E,s,IMP.col);let n=0;
   for(const [id,g] of A.got)if(g.v!=null){MARKS[id][IMP.ex][s]=g.v;n++;}
   audit(`Filled ${n} ${IMP.ex} marks for ${c} ${s} from ${IMP.name}`);
@@ -168,7 +168,7 @@ ACT.impApply=()=>{
   if(typeof queueFlush==="function")queueFlush();
 };
 ACT.marksTemplate=async d=>{
-  const [c,s]=d.k.split("|"),E=EXAMS.find(e=>e.id===d.ex),list=STUDENTS.filter(x=>x.cls===c);
+  const [c,s]=d.k.split("|"),E=EXAMS.find(e=>e.id===d.ex),list=STUDENTS.filter(x=>x.cls===c&&takes(x,s));
   const aoa=[["Roll","Student ID","Name",`${s} ${E.name} (out of ${E.max})`],...list.map(x=>[x.roll,x.id,x.name,MARKS[x.id][d.ex][s]??""])];
   try{const X=await loadXLSX();const wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet(aoa);ws["!cols"]=[{wch:6},{wch:11},{wch:24},{wch:26}];
     X.utils.book_append_sheet(wb,ws,"Marks");X.writeFile(wb,`${c} ${s} ${E.id} marks.xlsx`.replace(/[\\/:*?"<>|]/g,"-"));}

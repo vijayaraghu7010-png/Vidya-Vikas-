@@ -32,7 +32,7 @@ PAGES.ecdash={name:"Dashboard",icon:"home",mod:"core",title:"Exam cell",sub:()=>
     const noHall=pub.flatMap(t=>sessionsOf(t).filter(s=>daysFrom(s.date)>=0&&!HALL_ALLOC[allocKey(t,s)]).map(s=>({t,s})));
     const cur=EXAMS.find(e=>e.state==="Marks entry")||EXAMS[0];
     const all=EXCL().flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s)),locked=all.filter(k=>(LOCK[cur.id]||{})[k]).length;
-    const done=all.filter(k=>{const [c,s]=k.split("|");return stuOf(c).every(x=>MARKS[x.id][cur.id][s]!=null);}).length;
+    const done=all.filter(k=>{const [c,s]=k.split("|");return stuOf(c).every(x=>!takes(x,s)||MARKS[x.id][cur.id][s]!=null);}).length;
     const readyToPublish=EXAMS.filter(e=>!PUBLISHED[e.id]&&all.every(k=>(LOCK[e.id]||{})[k]));
     const todo=[
       ...drafts.map(t=>[`${esc(t.exam)} timetable is ${STATUS[t.status][0].toLowerCase()}`,"ectt","Open"]),
@@ -388,9 +388,9 @@ PAGES.ecresults={name:"Result publish",icon:"chart",mod:"exams",title:"Result pu
     const ex=tab("ecrx",(EXAMS.find(e=>e.state==="Marks entry")||EXAMS[0]).id),E=EXAMS.find(e=>e.id===ex)||EXAMS[0];
     const cls=EXCL(),L=LOCK[E.id]||{};
     const rows=cls.map(c=>{const list=stuOf(c),subs=SUBJECTS[c];
-      const done=subs.filter(s=>list.every(x=>MARKS[x.id][E.id][s]!=null)).length,lk=subs.filter(s=>L[c+"|"+s]).length;
+      const done=subs.filter(s=>list.every(x=>!takes(x,s)||MARKS[x.id][E.id][s]!=null)).length,lk=subs.filter(s=>L[c+"|"+s]).length;
       const pp=done===subs.length?pct(list.filter(x=>(examPct(x,E.id)||0)>=33).length,list.length):null;
-      const pend=subs.filter(s=>!list.every(x=>MARKS[x.id][E.id][s]!=null));
+      const pend=subs.filter(s=>!list.every(x=>!takes(x,s)||MARKS[x.id][E.id][s]!=null));
       return {c,list,subs,done,lk,pp,avg:done===subs.length?avgOf(list.map(x=>examPct(x,E.id))):null,pend};});
     const tot=rows.reduce((a,r)=>a+r.subs.length,0),done=rows.reduce((a,r)=>a+r.done,0),lk=rows.reduce((a,r)=>a+r.lk,0),pub=!!PUBLISHED[E.id];
     const ready=lk===tot;
@@ -405,7 +405,7 @@ PAGES.ecresults={name:"Result publish",icon:"chart",mod:"exams",title:"Result pu
         <td class="num"${r.pp!=null&&r.pp<90?' style="color:var(--red)"':""}>${r.pp==null?"—":r.pp+"%"}</td><td class="num">${r.avg==null?"—":r.avg+"%"}</td>
         <td>${r.pend.length?`<button class="btn sm" data-act="ecChase" data-c="${r.c}" data-ex="${E.id}">Remind ${r.pend.length} teacher${r.pend.length>1?"s":""}</button>`:""}</td></tr>`),860))}`;
   }};
-ACT.ecChase=d=>{const E=EXAMS.find(e=>e.id===d.ex);const list=stuOf(d.c);const pend=SUBJECTS[d.c].filter(s=>!list.every(x=>MARKS[x.id][d.ex][s]!=null));
+ACT.ecChase=d=>{const E=EXAMS.find(e=>e.id===d.ex);const list=stuOf(d.c);const pend=SUBJECTS[d.c].filter(s=>!list.every(x=>!takes(x,s)||MARKS[x.id][d.ex][s]!=null));
   pend.forEach(s=>{const t=teacherFor(d.c,s);if(t)message(tname(t),`${cl(d.c)} ${s}: ${E.name} marks are pending. Please enter them.`,"App","marks");});
   audit(`Reminded teachers of ${d.c} about ${E.name} marks`,"Staff only");toast("Reminder sent for "+pend.join(", "));};
 ACT.ecPublish=d=>{
@@ -512,7 +512,7 @@ window.entryDue=E=>{const d=E&&toDate(E.deadline);if(!d)return null;const [h,m]=
 window.entryOpen=E=>{if(!E)return false;const open=E.entry?E.entry==="open":E.state==="Marks entry";if(!open)return false;const due=entryDue(E);return !(due&&E.autoLock!==false&&DEMO_NOW>due);};
 const allKeys=()=>CLASSES.flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s));
 const lockedN=ex=>allKeys().filter(k=>(LOCK[ex]||{})[k]).length;
-const enteredN=ex=>allKeys().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>(MARKS[x.id]||{})[ex]&&MARKS[x.id][ex][s]!=null);}).length;
+const enteredN=ex=>allKeys().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||(MARKS[x.id]||{})[ex]&&MARKS[x.id][ex][s]!=null);}).length;
 const syncState=E=>{const all=allKeys().length,lk=lockedN(E.id);E.state=lk===all?"Locked":entryOpen(E)?"Marks entry":E.entry==="closed"||E.deadline?"Entry closed":E.state;};
 const isoOf=s=>{const x=toDate(s);return x?`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`:"";};
 const entryPill=E=>{const all=allKeys().length,lk=lockedN(E.id);if(lk===all)return pill("All marks locked","lock");if(entryOpen(E))return pill("Open for marks entry","ok");
@@ -559,7 +559,7 @@ ACT.ecsClose=()=>{if(!EC())return;const E=EX();if(!E)return;E.entry="closed";syn
 const setLocks=(E,keys,on)=>{LOCK[E.id]=LOCK[E.id]||{};keys.forEach(k=>{if(on)LOCK[E.id][k]=true;else delete LOCK[E.id][k];});syncState(E);};
 ACT.ecsLockAll=()=>openModal(()=>modalFrame("Lock all marks?",`<p>Every class-subject of ${esc(EX().name)} is locked, including ones where some marks are still missing. Teachers then need your approval to change any mark.</p>`,{actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="ecsLockAllYes">Lock all</button>`}));
 ACT.ecsLockAllYes=()=>{if(!EC())return;const E=EX();setLocks(E,allKeys(),true);closeModal();audit(`Locked all marks of ${E.name}`,"Staff only");toast("All marks locked");render(true);};
-ACT.ecsLockDone=()=>{if(!EC())return;const E=EX();const keys=allKeys().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>MARKS[x.id][E.id]&&MARKS[x.id][E.id][s]!=null);});
+ACT.ecsLockDone=()=>{if(!EC())return;const E=EX();const keys=allKeys().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||MARKS[x.id][E.id]&&MARKS[x.id][E.id][s]!=null);});
   const n=keys.filter(k=>!(LOCK[E.id]||{})[k]).length;setLocks(E,keys,true);audit(`Locked ${n} complete class-subjects of ${E.name}`,"Staff only");toast(n?n+" complete class-subjects locked":"Every complete class-subject is already locked");render(true);};
 ACT.ecsUnlockAll=()=>openModal(()=>modalFrame("Unlock all marks?",`<p>Teachers can change ${esc(EX().name)} marks again while marks entry is open.${PUBLISHED[EX().id]?" <b>These results are already published</b>; parents will see any change.":""}</p>`,{actions:`<button class="btn" data-act="closeModal">Keep locked</button><button class="btn primary" data-act="ecsUnlockYes">Unlock all</button>`}));
 ACT.ecsUnlockYes=()=>{if(!EC())return;const E=EX();setLocks(E,allKeys(),false);closeModal();audit(`Unlocked all marks of ${E.name}`,"Staff only");toast("All marks unlocked");render(true);};
@@ -592,7 +592,7 @@ const seatFacts=t=>{const ks=Object.keys(HALL_ALLOC).filter(k=>k.startsWith(t.id
   const hs=new Set(ks.flatMap(k=>HALL_ALLOC[k].halls.map(h=>h.hall)));return `${ks.length} of ${sessionsOf(t).length} sessions · ${n} seats · ${hs.size} halls`;};
 const allKeysOf=()=>EXCL().flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s));
 const lockKeys=(E,d)=>d.scope==="g"?allKeysOf().filter(k=>gOf(k.split("|")[0])===d.g)
-  :d.scope==="done"?allKeysOf().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>MARKS[x.id][E.id]&&MARKS[x.id][E.id][s]!=null);}):allKeysOf();
+  :d.scope==="done"?allKeysOf().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||MARKS[x.id][E.id]&&MARKS[x.id][E.id][s]!=null);}):allKeysOf();
 const exOf=id=>EXAMS.find(e=>e.id===id);
 
 /* what each request does once the principal approves it: check() says why it can't be done now */

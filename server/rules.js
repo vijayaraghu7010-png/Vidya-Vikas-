@@ -30,6 +30,8 @@ function roleTokens(sess,MEM){
     if(me.ct)t.add("ci");
     if((me.subs||[]).includes("Physical Education"))t.add("pet");
     const d=me.duties||{};["tt","et","obs"].forEach(k=>{if(d[k])t.add(k);});
+    /* v59: a teacher given the Admission duty by the admin works the admission desk too */
+    if(d.adm)t.add("front");
   }
   if(sess.role==="student"){t.add("family");t.add(sess.parent?"parent":"pupil");}
   return t;
@@ -89,7 +91,7 @@ function redact(name,v,sess,MEM){
       case "WORK_HANDOVERS":case "OTHER_WORKS":case "OBSERVATIONS":case "EMAILS":case "BUS_PAPERS":return [];
       case "LEAVE_BAL":case "QP":case "QPAPERS":case "SUBS":case "ROSTER":case "STAFF_TODAY":case "LESSON_PLANS":case "PREV_PAPERS":return {};
       case "WORKERS":case "TBILLS":case "OLDDATA":case "GATELOG":case "GATE_REPORTS":case "SPORT_ITEMS":return [];
-      case "SIGNS":return {};
+      case "SIGNS":return v&&v.principal?{principal:v.principal}:{};/* the signature printed on signed circulars */
       case "SBILLS":return [];
       case "TEAMS":return v.filter(t=>(t.members||[]).some(kid)).map(t=>({...t,members:t.members.filter(kid)}));
       case "HSTL":{/* a family sees only its own children's room, roll call and outpasses */
@@ -104,6 +106,12 @@ function redact(name,v,sess,MEM){
       case "MAIL_SETUP":return {configured:false};
       case "FUNNEL":return [];
       case "HOSTEL":return {rooms:0,beds:0,occupied:0,outpass:[],rollcall:""};
+      case "ALUMNI":return [];
+      case "PROMO":return {year:v.year,dec:{},board:{},done:[]};
+      case "PTM_ATT":return {};
+      case "DATAREQ":return [];
+      /* parents see only parent meetings for their own children's classes */
+      case "MEETINGS":return (v||[]).filter(m=>m.kind==="parent"&&m.status!=="draft"&&((m.aud||[]).includes("all")||(m.aud||[]).some(c=>f.classes.has(c)))).map(m=>({...m,staff:undefined,minutes:undefined}));
       default:return v;
     }
   }
@@ -123,7 +131,8 @@ function redact(name,v,sess,MEM){
     case "WORKERS":
       if(PAY_SEE.some(x=>tok.has(x))||tok.has("transport"))return v;
       return v.map(s=>({...s,pay:undefined}));
-    case "SATT":{/* each person sees their own days; HR, accounts, admin and the heads see everyone; the transport head sees the bus staff */
+    case "SATT":{if(tok.has("front")&&!PAY_SEE.some(x=>tok.has(x))){/* reception: who is in today (for the staff board) */const o={};Object.keys(v||{}).sort().slice(-3).forEach(d=>{o[d]=v[d];});return o;}
+      /* each person sees their own days; HR, accounts, admin and the heads see everyone; the transport head sees the bus staff */
       if(PAY_SEE.some(x=>tok.has(x)))return v;
       const bus=new Set((MEM.WORKERS||[]).filter(w=>BUS_KINDS.includes(w.kind)).map(w=>w.id)),mine=id=>id===sess.uid||(tok.has("transport")&&bus.has(id));
       const o={};Object.entries(v||{}).forEach(([d,m])=>{const x={};Object.keys(m||{}).forEach(id=>{if(mine(id))x[id]=m[id];});if(Object.keys(x).length)o[d]=x;});return o;}
@@ -135,7 +144,8 @@ function redact(name,v,sess,MEM){
       const o={};Object.entries(v||{}).forEach(([ym,r])=>{if(r&&r.status==="released"){const mine=(r.rows||[]).filter(x=>x.id===sess.uid);if(mine.length)o[ym]={ym,days:r.days,status:r.status,relAt:r.relAt,rows:mine};}});return o;}
     case "TBILLS":return tok.has("transport")||tok.has("accounts")||tok.has("principal")||tok.has("director")?v:[];
     case "OBSERVATIONS":return tok.has("principal")||tok.has("director")?v:v.filter(o=>o.faculty===sess.uid||o.observer===sess.uid).map(o=>o.faculty===sess.uid||o.observer===sess.uid?o:null).filter(Boolean);
-    case "ASSESS":{/* the student record sheet: the heads, HR and the admission cell see all; a class teacher sees their own class */
+    case "ALUMNI":return tok.has("principal")||tok.has("director")||tok.has("hr")||tok.has("front")?v:[];
+    case "ASSESS":{/* the student record sheet: the heads, HR and Reception see all; a class teacher sees their own class */
       if(tok.has("principal")||tok.has("director")||tok.has("hr")||tok.has("front"))return v;
       const me=r==="teacher"?(MEM.TEACHERS.find(t=>t.id===sess.uid)||{}):{};if(!me.ct)return {};
       const o={};Object.keys(v||{}).forEach(id=>{const st=MEM.STUDENTS.find(x=>x.id===id);if(st&&st.cls===me.ct)o[id]=v[id];});return o;}
@@ -144,12 +154,15 @@ function redact(name,v,sess,MEM){
       const me=r==="teacher"?(MEM.TEACHERS.find(t=>t.id===sess.uid)||{}):{};
       return v.filter(e=>e.by===sess.uid||(me.ct&&e.cls===me.ct));}
     case "OTHER_WORKS":return tok.has("principal")||tok.has("director")?v:v.filter(o=>o.to===sess.uid);
+    case "DATAREQ":return tok.has("principal")||tok.has("director")||tok.has("hr")?v:[];
     case "LESSON_PLANS":{/* own plans; a substitute also sees the plan for a class they cover today */
       if(tok.has("principal")||tok.has("director"))return v;
       const cover=new Set(Object.entries(MEM.SUBS||{}).filter(([,t])=>t===sess.uid).map(([k])=>k.split("|")[0]));
       const o={};Object.keys(v||{}).forEach(k=>{const e=v[k];if(k.startsWith(sess.uid+"|")||(e&&cover.has(e.cls)))o[k]=e;});return o;}
     case "EMAILS":return tok.has("principal")||tok.has("director")||tok.has("admin")?v:v.filter(e=>e.to===sess.uid);
-    case "QP":{if(tok.has("principal")||tok.has("director"))return v;if(r!=="teacher")return {};const o={};Object.keys(v).forEach(k=>{if(MEM.ASSIGN[k]===sess.uid)o[k]=v[k];});return o;}
+    case "QP":{if(tok.has("principal")||tok.has("director"))return v;
+      if(tok.has("hr")&&r!=="teacher"){const Q=MEM.QPAPERS||{},o={};Object.keys(v).forEach(k=>{if((Q[k]||{}).status==="forwarded")o[k]=v[k];});return o;}
+      if(r!=="teacher")return {};const o={};Object.keys(v).forEach(k=>{if(MEM.ASSIGN[k]===sess.uid)o[k]=v[k];});return o;}
     case "CHATS":{if(tok.has("principal")||tok.has("director"))return v;const me=MEM.TEACHERS.find(t=>t.id===sess.uid);if(!me||!me.ct)return {};const o={};Object.keys(v).forEach(id=>{const s=MEM.STUDENTS.find(x=>x.id===id);if(s&&s.cls===me.ct)o[id]=v[id];});return o;}
     default:return v;
   }
@@ -161,17 +174,17 @@ const BUS_KINDS=["driver","attendant"];
 const W={
   WORKERS:["principal","hr","transport"],SATT:["principal","hr","transport"],SATT_MONTH:["principal","hr"],PAYRUNS:["principal","accounts"],PAYPLAN:["principal","accounts"],DIR_TASKS:["principal"],
   TBILLS:["transport","accounts","principal"],FEE_PLAN:["accounts","principal"],SYS:[],OLDDATA:[],HSTL:["warden","principal","gate"],GATELOG:["gate"],GATE_REPORTS:[],
-  TEACHERS:["principal"],OFFICE:["principal"],STUDENTS:["principal","front","hr","ci"],BOARDS:["principal"],
+  TEACHERS:["principal","hr"],OFFICE:["principal","hr"],STUDENTS:["principal","front","hr","ci"],BOARDS:["principal"],
   GRID:["tt"],ASSIGN:["tt","principal"],SUBS:["tt"],SUBS_AUTO:["tt"],STAFF_TODAY:["principal","hr"],
-  TODAY_REG:["teacher","front","principal"],TODAY_REG_AN:["teacher","principal"],
+  TODAY_REG:["teacher","front","hr","principal"],TODAY_REG_AN:["teacher","front","hr","principal"],
   HOMEWORK:["teacher"],DIARY:["teacher"],SYLLABUS:["teacher","principal"],LESSON_PLANS:["teacher","principal"],PREV_PAPERS:["teacher","principal"],HALLS:["exam","principal"],HALL_ALLOC:["exam","principal"],EXAMS:["principal","exam"],
-  MARKS:["teacher","exam","principal","front"],LOCK:["exam","principal"],REMARKS:["ci","principal"],PUBLISHED:["exam","principal"],
+  MARKS:["teacher","exam","principal","front","hr"],LOCK:["exam","principal"],REMARKS:["ci","principal"],PUBLISHED:["exam","principal"],
   CONCESSIONS:["accounts","principal"],PAYMENTS:["accounts","principal","front"],PREV_DUES:["accounts","principal"],
   REMINDERS:["accounts","principal","ci"],AUTOPAY:[],EXPENSES:["accounts","principal"],
   FUNNEL:["front","principal"],SEATS:["front","principal"],ENQUIRIES:["front","principal"],APPLICATIONS:["front","principal"],
   CERT_SEQ:["staff"],CERTS:["staff"],TC_REQ:["front","principal","ci","accounts"],
   NOTICES:["principal","ci","accounts","front","transport","exam"],READ_BY:["staff"],AUTO_RULES:["principal"],EVENTS:["principal"],
-  CONSENT:["principal"],PTM:["ci","principal"],PTM_MEET:["ci","principal"],CHATS:["ci","principal"],
+  CONSENT:["principal"],PTM:["ci","principal"],PTM_MEET:["ci","principal"],PTM_ATT:["ci","principal"],CHATS:["ci","principal"],
   ROUTES:["transport","principal"],BOARDED:["transport","teacher","principal"],
   VISITORS:["front","gate","principal"],EARLY:["front","gate","principal","ci"],HANDOVERS:["front","gate","principal"],
   HEALTH:["nurse","principal"],INCIDENTS:["nurse","principal","staff"],COUNSEL:["nurse","principal"],
@@ -179,11 +192,11 @@ const W={
   BOOKS:["librarian","principal"],ISSUES:["librarian","principal","front"],STOCK:["stores","principal"],PURCHASES:["stores","accounts","principal"],
   TICKETS:["staff"],BOOKINGS:["staff"],HOSTEL:["principal"],APPROVALS:["staff"],
   MODULES:["principal"],CHECKLIST:["principal"],ASSEMBLY:["principal","ci"],CAL:["principal"],
-  QP:["teacher"],QPAPERS:["teacher","principal"],EXAM_TT:["any"],WORK_HANDOVERS:["tt","principal"],
+  QP:["teacher"],QPAPERS:["teacher","principal","hr"],QEXAMS:["teacher","principal","exam"],MEETINGS:["principal"],DATAREQ:["principal","hr"],EXAM_TT:["any"],WORK_HANDOVERS:["tt","principal"],
   OTHER_WORKS:["principal","teacher"],OBSERVATIONS:["principal","teacher"],
   BUS_PAPERS:["accounts","principal","transport"],VOUCHERS:["accounts","principal"],MESS:["accounts","principal"],
   FEE_REMIND_LOG:["ci","accounts","principal"],MAIL_SETUP:["principal"],SEQ:["any"],
-  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal"],SBILLS:["pet","accounts","principal"]
+  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal"],SBILLS:["pet","accounts","principal"]
 };
 const onlyAppends=ops=>ops.every(o=>o.o==="arradd"&&!(o.p||[]).length);
 const keyOf=el=>isObj(el)?el.v:el;
@@ -207,16 +220,63 @@ const OFFICE_KEYS=["front","accounts","exam","hr","transport","gate","stores","w
 const anFrom=MEM=>{const v=(MEM.SYS||{}).anFrom;const s=v==null?"13:00":String(v);const m=/^(\d{1,2}):(\d{2})$/.exec(s);return m?(+m[1])*60+(+m[2]):0;};
 const minsNow=()=>{const d=new Date();return d.getHours()*60+d.getMinutes();};
 const hm=m=>{const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return (h%12||12)+":"+mm+(h<12?" am":" pm");};
-function adminGuard(name,{ops,before,after,MEM}){
+function sectionsCheck(before,after,MEM){
+      if(!after||!Array.isArray(after.added)||typeof after.rules!=="object")return "The sections record is not right.";
+      const base=new Set(Object.keys(MEM.BOARDS||{}).filter(c=>!(before.added||[]).some(x=>x.id===c))),ids=new Set();
+      for(const x of after.added){if(!/^(UKG|[1-9]|1[0-2])-[A-H]$/.test(String(x.id)))return "A section is named like 11-C.";
+        if(base.has(x.id)||ids.has(x.id))return "Section "+x.id+" is already there.";ids.add(x.id);
+        if(!["Matric","CBSE"].includes(x.board))return "Choose the board for section "+x.id+".";}
+      for(const x of before.added||[])if(!ids.has(x.id)&&(MEM.STUDENTS||[]).some(st=>st.cls===x.id))return "Section "+x.id+" still has students. Move them first.";
+      if(JSON.stringify(after.rules).length>20000)return "The placement rules are too long.";
+      if(after.set!=null){if(typeof after.set!=="object"||Array.isArray(after.set))return "The section settings are not right.";
+        for(const [c,x] of Object.entries(after.set)){if(!x||typeof x!=="object")return "The settings of "+c+" are not right.";
+          if(x.min!=null&&!(Number.isInteger(x.min)&&x.min>=0&&x.min<=2000))return "Marks from must be a whole number.";
+          if(x.group!=null&&!/^[A-Z]{2,4}$/.test(String(x.group)))return "The group of "+c+" is not right.";}}
+      return null;
+}
+/* v59: one class in-charge per class, and only for a class that exists */
+function ctCheck(after,MEM,next){
+  const secs=(next&&next.SECTIONS)||MEM.SECTIONS||{added:[]},known=new Set([...Object.keys(MEM.BOARDS||{}),...(secs.added||[]).map(x=>x.id)]),seen=new Map();
+  for(const t of after||[]){if(!t||!t.ct)continue;if(!known.has(t.ct))return "There is no class "+t.ct+".";
+    if(seen.has(t.ct))return clsName(t.ct)+" can have only one class in-charge ("+seen.get(t.ct)+" and "+t.n+").";seen.set(t.ct,t.n);}
+  return null;
+}
+/* v59: HR keeps staff details up to date (contact, qualification, dates); roles, duties and pay stay with the admin and the director */
+const HR_STAFF_LOCK=["id","subs","ct","duties","board","okey","basic","pay","esi","pf","uan","left","kind","counsellor"];
+function hrStaffCheck(before,after){
+  for(const c of changed(before,after)){
+    if(!c.a)return "Staff can't be removed here.";
+    if(!c.b){/* a bulk upload by HR adds people without roles: the admin gives class in-charge, duties and office roles */
+      const x=c.a;if(!/^EMP-\d{3,5}$/.test(String(x.id)))return "A staff ID looks like EMP-301.";
+      if(after.filter(y=>y.id===x.id).length>1)return x.id+" is already used.";
+      if(!String(x.n||"").trim())return "Every staff member needs a name.";
+      if(x.ct||Object.values(x.duties||{}).some(Boolean))return "Class in-charge and duties are given by the admin.";
+      if(x.okey!=null&&!["front","accounts","exam","hr","transport","gate","stores","warden"].includes(x.okey))return "Choose an office role for "+x.n+".";
+      if(x.basic!=null&&!(+x.basic>=0))return "Enter the monthly pay as a number.";
+      continue;}
+    for(const k of HR_STAFF_LOCK)if(JSON.stringify(c.a[k])!==JSON.stringify(c.b[k]))return "HR updates contact and service details. Roles, subjects and pay are changed by the admin.";
+    if(!String(c.a.n||"").trim())return "Every staff member needs a name.";
+    if(JSON.stringify(c.a).length>20000)return "The staff record is too long.";
+  }
+  return null;
+}
+function adminGuard(name,{ops,before,after,MEM,next}){
   switch(name){
+    case "SECTIONS":return sectionsCheck(before,after,MEM);
     case "AUDIT":case "MSG_LOG":return onlyAppends(ops)?null:"Logs can only be added to.";
     case "SEQ":Object.keys(before).forEach(k=>{if(!(after[k]>=before[k]))after[k]=before[k];});return null;
     case "BOARDS":return null;
     case "MARKS":return ops.every(o=>o.p.length===1&&before[o.p[0]]===undefined)?null:"Marks are entered by the teachers. The admin only makes the empty sheet for a new student.";
     case "STUDENTS":{
       const ids=new Set();for(const s of after){if(!s||!/^ST\d+$/.test(String(s.id)))return "Every student needs an admission number like ST24001.";if(ids.has(s.id))return "Two students have the admission number "+s.id+".";ids.add(s.id);if(!String(s.name||"").trim())return "Every student needs a name.";}
-      /* students are admitted and corrected by the Admission cell; the admin only brings in old records (new admission numbers) */
-      for(const c of changed(before,after)){if(c.b)return c.a?"Student details are changed by the Admission cell.":"Students are removed by the Admission cell (TC).";}
+      /* students are admitted and corrected by Reception; the admin only brings in old records (new admission numbers) */
+      const secs=(next&&next.SECTIONS)||MEM.SECTIONS||{added:[]},known=new Set([...Object.keys(MEM.BOARDS||{}),...(secs.added||[]).map(x=>x.id)]);
+      for(const c of changed(before,after)){if(!c.b)continue;if(!c.a)return "Students are removed by HR (TC).";
+        /* Class management: the admin may move a student between sections of the same class and renumber rolls, nothing else */
+        for(const k of new Set([...Object.keys(c.b),...Object.keys(c.a)]))if(k!=="cls"&&k!=="roll"&&JSON.stringify(c.b[k])!==JSON.stringify(c.a[k]))return "Student details are kept by Reception and HR.";
+        if(!known.has(c.a.cls))return "There is no class "+c.a.cls+".";
+        if(String(c.a.cls).split("-")[0]!==String(c.b.cls).split("-")[0])return "Students move only between sections of the same class here.";
+        if(!(Number.isInteger(c.a.roll)&&c.a.roll>0&&c.a.roll<500))return "A roll number must be a whole number.";}
       return null;}
     case "PAYMENTS":{
       /* old fee receipts from the earlier software: added once, marked as brought in, never changed here */
@@ -249,6 +309,12 @@ function adminGuard(name,{ops,before,after,MEM}){
         if(!c.a)return "A syllabus can't be deleted here.";
         const ch=c.a.chapters;if(ch!=null&&(!Array.isArray(ch)||ch.length>200||ch.some(x=>typeof x!=="string"||x.length>300)))return "Bad chapter list.";
         const tot=ch?ch.length:+c.a.total||0;if(!(+c.a.done>=0)||+c.a.done>tot)return "Finished chapters can't be more than the list.";
+        if(c.a.subs!=null&&(typeof c.a.subs!=="object"||Array.isArray(c.a.subs)||JSON.stringify(c.a.subs).length>60000||Object.values(c.a.subs).some(l=>!Array.isArray(l)||l.length>60||l.some(x=>typeof x!=="string"||x.length>300))))return "Bad subtopic list.";
+        if(c.a.subDone!=null&&(typeof c.a.subDone!=="object"||JSON.stringify(c.a.subDone).length>20000))return "Bad subtopic ticks.";
+        if(c.a.ex!=null&&(typeof c.a.ex!=="object"||Array.isArray(c.a.ex)||JSON.stringify(c.a.ex).length>30000||Object.values(c.a.ex).some(l=>!Array.isArray(l)||l.length>60||l.some(x=>typeof x!=="string"||x.length>120))))return "Bad exercise list.";
+        if(c.a.exDone!=null&&(typeof c.a.exDone!=="object"||JSON.stringify(c.a.exDone).length>20000))return "Bad exercise ticks.";
+        if(c.a.exm!=null&&(typeof c.a.exm!=="object"||Array.isArray(c.a.exm)||JSON.stringify(c.a.exm).length>30000||Object.values(c.a.exm).some(l=>!Array.isArray(l)||l.length>80||l.some(x=>typeof x!=="string"||x.length>120))))return "Bad example list.";
+        if(c.a.exmDone!=null&&(typeof c.a.exmDone!=="object"||JSON.stringify(c.a.exmDone).length>20000))return "Bad example ticks.";
         if(c.b&&+c.a.done>+(c.b.done||0))return "Only teachers mark chapters as finished.";
       }
       return null;}
@@ -277,7 +343,9 @@ function adminGuard(name,{ops,before,after,MEM}){
           if(["principal","admin"].includes(c.b.okey))return "The principal's and admin's roles can't be changed here.";
           if(!OFFICE_KEYS.includes(c.a.okey))return "That office role doesn't exist.";
         }
+        if(c.a.duties!=null&&(typeof c.a.duties!=="object"||Array.isArray(c.a.duties)||Object.keys(c.a.duties).some(k=>!["tt","et","obs","adm"].includes(k))))return "Unknown duty for "+c.a.n+".";
       }
+      if(name==="TEACHERS")return ctCheck(after,MEM,next);
       return null;}
     case "LEAVE_BAL":return ops.every(o=>o.p.length===1&&before[o.p[0]]===undefined)?null:"Leave balances are kept by HR.";
     case "WORKERS":return workersGuard({before,after,MEM,bus:false,admin:true});
@@ -353,27 +421,61 @@ function guard(name,ctx){
       }
       return null;}
     case "STUDENTS":{
-      /* the admission cell only admits new students; their records are kept by HR (and the principal) */
+      /* Reception only admits new students; their records are kept by HR (and the principal) */
       if(P||tokens.has("hr"))return null;
       /* a class teacher corrects the personal details of their own class from the record sheet; class, seat, bus and fees stay with the office */
-      if(tokens.has("ci")&&!tokens.has("front")){
+      if(tokens.has("ci")){const ciWhy=(()=>{
         const me=MEM.TEACHERS.find(t=>t.id===uid)||{};
         const OK=new Set(["name","first","gender","dob","blood","aadhaar","prevSchool","father","mother","phone","phone2","email","addr","emis","community","caste","religion","lang","fQual","fJob","mQual","mJob","idm1","idm2"]);
         for(const c of changed(before,after)){
+          /* a class teacher may add a new student to their own class */
+          if(!c.b&&c.a){if(!me.ct||c.a.cls!==me.ct)return "You can add students only to your own class.";
+            if(!/^ST\d{4,7}$/.test(String(c.a.id))||(MEM.STUDENTS||[]).some(x=>x.id===c.a.id))return "The admission number is not right. Reload and try again.";
+            if(!String(c.a.name||"").trim()||String(c.a.name).length>120)return "Every student needs a name.";
+            if(!Number.isInteger(c.a.roll)||c.a.roll<1||c.a.roll>200)return "The roll number is not right.";
+            if(JSON.stringify(c.a).length>20000)return "The student record is too long.";
+            if(c.a.docs&&Object.keys(c.a.docs).length)return "Documents are uploaded by Reception.";
+            continue;}
           if(!c.b||!c.a)return "A class teacher can only correct the details of students already in their class.";
+          /* bringing a student from another section of the same class level into their own class: only class and roll change */
+          if(c.b.cls!==me.ct&&c.a.cls===me.ct){const gr=x=>String(x).split("-")[0];
+            if(gr(c.b.cls)!==gr(me.ct))return "Reception moves students between classes.";
+            if((MEM.BOARDS||{})[c.b.cls]!==(MEM.BOARDS||{})[me.ct])return "That student is on another board. Reception moves students between boards.";
+            for(const k of new Set([...Object.keys(c.b),...Object.keys(c.a)]))if(k!=="cls"&&k!=="roll"&&JSON.stringify(c.b[k])!==JSON.stringify(c.a[k]))return "Only the class and roll change when you add a student.";
+            if(!Number.isInteger(c.a.roll)||c.a.roll<1||c.a.roll>200)return "The roll number is not right.";
+            continue;}
           if(c.b.cls!==me.ct)return "You can edit the record only for students of your own class.";
           for(const k of new Set([...Object.keys(c.b),...Object.keys(c.a)])){
             if(JSON.stringify(c.b[k])===JSON.stringify(c.a[k]))continue;
-            if(!OK.has(k))return "The admission cell changes the class, roll, house, bus and other office details.";
+            /* v59: accepting a promoted student clears the waiting flag and records who accepted */
+            if(k==="inc"){if(c.a.inc!=null)return "Only the promotion sends a student to a new class.";continue;}
+            if(k==="acc"){const x=c.a.acc;if(!x||typeof x!=="object"||x.by!==uid||c.b.inc==null||c.a.inc!=null)return "Accept the student from the waiting list.";continue;}
+            if(k==="roll"){if(!Number.isInteger(c.a.roll)||c.a.roll<1||c.a.roll>200)return "The roll number is not right.";continue;}
+            if(!OK.has(k))return "Reception changes the class, roll, house, bus and other office details.";
             if(c.a[k]!=null&&(typeof c.a[k]!=="string"||c.a[k].length>300))return "A detail is too long.";
           }
           if(!String(c.a.name||"").trim())return "Every student needs a name.";
         }
-        return null;}
-      for(const c of changed(before,after))if(c.b)return "Student records are kept by HR. The admission cell only admits new students.";
+        return null;})();if(!ciWhy||!tokens.has("front"))return ciWhy;}
+      /* Reception places students in sections and numbers the rolls; other details are kept by HR */
+      const secs=(next&&next.SECTIONS)||MEM.SECTIONS||{added:[]},known=new Set([...Object.keys(MEM.BOARDS||{}),...(secs.added||[]).map(x=>x.id)]);
+      for(const c of changed(before,after)){if(!c.b)continue;if(!c.a)return "Students are removed by HR (TC).";
+        for(const k of new Set([...Object.keys(c.b),...Object.keys(c.a)])){if(JSON.stringify(c.b[k])===JSON.stringify(c.a[k]))continue;
+          if(k!=="cls"&&k!=="roll")return "Student records are kept by HR. Reception admits students and places them in sections.";}
+        if(!known.has(c.a.cls))return "There is no class "+c.a.cls+".";
+        if(c.a.cls.split("-")[0]!==c.b.cls.split("-")[0])return "Reception moves students only between sections of the same class. HR changes the class.";
+        if(!(Number.isInteger(c.a.roll)&&c.a.roll>0&&c.a.roll<500))return "A roll number must be a whole number.";}
       return null;}
     case "HSTL":{
-      if(P||tokens.has("warden"))return null;
+      if(P)return null;
+      if(tokens.has("warden")){/* the warden runs the hostel, but only the principal decides an outpass (17 Dec 2026) */
+        const bm=new Map((before.outpass||[]).map(o=>[o.id,o])),DEC=["status","decidedBy","decidedAt","pnote","meet"];
+        for(const o of after.outpass||[]){const b=bm.get(o.id);
+          if(!b){if(o.status!=="pending")return "A new outpass goes to the principal first.";continue;}
+          if(JSON.stringify(o)===JSON.stringify(b))continue;
+          if(o.status!==b.status&&!((b.status==="approved"&&o.status==="out")||(b.status==="out"&&o.status==="back")))return "Only the principal approves, rejects or asks to meet about an outpass.";
+          if(o.status===b.status&&DEC.some(k=>JSON.stringify(o[k])!==JSON.stringify(b[k])))return "Only the principal decides an outpass.";}
+        return null;}
       /* gate security: only lets an approved student out, or marks them back in, after checking at the gate */
       const strip=x=>JSON.stringify({...x,outpass:[]});
       if(strip(before)!==strip(after))return "Security only checks students out and in at the gate.";
@@ -506,7 +608,8 @@ function guard(name,ctx){
     case "MARKS":{
       if(P)return null;
       if(tokens.has("exam")&&!tokens.has("teacher"))return "A marks change accepted by the exam cell is made after the principal approves it.";
-      if(tokens.has("front")&&ops.every(o=>o.p.length===1&&before[o.p[0]]===undefined))return null;
+      if((tokens.has("front")||tokens.has("hr"))&&ops.every(o=>o.p.length===1&&before[o.p[0]]===undefined))return null;
+      if(tokens.has("hr")&&!tokens.has("teacher")&&!P)return "Marks are entered by the teachers. HR only makes the empty sheet for a new student.";
       for(const o of ops){
         if(o.p.length<3)return "Marks can be changed one subject at a time.";
         const s=MEM.STUDENTS.find(x=>x.id===o.p[0]);if(!s)return "Unknown student.";
@@ -518,8 +621,20 @@ function guard(name,ctx){
       return null;
     }
     case "TODAY_REG":case "TODAY_REG_AN":{
-      if(P||tokens.has("front"))return null;
+      /* Reception and HR only take a moved student off a register */
+      if(P)return null;
+      if((tokens.has("front")||tokens.has("hr"))&&!tokens.has("teacher")){
+        for(const c of changed(before,after)){if(!c.b||!c.a)return "Only the class in-charge marks the register.";
+          const bm=c.b.marks||{},am=c.a.marks||{};
+          const isNew=id=>!(MEM.STUDENTS||[]).some(x=>x.id===id);
+          if(Object.keys(am).some(id=>bm[id]!==am[id]&&!(bm[id]===undefined&&am[id]==="P"&&isNew(id)))||JSON.stringify({...c.b,marks:0})!==JSON.stringify({...c.a,marks:0}))return "Only the class in-charge marks the register.";}
+        return null;}
       const me=MEM.TEACHERS.find(t=>t.id===uid)||{};
+      /* v60: a submitted register is locked. Only the principal's approval (unlock) opens it again, until it is submitted once more. */
+      for(const c of changed(before,after)){const b=c.b||{},a=c.a||{};
+        if(a.unlock&&!same(a.unlock,b.unlock))return "Only the principal unlocks a register.";
+        const onlyNew=same({...b,marks:0},{...a,marks:0})&&Object.keys(a.marks||{}).every(id=>(b.marks||{})[id]===a.marks[id]||((b.marks||{})[id]===undefined&&a.marks[id]==="P"&&(cur("STUDENTS")||[]).some(x=>x.id===id&&x.cls===c.id)));
+        if(b.marked&&!b.auto&&!b.unlock&&!onlyNew)return "The "+(name==="TODAY_REG"?"FN":"AN")+" register of "+clsName(c.id)+" is locked. Ask the principal to unlock it.";}
       /* the afternoon register opens at the time the admin sets (1 pm by default); the automatic copy of the forenoon is allowed */
       if(name==="TODAY_REG_AN"){const from=anFrom(MEM);
         if(from&&minsNow()<from){const fn=(next&&next.TODAY_REG)||MEM.TODAY_REG||{};
@@ -529,26 +644,106 @@ function guard(name,ctx){
       return null;
     }
     case "QPAPERS":{
+      /* v59: no approval step. The teacher forwards the final paper to the HR office, which keeps, downloads and prints it. */
       for(const c of changed(before,after)){
         if(!c.a)return "Question papers can't be deleted.";
         const b=c.b||{status:"draft"};
-        if(P){if(b.status!=="forwarded"||!["approved","returned"].includes(c.a.status))return "The principal decides only on forwarded papers.";continue;}
+        if(P)continue;
+        if(tokens.has("hr")&&!tokens.has("teacher")){
+          if(b.status!=="forwarded"||c.a.status!=="forwarded")return "HR receives papers that the teachers have forwarded.";
+          for(const k of new Set([...Object.keys(b),...Object.keys(c.a)]))if(!["hr","history"].includes(k)&&JSON.stringify(b[k])!==JSON.stringify(c.a[k]))return "HR can only mark a paper as received or printed.";
+          const h=c.a.hr;if(h!=null&&(typeof h!=="object"||JSON.stringify(h).length>2000))return "Bad receipt.";
+          continue;}
         if(MEM.ASSIGN[c.id]!==uid||c.a.by!==uid)return "You can forward papers only for your own subjects.";
-        if(!["draft","forwarded"].includes(c.a.status))return "Only the principal approves or returns a paper.";
+        if(!["draft","forwarded"].includes(c.a.status))return "A paper is either a draft or forwarded to the HR office.";
+        if(b.status==="forwarded"&&c.a.status==="draft"&&b.hr&&b.hr.printed)return "The HR office has already printed this paper. Ask them before changing it.";
+        if(c.a.hr&&JSON.stringify(c.a.hr)!==JSON.stringify(b.hr)&&c.a.status==="forwarded")return "Only HR marks a paper as received or printed.";
       }
       return null;
     }
+    case "MEETINGS":{
+      for(const c of changed(before,after)){const m=c.a;if(!m)return "Meetings are cancelled, not deleted.";
+        if(!["staff","parent"].includes(m.kind))return "A meeting is a staff meeting or a parent meeting.";
+        if(!String(m.title||"").trim()||String(m.title).length>120)return "Give the meeting a title.";
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(String(m.date))||!/^\d{2}:\d{2}$/.test(String(m.from))||(m.to&&!/^\d{2}:\d{2}$/.test(String(m.to))))return "Choose the date and time.";
+        if(m.to&&m.to<=m.from)return "The meeting must end after it starts.";
+        if(!["scheduled","cancelled","done"].includes(m.status))return "Unknown meeting status.";
+        if(!Array.isArray(m.aud)||!m.aud.length)return "Choose who attends.";
+        if(JSON.stringify(m).length>20000)return "The meeting details are too long.";}
+      return null;}
+    case "DATAREQ":{
+      for(const c of changed(before,after)){const a=c.a,b=c.b;
+        if(!a)return "Requests are closed, not deleted.";
+        if(P){if(!b&&(!String(a.title||"").trim()||a.status!=="sent"||a.by!==uid))return "Write what data you need.";continue;}
+        /* HR collects the data: it may only move the request along and attach its reply */
+        if(!b)return "Data requests come from the principal.";
+        for(const k of new Set([...Object.keys(b),...Object.keys(a)]))if(!["status","reply","log"].includes(k)&&!same(a[k],b[k]))return "HR answers a request; the principal writes it.";
+        if(!["sent","working","submitted"].includes(a.status)||b.status==="closed")return "HR marks a request as being worked on or submitted.";
+        if(a.status==="submitted"&&!(a.reply&&(String(a.reply.text||"").trim()||a.reply.file)))return "Add the data (a note or a file) before submitting.";
+        if(a.reply&&a.reply.by&&a.reply.by!==uid&&!same(a.reply,b.reply))return "Reply in your own name.";
+        if(JSON.stringify(a).length>40000)return "The reply is too long.";}
+      return null;}
+    case "QEXAMS":{
+      /* exam names added by teachers for their question papers */
+      if(!Array.isArray(after)||after.length>300)return "The exam name list is not right.";
+      const seen=new Set((cur("EXAMS")||[]).map(e=>String(e.name||"").trim().toLowerCase()));
+      for(const c of changed(before,after)){
+        if(!c.a){if(P||(c.b&&c.b.by===uid))continue;return "You can remove only the exam names you added.";}
+        if(c.b&&!P&&c.b.by!==uid)return "You can change only the exam names you added.";
+        const n=String(c.a.name||"").trim();if(n.length<3||n.length>60)return "An exam name is 3 to 60 letters.";
+        if(!P&&c.a.by!==uid)return "Add exam names in your own name.";
+      }
+      for(const x of after){const n=String(x.name||"").trim().toLowerCase();if(seen.has(n))return "\""+x.name+"\" is already an exam name.";seen.add(n);}
+      return null;}
     case "QP":{
       const QPA=cur("QPAPERS");
       for(const c of changed(before,after)){
         if(MEM.ASSIGN[c.id]!==uid)return "You can make papers only for your own subjects.";
         const st=(QPA[c.id]||{}).status;
-        if(st==="forwarded")return "This paper is with the principal. Wait for the decision before changing it.";
-        if(st==="approved")return "This paper is approved. Changing it sends it back to draft first.";
+        if(st==="forwarded")return "This paper is with the HR office. Take it back first to change it.";
       }
       return null;
     }
-    case "PUBLISHED":case "LOCK":case "EXAMS":
+    case "PROMO":{
+      if(P)return null;
+      /* the exam cell enters the board results; the decisions and the promotion stay with the principal */
+      if(!after||typeof after!=="object")return "The promotion record is not right.";
+      for(const k of Object.keys({...before,...after}))if(k!=="board"&&JSON.stringify(before[k])!==JSON.stringify(after[k]))return "Only the principal decides and promotes. The exam cell enters board results.";
+      for(const [id,b] of Object.entries(after.board||{})){if(!b||typeof b!=="object")return "A board result is not right.";
+        if(b.total!=null&&!(Number.isInteger(b.total)&&b.total>=0&&b.total<=(b.max||600)))return "A board total is not right.";
+        if(b.res!=null&&!["Pass","Fail"].includes(b.res))return "A board result is Pass or Not passed.";}
+      return null;}
+    case "SECTIONS":return sectionsCheck(before,after,MEM);
+    case "SECTIONS_OLD":{
+      if(!after||!Array.isArray(after.added)||typeof after.rules!=="object")return "The sections record is not right.";
+      const base=new Set(Object.keys(MEM.BOARDS||{}).filter(c=>!(before.added||[]).some(x=>x.id===c))),ids=new Set();
+      for(const x of after.added){if(!/^(UKG|[1-9]|1[0-2])-[A-H]$/.test(String(x.id)))return "A section is named like 11-C.";
+        if(base.has(x.id)||ids.has(x.id))return "Section "+x.id+" is already there.";ids.add(x.id);
+        if(!["Matric","CBSE"].includes(x.board))return "Choose the board for section "+x.id+".";}
+      for(const x of before.added||[])if(!ids.has(x.id)&&(MEM.STUDENTS||[]).some(st=>st.cls===x.id))return "Section "+x.id+" still has students. Move them first.";
+      if(JSON.stringify(after.rules).length>20000)return "The placement rules are too long.";
+      if(after.set!=null){if(typeof after.set!=="object"||Array.isArray(after.set))return "The section settings are not right.";
+        for(const [c,x] of Object.entries(after.set)){if(!x||typeof x!=="object")return "The settings of "+c+" are not right.";
+          if(x.min!=null&&!(Number.isInteger(x.min)&&x.min>=0&&x.min<=2000))return "Marks from must be a whole number.";
+          if(x.group!=null&&!/^[A-Z]{2,4}$/.test(String(x.group)))return "The group of "+c+" is not right.";}}
+      return null;}
+    case "EXAMS":{
+      if(P)return null;
+      /* the exam cell creates exams and sets their marks; opening and closing marks entry still goes through the principal */
+      const marked=id=>Object.values(MEM.MARKS||{}).some(m=>m&&m[id]&&Object.values(m[id]).some(v=>v!=null));
+      const bm=new Map(before.map(e=>[e.id,e])),ids=new Set();
+      for(const e of after){if(ids.has(e.id))return "Two exams have the code "+e.id+".";ids.add(e.id);
+        const name=String(e.name||"").trim(),max=e.max,pass=e.pass==null?null:e.pass;
+        if(name.length<2||name.length>60)return "Give the exam a name.";
+        if(!(Number.isInteger(max)&&max>=5&&max<=200))return "Maximum marks must be a whole number from 5 to 200.";
+        if(pass!=null&&!(Number.isInteger(pass)&&pass>=0&&pass<=max))return "Pass marks must be between 0 and the maximum.";
+        const b=bm.get(e.id);
+        if(!b){if(!/^EX[A-Z0-9]{2,12}$/.test(e.id))return "The exam code is not right.";if(e.state!=="Scheduled")return "A new exam starts as Scheduled.";continue;}
+        if(e.state!==b.state||e.deadline!==b.deadline)return "Opening or closing marks entry needs the principal's approval.";
+        if(e.max!==b.max&&marked(e.id))return "Marks are already entered for "+b.name+", so its maximum marks can't change now.";}
+      for(const b of before)if(!ids.has(b.id)){if(marked(b.id)||(MEM.PUBLISHED||{})[b.id])return b.name+" already has marks, so it can't be deleted.";}
+      return null;}
+    case "PUBLISHED":case "LOCK":
       return P?null:"This needs the principal's approval. Send it from the exam cell.";
     case "NOTICES":
       if(!P&&tokens.has("exam")&&!["ci","accounts","front","transport"].some(x=>tokens.has(x))&&changed(before,after).some(c=>!c.b))return "Exam circulars are sent after the principal approves them.";
@@ -631,6 +826,48 @@ function guard(name,ctx){
       }
       return null;
     }
+    case "PTM_ATT":{/* parent meeting attendance: a class in-charge marks their own class; one mark per student per meeting */
+      const me=MEM.TEACHERS.find(t=>t.id===uid)||{},DATE=/^\d{4}-\d{2}-\d{2}$/;
+      if(JSON.stringify(after||{}).length>3000000)return "Too many meetings.";
+      for(const c of changed(before,after)){
+        if(!P&&((c.b&&c.b.cls!==me.ct)||(c.a&&c.a.cls!==me.ct)))return "You can manage parent meetings only for your own class.";
+        if(!c.a){
+          if(Object.keys((c.b&&c.b.marks)||{}).length)return "A meeting with marked attendance can't be deleted.";
+          if(Object.values(after).some(m=>m&&m.of===c.id))return "Delete its follow-up meetings first.";
+          continue;}
+        const m=c.a,old=c.b||{};
+        if(m.id!==c.id||typeof m.marks!=="object"||!m.marks||Array.isArray(m.marks))return "Bad meeting.";
+        if(!MEM.STUDENTS.some(s=>s.cls===m.cls)&&!c.b)return "Unknown class.";
+        if(!DATE.test(m.date||""))return "Choose the meeting date.";
+        if(typeof m.title!=="string"||!m.title.trim()||m.title.length>80)return "Give the meeting a name (up to 80 letters).";
+        if(c.b&&(old.cls!==m.cls||(old.of||null)!==(m.of||null)))return "A meeting's class can't be changed.";
+        if(!P&&!c.b&&m.by!==uid)return "Create the meeting under your own name.";
+        const inCls=new Set(MEM.STUDENTS.filter(s=>s.cls===m.cls).map(s=>s.id));
+        let ok;
+        if(m.of){const r=after[m.of];
+          if(!r||r.of||r.cls!==m.cls)return "A follow-up must belong to a meeting of the same class.";
+          if(m.date<r.date)return "A follow-up can't be before the meeting.";
+          if(!Array.isArray(m.sids)||!m.sids.length||m.sids.length>300||new Set(m.sids).size!==m.sids.length)return "Choose the parents for the follow-up.";
+          const was=new Set(old.sids||[]);if(m.sids.some(id=>!inCls.has(id)&&!was.has(id)))return "A follow-up can invite only parents of this class.";
+          if(m.closed&&Object.keys(m.closed).length)return "Bad follow-up.";
+          ok=id=>m.sids.includes(id);
+        }else{
+          if(Object.values(after).some(o=>o&&o.id!==m.id&&!o.of&&o.cls===m.cls&&o.date===m.date))return "There is already a parent meeting for this class on "+m.date+".";
+          ok=id=>inCls.has(id)||!!(old.marks&&old.marks[id]);
+        }
+        for(const [sid,x] of Object.entries(m.marks)){
+          if(!ok(sid))return "That student is not on this meeting's list.";
+          if(!x||!["P","A"].includes(x.s)||typeof x.at!=="string")return "Mark each parent Present or Absent.";
+          if(!P&&!same((old.marks||{})[sid],x)&&x.by!==uid)return "Attendance must be marked under your own name.";
+        }
+        const cl0=m.closed||{};if(typeof cl0!=="object"||Array.isArray(cl0))return "Bad meeting.";
+        for(const [sid,x] of Object.entries(cl0)){
+          if(!ok(sid))return "That student is not on this meeting's list.";
+          if(!x||typeof x.why!=="string"||!x.why.trim()||x.why.length>200)return "Give a reason to close the follow-up.";
+          if(!P&&!same((old.closed||{})[sid],x)&&x.by!==uid)return "Close follow-ups under your own name.";
+        }
+      }
+      return null;}
     case "PTM_MEET":{
       const booked=cur("PTM").booked||{};
       for(const c of changed(before,after)){
@@ -680,6 +917,7 @@ function guard(name,ctx){
       return null;
     }
     case "TEACHERS":{
+      if(!P&&tokens.has("hr"))return hrStaffCheck(before,after);
       if(!P)return "Only the principal assigns duties.";
       if(staffIds(before)!==staffIds(after))return "New staff join only after the director approves. Use Staff → Add new employee.";
       if(changed(before,after).some(c=>c.a.basic!==c.b.basic||!same(c.a.pay,c.b.pay)))return "Salary changes need the director's approval.";
@@ -688,6 +926,7 @@ function guard(name,ctx){
       return null;
     }
     case "OFFICE":{
+      if(!P&&tokens.has("hr"))return hrStaffCheck(before,after);
       if(staffIds(before)!==staffIds(after))return "New staff join only after the director approves. Use Staff → Add new employee.";
       if(changed(before,after).some(c=>c.a.basic!==c.b.basic||!same(c.a.pay,c.b.pay)))return "Salary changes need the director's approval.";
       return null;
@@ -872,6 +1111,17 @@ function nameOf(MEM,id){if(id==="director")return "Director";const s=[...MEM.TEA
 function emailOf(MEM,id){const s=[...MEM.TEACHERS,...MEM.OFFICE].find(x=>x.id===id);return s&&s.email||"";}
 function afterWrite({sess,before,MEM,now,changed:names}){
   const extra=new Set();
+  /* a new section gets its board, an empty timetable and empty registers; a new exam gets empty mark sheets */
+  if(names.includes("SECTIONS")||names.includes("EXAMS")||names.includes("STUDENTS")){
+    for(const x of (MEM.SECTIONS||{}).added||[]){const c=x.id,g=c.split("-")[0];
+      if(!MEM.BOARDS[c]){MEM.BOARDS[c]=x.board;extra.add("BOARDS");}
+      const sis=Object.keys(MEM.GRID||{}).find(k=>k.split("-")[0]===g)||Object.keys(MEM.GRID||{})[0];
+      if(MEM.GRID&&!MEM.GRID[c]&&sis){const o={};Object.entries(MEM.GRID[sis]).forEach(([d,ps])=>{o[d]={};Object.keys(ps||{}).forEach(p=>{o[d][p]={sub:"Free",t:null};});});MEM.GRID[c]=o;extra.add("GRID");}
+      ["TODAY_REG","TODAY_REG_AN"].forEach(n=>{if(MEM[n]&&!MEM[n][c]){MEM[n][c]={marked:false,marks:{}};extra.add(n);}});}
+    for(const E of MEM.EXAMS||[]){
+      if(MEM.LOCK&&!MEM.LOCK[E.id]){MEM.LOCK[E.id]={};extra.add("LOCK");}
+      for(const st of MEM.STUDENTS||[]){const m=MEM.MARKS[st.id]||(MEM.MARKS[st.id]={});if(!m[E.id]){m[E.id]={};extra.add("MARKS");}}}
+  }
   const principal=MEM.OFFICE.find(o=>o.okey==="principal");
   const actor=nameOf(MEM,sess.uid);
   const mail=(to,subject,body)=>{
@@ -898,11 +1148,32 @@ function afterWrite({sess,before,MEM,now,changed:names}){
     changed(before.QPAPERS,MEM.QPAPERS).forEach(c=>{
       const a=c.a,b=c.b||{};if(!a||a.status===b.status)return;
       const [cls,sub]=c.id.split("|");
-      if(a.status==="forwarded")mail(principal.id,`Question paper forwarded: ${clsName(cls)} ${sub} (${a.exam})`,`${nameOf(MEM,a.by)} has forwarded the ${a.exam.toLowerCase()} paper for ${clsName(cls)} ${sub}. Open Question papers in the ERP to approve it or return it with comments.`);
+      /* v59: final papers go to the HR office, which downloads and prints them */
+      if(a.status==="forwarded")(MEM.OFFICE||[]).filter(o=>o.okey==="hr").forEach(h=>mail(h.id,`Final question paper: ${clsName(cls)} ${sub} (${a.exam})`,`${nameOf(MEM,a.by)} has forwarded the final ${String(a.exam||"").toLowerCase()} paper for ${clsName(cls)} ${sub}. Open Question papers in the ERP to download or print it.`));
       if(a.status==="approved")mail(a.by,`Approved: ${clsName(cls)} ${sub} question paper`,`The principal approved your ${a.exam.toLowerCase()} paper for ${clsName(cls)} ${sub}.${a.comments?" Comments: "+a.comments:""} You can now download it.`);
       if(a.status==="returned")mail(a.by,`Returned with comments: ${clsName(cls)} ${sub} question paper`,`The principal returned your ${a.exam.toLowerCase()} paper for ${clsName(cls)} ${sub}. Comments: ${a.comments||"(none)"}`);
     });
   }
+  /* v60: meetings notify the staff invited; data requests go to HR and back to the principal */
+  if(names.includes("MEETINGS")){const was=new Map((before.MEETINGS||[]).map(m=>[m.id,m]));
+    (MEM.MEETINGS||[]).forEach(m=>{const b=was.get(m.id);if(m.kind!=="staff")return;
+      const changedKey=!b||b.date!==m.date||b.from!==m.from||b.venue!==m.venue||b.status!==m.status;if(!changedKey)return;
+      const T=MEM.TEACHERS||[],O=(MEM.OFFICE||[]).filter(o=>!["admin","principal"].includes(o.okey)),A=m.aud||[];
+      const ids=new Set();if(A.includes("all")){T.forEach(t=>ids.add(t.id));O.forEach(o=>ids.add(o.id));}
+      if(A.includes("faculty"))T.forEach(t=>ids.add(t.id));if(A.includes("office"))O.forEach(o=>ids.add(o.id));if(A.includes("ct"))T.filter(t=>t.ct).forEach(t=>ids.add(t.id));
+      (m.staff||[]).forEach(id=>ids.add(id));
+      const when=m.date+" "+m.from+(m.to?"–"+m.to:"")+(m.venue?" · "+m.venue:"");
+      const subj=m.status==="cancelled"?"Cancelled: "+m.title:b?"Changed: "+m.title+" ("+when+")":"Staff meeting: "+m.title+" ("+when+")";
+      ids.forEach(id=>mail(id,subj,(m.status==="cancelled"?"This meeting is cancelled.\n\n":"")+m.title+"\nWhen: "+when+(m.instr?"\n\n"+m.instr:"")+"\n\nSee Circulars in the ERP."));});}
+  if(names.includes("DATAREQ")){const was=new Map((before.DATAREQ||[]).map(r=>[r.id,r]));
+    (MEM.DATAREQ||[]).forEach(r=>{const b=was.get(r.id);
+      if(!b)(MEM.OFFICE||[]).filter(o=>o.okey==="hr").forEach(h=>mail(h.id,"Data request from the principal: "+r.title,r.title+(r.detail?"\n\n"+r.detail:"")+(r.due?"\n\nNeeded by "+r.due:"")+"\n\nOpen Data requests in the ERP to send it."));
+      else if(r.status==="submitted"&&b.status!=="submitted"&&principal)mail(principal.id,"Data ready: "+r.title,"The HR office has sent the data you asked for. Open Data requests in the ERP to see it.");
+      else if(r.status==="working"&&b.status==="submitted")(MEM.OFFICE||[]).filter(o=>o.okey==="hr").forEach(h=>mail(h.id,"Asked again: "+r.title,"The principal needs more on this request."+(r.note?"\n\n"+r.note:"")));});}
+  /* v59: promoted students wait for the new class in-charge to accept them */
+  if(names.includes("STUDENTS")){const was=new Map((before.STUDENTS||[]).map(s=>[s.id,s])),per={};
+    (MEM.STUDENTS||[]).forEach(s=>{if(s.inc&&!(was.get(s.id)||{}).inc)(per[s.cls]=per[s.cls]||[]).push(s.name);});
+    Object.entries(per).forEach(([c,l])=>{const t=(MEM.TEACHERS||[]).find(x=>x.ct===c);if(t)mail(t.id,`${l.length} promoted student${l.length>1?"s":""} waiting for you: ${clsName(c)}`,`These students were promoted to ${clsName(c)} and are waiting for you to accept them:\n\n${l.join("\n")}\n\nOpen My class in the ERP to read each one's summary from last year and accept them.`);});}
   /* results: parents receive marks only for published exams, so send the marks again when that changes */
   if(names.includes("PUBLISHED")){
     extra.add("MARKS");
@@ -918,7 +1189,7 @@ function afterWrite({sess,before,MEM,now,changed:names}){
     });
   }
   if(sess.okey==="admin"&&(names.includes("TEACHERS")||names.includes("OFFICE"))){
-    const R={front:"Admission cell",accounts:"Accountant",exam:"Exam cell",hr:"HR",librarian:"Librarian",transport:"Transport head",gate:"Gate security",nurse:"Nurse",stores:"Stores"};
+    const R={front:"Reception",accounts:"Accountant",exam:"Exam cell",hr:"HR",librarian:"Librarian",transport:"Transport head",gate:"Gate security",nurse:"Nurse",stores:"Stores"};
     const lines=[];
     ["TEACHERS","OFFICE"].forEach(n=>changed(before[n]||[],MEM[n]||[]).forEach(c=>{
       if(!c.a)return;
@@ -1028,6 +1299,6 @@ function afterWrite({sess,before,MEM,now,changed:names}){
   }
   return [...extra];
 }
-const ROLE_TITLE={principal:"the principal",accounts:"the accountant",hr:"HR",stores:"the stores head",front:"the admission cell",exam:"the exam coordinator",teacher:"the class in-charge"};
+const ROLE_TITLE={principal:"the principal",accounts:"the accountant",hr:"HR",stores:"the stores head",front:"Reception",exam:"the exam coordinator",teacher:"the class in-charge"};
 
 module.exports={winForFamily,redact,guard,afterWrite,roleTokens,changed,needsDirector,DIR_LIMITS};

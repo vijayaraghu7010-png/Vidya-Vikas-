@@ -76,7 +76,7 @@ function planFor(id,ym,PR,PLAN){
   return {oAdv,nAdv,lessAdv,ded1:total(ded.map(d=>num(d.amt))),left:adv.map((a,i)=>({id:a.id,left:rem[i]})),hasPlan:adv.length>0||ded.length>0};
 }
 /* group, department and order of a staff member, the same everywhere */
-const OKEY_T={principal:"Principal",accounts:"Accountant",front:"Admission cell",hr:"HR",transport:"Transport head",gate:"Security",stores:"Stores",warden:"Hostel warden",exam:"Exam cell",admin:"Admin",librarian:"Librarian",nurse:"Nurse / counsellor"};
+const OKEY_T={principal:"Principal",accounts:"Accountant",front:"Reception",hr:"HR",transport:"Transport head",gate:"Security",stores:"Stores",warden:"Hostel warden",exam:"Exam cell",admin:"Admin",librarian:"Librarian",nurse:"Nurse / counsellor"};
 const KIND_TX={driver:"Driver",attendant:"Bus attendant",ayah:"Ayah",gardener:"Gardener",cleaner:"Cleaner",watchman:"Watchman",cook:"Cook",helper:"Helper",other:"Support staff"};
 function staffInfo(s,D){const T=(D.TEACHERS||[]).includes(s),O=(D.OFFICE||[]).includes(s);
   return {kind:T?"Faculty":O?"Office":"Support staff",order:T?0:O?1:2,dept:payBase(s).dept||(T?(s.subs||[]).join(", "):O?(OKEY_T[s.okey]||"Office"):(s.desig||KIND_TX[s.kind]||"Support staff"))};}

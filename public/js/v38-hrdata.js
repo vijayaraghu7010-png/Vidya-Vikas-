@@ -50,6 +50,13 @@ const SET=[
  ["buses","School buses","Routes, vehicles, drivers and stops",D=>({cols:["Route","Bus","Driver","Attendant","Phone","Stops"],
    rows:(D.ROUTES||[]).map(r=>[r.id,r.bus,r.driver||"",r.attendant||"",r.phone||"",join(r.stops)])})],
  ["books","Library books","Book list",D=>({cols:["Accession","Title","Author","Category","Copies"],rows:(D.BOOKS||[]).map(b=>[b.acc,b.title,b.author,b.cat,b.copies])})],
+ ["assess","Assessment records","Each student's record sheet: health, activities, talents and the class teacher's remark",D=>{const sn=sNames(D);return {cols:["Adm. no.","Name","Class","Height (cm)","Weight (kg)","Vision","Hearing","Dental","Health note","Sports","Clubs","Talents","Remark"],
+   rows:Object.entries(D.ASSESS||{}).map(([sid,a])=>[sid,(sn[sid]||{}).name||"",(sn[sid]||{}).cls||"",a.height||"",a.weight||"",a.vision||"",a.hearing||"",a.dental||"",a.healthNote||"",a.sports||"",a.clubs||"",a.talents||"",a.remark||""]).filter(r=>r.slice(3).some(Boolean))};}],
+ ["feedback","Student feedback","Teachers' feedback on each student",D=>{const sn=sNames(D),nm=names(D);return {cols:["Date","Adm. no.","Name","Class","Rating","Points","Note","By"],
+   rows:(D.FEEDBACK||[]).map(f=>[f.date||"",f.sid,(sn[f.sid]||{}).name||"",f.cls||(sn[f.sid]||{}).cls||"",f.rating||"",(f.tags||[]).join(", "),f.text||"",f.byName||nm[f.by]||f.by||""])};}],
+ ["monthatt","Staff month attendance (uploaded)","Month sheets uploaded for staff and support staff",D=>{const nm=names(D),rows=[];
+   Object.keys(D.SATT_MONTH||{}).sort().forEach(ym=>Object.entries(D.SATT_MONTH[ym]||{}).forEach(([id,x])=>rows.push([ym,id,nm[id]||id,x&&x.work!=null?x.work:"",x&&x.lop!=null?x.lop:"",x&&x.file||""])));
+   return {cols:["Month","Staff ID","Name","Days worked","Loss of pay days","From file"],rows};}],
  ["leave","Leave requests","Staff leave applied and decided",D=>{const nm=names(D);return {cols:["Request","Staff","Type","From","To","Days","Reason","Status"],
    rows:(D.APPROVALS||[]).filter(a=>a.type==="leave").map(a=>{const x=a.data||{};return [a.id,nm[x.staff]||x.staff||"",x.type||"",x.from||"",x.to||"",x.days||"",x.reason||"",a.status||a.state||""];})};}]
 ];
@@ -79,6 +86,8 @@ ACT.hdAll=async()=>{if(S.ui.hdBusy)return;S.ui.hdBusy=true;render(true);
   catch(e){toast(e.message||"Could not prepare the file");}
   S.ui.hdBusy=false;render(true);};
 
+/* v59: the HR Records page reuses these tables */
+window.vvHrSet=SET;window.vvHrGet=getData;
 /* HR menu: All data at the end */
 if(OFFICE_ROLES.hr){const g=OFFICE_ROLES.hr.menu[0][1];if(!g.includes("hdata"))g.push("hdata");}
 if(typeof SHORT_NAMES!=="undefined")SHORT_NAMES.hdata="All data";

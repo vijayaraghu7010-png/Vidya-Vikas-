@@ -51,7 +51,7 @@ function timetableTable(grid,mode,cls){
 
 /* ---------- report card (chapter 08) ---------- */
 function reportCard(st,{edit}={}){
-  const subs=SUBJECTS[st.cls],M=MARKS[st.id],p=term1Pct(st);
+  const subs=subsOf(st),M=MARKS[st.id],p=term1Pct(st);
   const prog=[["UT-1",examPct(st,"UT1")],["Half-yr",examPct(st,"HY")]];
   const u2=examPct(st,"UT2");if(u2!=null&&PUBLISHED.UT2)prog.push(["UT-2",u2]);
   const remark=REMARKS[st.id]||suggestRemark(st);
@@ -95,7 +95,7 @@ function profileHTML(id){
   const t=tab("ptab","profile");
   let body="";
   if(t==="profile")body=`<div class="rows">
-    <div><span>Admission no.</span><b class="mono">${s.id}</b></div><div><span>Class and roll</span><b>${cl(s.cls)} · ${s.roll}</b></div>
+    <div><span>Admission no.</span><b class="mono">${s.id}</b></div><div><span>Class and roll</span><b>${cl(s.cls)} · ${s.roll}</b></div>${typeof groupOf==="function"&&groupOf(s)?`<div><span>Group</span><b>${esc(groupOf(s).name)}</b></div>`:""}
     <div><span>Date of birth</span><b>${s.dob}</b></div><div><span>Gender</span><b>${s.gender==="F"?"Girl":"Boy"}</b></div>
     <div><span>House</span><b>${s.house}</b></div><div><span>Joined</span><b>${s.joined}</b></div>
     <div><span>Aadhaar</span><b class="mono">${s.aadhaar}</b></div><div><span>RTE seat</span><b>${s.rte?"Yes · fee-exempt":"No"}</b></div>
@@ -104,7 +104,7 @@ function profileHTML(id){
     <p class="sub">Aadhaar is collected only where a rule requires it, and is shown masked.</p>`;
   if(t==="parents")body=`<div class="rows"><div><span>Father</span><b>${esc(s.father)} · <span class="mono">${s.phone}</span></b></div><div><span>Mother</span><b>${esc(s.mother)} · <span class="mono">${s.phone2}</span></b></div></div>
     ${block("Approved pickup persons",table(["Name","Relation","Phone","Pickup code"],s.pickup.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${p.rel}</td><td class="mono">${p.phone}</td><td>${pill("Code set","ok")}</td></tr>`),420),"only these people can collect the child")}`;
-  if(t==="academics"){const subs=SUBJECTS[s.cls];body=`<div class="grid g3">${stat("Attendance",s.att+"%",s.att<75?"below 75% rule":"term to date",{bar:s.att})}${stat("Term 1",term1Pct(s)+"%","grade "+grade(term1Pct(s)),{bar:term1Pct(s)})}${stat("Rank",classRank(s),"in "+s.cls)}</div>
+  if(t==="academics"){const subs=subsOf(s);body=`<div class="grid g3">${stat("Attendance",s.att+"%",s.att<75?"below 75% rule":"term to date",{bar:s.att})}${stat("Term 1",term1Pct(s)+"%","grade "+grade(term1Pct(s)),{bar:term1Pct(s)})}${stat("Rank",classRank(s),"in "+s.cls)}</div>
     ${table(["Subject","#UT-1","#Half-yr","#UT-2","#Term 1"],subs.map(x=>`<tr><td>${x}</td><td class="num">${MARKS[s.id].UT1[x]}/20</td><td class="num">${MARKS[s.id].HY[x]}/80</td><td class="num">${MARKS[s.id].UT2[x]==null?"—":MARKS[s.id].UT2[x]+"/20"}</td><td class="num"><b>${term1(s,x)}</b></td></tr>`),420)}
     <div class="row"><button class="btn sm" data-act="openReport" data-sid="${s.id}">Open report card</button></div>`;}
   if(t==="fees")body=`<div class="grid g3">${stat("Annual bill",inr(f.total))}${stat("Paid",inr(f.paid))}${stat("Balance",f.bal?inr(f.bal):"Nil",f.status)}</div>

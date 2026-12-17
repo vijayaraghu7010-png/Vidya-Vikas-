@@ -6,6 +6,8 @@
    System settings : switch features on or off for everyone, the session timer, family logins, maintenance, clean-up days. */
 (function(){
 const ADM=()=>S.role==="office"&&S.okey==="admin";
+/* v59: HR uses the same data upload (students, staff, attendance); the admin keeps the system settings */
+const UPL=()=>S.role==="office"&&(S.okey==="admin"||S.okey==="hr");
 const page=h=>`<div class="ec-page ad-page">${h}</div>`;
 const desk=h=>`<div class="ec-desk">${h}</div>`,mob=h=>`<div class="ec-mob">${h}</div>`;
 const save=()=>{render(true);if(typeof queueFlush==="function")queueFlush();};
@@ -168,7 +170,7 @@ function build(){
 }
 PAGES.adup={name:"Data upload",icon:"clip",mod:"core",title:"Data upload",sub:"Bring in data from the old software or from Excel. The ERP finds out what is in the file and puts it in the right place.",
   view(){
-    if(!ADM())return page(note("Admin only","This page is for the admin login.","red"));
+    if(!UPL())return page(note("Admin and HR only","This page is for the admin and HR logins.","red"));
     const U=DUP(),v=tab("dupv","new");
     const tabs=`<div class="seg ad-seg">${[["new","Upload a file"],["old","Old records"]].map(([k,l])=>`<button class="segbtn${v===k?" on":""}" data-ui="dupv:${k}" aria-pressed="${v===k}">${l}${k==="old"&&OLDDATA.length?` <small>${OLDDATA.length}</small>`:""}</button>`).join("")}</div>`;
     if(v==="old")return page(tabs+oldView());
@@ -209,7 +211,7 @@ PAGES.adup={name:"Data upload",icon:"clip",mod:"core",title:"Data upload",sub:"B
         desk(table([...cols,""],rows.slice(0,300).map(r=>`<tr${r.err.length?' style="opacity:.6"':""}><td class="num">${r.line}</td>${cells(r).map((x,i)=>`<td${i===0?"":' class="wrap"'}>${i===0?"<b>":""}${esc(String(x==null?"":x))}${i===0?"</b>":""}</td>`).join("")}<td>${st(r)}</td></tr>`),760))+
         (rows.length>300?`<p class="sub">Showing the first 300 of ${rows.length} rows; all ${ok.length} ready rows are brought in.</p>`:""))+
       `<div class="row dup-go"><button class="btn primary" data-act="dupGo"${ok.length?"":" disabled"}>Bring in ${ok.length} ${U.kind==="students"?"student"+(ok.length===1?"":"s"):U.kind==="payments"?"receipt"+(ok.length===1?"":"s"):"book"+(ok.length===1?"":"s")}</button>${bad?`<button class="btn" data-act="dupBadCsv">Download the ${bad} skipped rows</button>`:""}</div>`+
-      (U.kind==="students"?note("New students","Each gets a new admission number and parent and student logins (demo password parent123 / student123), an empty marks sheet and this year's fee bills. The old admission number is kept with the student. Photos and documents are added later in the Admission cell.","blue"):
+      (U.kind==="students"?note("New students","Each gets a new admission number and parent and student logins (demo password parent123 / student123), an empty marks sheet and this year's fee bills. The old admission number is kept with the student. Photos and documents are added later in Reception.","blue"):
        U.kind==="payments"?note("Fee receipts","Only this year's payments (Term 1 to 3). They are marked as brought in from the old software and count towards each student's dues. The accountant sees them like any other receipt. Older years can be kept as old records.","amber"):""));
   }};
 function previewTable(head,rows){return `<div class="tablewrap"><table class="tbl"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${head.map((h,j)=>`<td>${esc(String(r[j]==null?"":r[j]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;}
@@ -231,13 +233,13 @@ ACT.dupTerm=(d,el)=>{DUP().term=el.value;render(true);};
 ACT.dupReset=()=>{S.ui.dup={};FILE=null;render(true);};
 ACT.dupGoTo=d=>{S.ui.dup={};go(d.p);};
 ACT.dupHand=()=>{const U=DUP();if(!FILE)return;const f=FILE;
-  if(U.kind==="syllabus"){window.vvSylFile(f);}
+  if(U.kind==="syllabus"){if(!ADM()){toast("Syllabus files are brought in by the admin.");return;}window.vvSylFile(f);}
   else if(U.kind==="staff"){ACT.spImport();setTimeout(()=>ACT.spImpFile({},{files:[f]}),50);}
   else{S.ui.satab="upload";go("adatt");setTimeout(()=>ACT.spAttFile({},{files:[f]}),50);}
   S.ui.dup={};FILE=null;};
 ACT.dupBadCsv=()=>{const rows=build().filter(r=>r.err.length),U=DUP(),g=U.sheets[U.si].grid;
   csvDownload("skipped-rows.csv",["Row","Problem",...(g[U.hi]||[]).map(String)],rows.map(r=>[r.line,r.err.join("; "),...(g[r.line-1]||[])]));};
-ACT.dupGo=()=>{if(!ADM())return;const U=DUP(),rows=build().filter(r=>!r.err.length);if(!rows.length)return;
+ACT.dupGo=()=>{if(!UPL())return;if(roleKey()==="hr"&&!["students"].includes(DUP().kind)){toast("HR brings in students, staff and attendance. The admin brings in this kind of file.");return;}const U=DUP(),rows=build().filter(r=>!r.err.length);if(!rows.length)return;
   if(U.kind==="students"){
     const made=rows.map(r=>{const st=window.vvNewStudent(r.v);if(r.v.hostel)st.hostel=true;if(r.v.adm)st.oldAdm=r.v.adm;if(r.v.addr)st.addr=r.v.addr;st.src="old data";return st;});
     audit(`Data upload: brought in ${made.length} students from ${U.file} (${made[0].id} to ${made[made.length-1].id})`,"Staff only");
@@ -255,7 +257,7 @@ ACT.dupGo=()=>{if(!ADM())return;const U=DUP(),rows=build().filter(r=>!r.err.leng
     U.done={t:`${rows.length} books brought in`,d:"They are in the library catalogue now.",go:null};
   }
   FILE=null;save();};
-ACT.dupKeep=()=>{if(!ADM())return;const U=DUP(),g=U.sheets[U.si].grid,head=(g[U.hi]||[]).map(x=>String(x==null?"":x).trim()||"Column");
+ACT.dupKeep=()=>{if(!ADM()){toast("Old records of other kinds are kept by the admin.");return;}const U=DUP(),g=U.sheets[U.si].grid,head=(g[U.hi]||[]).map(x=>String(x==null?"":x).trim()||"Column");
   const rows=g.slice(U.hi+1).filter(r=>r.some(c=>String(c==null?"":c).trim())).map(r=>head.map((h,j)=>String(r[j]==null?"":r[j]).slice(0,300)));
   if(rows.length>20000){toast("Too many rows to keep (over 20,000). Split the file.");return;}
   if(JSON.stringify(rows).length>2.5e6){toast("The file is too big to keep. Split it into smaller files.");return;}

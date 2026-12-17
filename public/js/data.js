@@ -326,6 +326,49 @@ OLD_CLASSES.forEach(c=>{BOARDS[c]=["2-A","5-B","7-A","9-A","10-B","12-A"].includ
 /* a new section follows the other board from its sister section, so every class has one CBSE and one State Board section */
 NEW_CLASSES.forEach(c=>{const g=c.split("-")[0],sis=OLD_CLASSES.find(o=>o.split("-")[0]===g);BOARDS[c]=sis?(BOARDS[sis]==="CBSE"?"Matric":"CBSE"):(c.endsWith("-A")?"Matric":"CBSE");});
 const BOARD_FEE={Matric:0,CBSE:1800};
+/* Class 11 and 12 groups (departments), by board: [code, name]. GROUP_SUBS gives each group's subjects. */
+const GROUP_SUBS={
+  BM:["Tamil","English","Physics","Chemistry","Mathematics","Biology"],CSM:["Tamil","English","Physics","Chemistry","Mathematics","Computer Sc."],
+  PS:["Tamil","English","Physics","Chemistry","Botany","Zoology"],COM:["Tamil","English","Commerce","Accountancy","Economics","Computer Applications"],
+  PCM:["English","Physics","Chemistry","Mathematics","Computer Sc."],PCB:["English","Physics","Chemistry","Biology","Psychology"],
+  PCMB:["English","Physics","Chemistry","Mathematics","Biology"],COMM:["English","Accountancy","Business Studies","Economics","Mathematics"],
+  HUM:["English","History","Political Science","Geography","Economics"]};
+const SUB_ORDER=["Tamil","English","Physics","Chemistry","Mathematics","Biology","Botany","Zoology","Computer Sc.","Computer Applications","Commerce","Accountancy","Business Studies","Economics","History","Political Science","Geography","Psychology"];
+const GROUPS={
+  Matric:[["BM","Bio-Maths"],["CSM","Computer Science-Maths"],["PS","Pure Science"],["COM","Commerce"]].map(([k,n])=>[k,n,GROUP_SUBS[k].join(", ")]),
+  CBSE:[["PCM","Science · PCM"],["PCB","Science · PCB"],["PCMB","Science · PCMB"],["COMM","Commerce"],["HUM","Humanities"]].map(([k,n])=>[k,n,GROUP_SUBS[k].join(", ")])};
+const GROUP_LANG={Matric:"Part I Tamil and Part II English",CBSE:"English core"};
+const groupsFor=c=>SENIOR(c)?GROUPS[boardOf(c)==="CBSE"?"CBSE":"Matric"]:[];
+/* the group of a student: {code,name,subs} or null */
+const groupOf=s=>{if(!s||!SENIOR(s.cls)||!s.group)return null;const g=Object.values(GROUPS).flat().find(x=>x[0]===s.group);return g?{code:g[0],name:g[1],subs:g[2]}:null;};
+/* the subjects a student studies: their group's subjects in 11 and 12, otherwise the class's */
+function subsOf(st){if(!st)return [];const g=SENIOR(st.cls)&&GROUP_SUBS[st.group];return g||SUBJECTS[st.cls]||[];}
+const takes=(st,s)=>subsOf(st).includes(s);
+/* a Class 11 or 12 section teaches every subject of the groups its students are in */
+function refreshSeniorSubjects(){CLASSES.filter(SENIOR).forEach(c=>{const set=new Set();STUDENTS.forEach(x=>{if(x.cls===c)subsOf(x).forEach(y=>set.add(y));});
+  if(!set.size)return;const L=SUB_ORDER.filter(y=>set.has(y));SUBJECTS[c].length=0;SUBJECTS[c].push(...L);
+  if(typeof TTQ!=="undefined"){TTQ[c]=TTQ[c]||{};L.forEach(y=>{if(TTQ[c][y]==null)TTQ[c][y]=y==="Tamil"||y==="English"?5:6;});Object.keys(TTQ[c]).forEach(y=>{if(!set.has(y))delete TTQ[c][y];});}});}
+/* sample groups for the demo students in 11 and 12 */
+STUDENTS.forEach((s,i)=>{if(SENIOR(s.cls)&&!s.group){const L=GROUPS[BOARDS[s.cls]==="CBSE"?"CBSE":"Matric"];s.group=L[i%L.length][0];}});
+/* marks in the previous class (total and out of) for every demo student, used to place students in sections */
+STUDENTS.forEach(s=>{if(s.prevMarks==null&&!s.cls.startsWith("UKG")){const r=rng(s.id+"prev"),mx=500;s.prevMax=mx;s.prevMarks=Math.round(mx*Math.min(.99,Math.max(.38,(s.att||80)/100-.15+r()*.3)));}});
+/* demo marks and teachers for the group subjects that the class list didn't have */
+const GROUP_TEACHER={Tamil:"EMP-160",Biology:"EMP-181",Botany:"EMP-181",Zoology:"EMP-209","Computer Applications":"EMP-152",Commerce:"EMP-147",Accountancy:"EMP-147",
+  Economics:"EMP-268","Business Studies":"EMP-268",History:"EMP-275","Political Science":"EMP-275",Geography:"EMP-268",Psychology:"EMP-275"};
+STUDENTS.filter(s=>SENIOR(s.cls)).forEach(st=>{const M=MARKS[st.id];if(!M)return;
+  subsOf(st).forEach((sb,si)=>{if(!ASSIGN[st.cls+"|"+sb]&&GROUP_TEACHER[sb])ASSIGN[st.cls+"|"+sb]=GROUP_TEACHER[sb];
+    const r=rng(st.id+sb);EXAMS.forEach(E=>{M[E.id]=M[E.id]||{};if(sb in M[E.id])return;const any=Object.values(M[E.id]).find(v=>v!=null);
+      M[E.id][sb]=any==null?null:Math.max(0,Math.min(E.max,Math.round(E.max*(.45+r()*.45))));});});});
+refreshSeniorSubjects();
+/* sections Reception added, and the rules it uses to place students:
+   added:[{id:"11-C",board:"Matric",by,at}], rules:{"11|Matric":{type,basis,cuts:[{sec,min}],groups:{BM:"11-A"},alpha}} */
+const SECTIONS={added:[],rules:{},set:{}};
+const PTM_ATT={};
+const QEXAMS=[];
+const MEETINGS=[]; /* v60: staff and parent meetings the principal schedules */
+const DATAREQ=[];  /* v60: data the principal asks the HR office for */ /* v59: exam names added by teachers for question papers {id,name,by,at} */
+const PROMO={year:"",dec:{},board:{},done:[]};
+const ALUMNI=[];
 const FEE_STRUCT={pre:{tuition:9000,books:2800,activity:1200},primary:{tuition:11500,books:3400,activity:1500},middle:{tuition:13500,books:4200,activity:1800},secondary:{tuition:16000,books:4800,activity:2200}};
 const TRANSPORT_TERM=4500;
 const SIBLING_DISCOUNT=0.10;

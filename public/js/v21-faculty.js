@@ -43,29 +43,31 @@ PAGES.tsched={name:"Day schedule",icon:"grid",mod:"teaching",title:"Day schedule
       ${body}`;
   }};
 
-/* ---------- question papers: forward to the principal ---------- */
+/* ---------- question papers: forward the final paper to the HR office (v59: no principal approval) ---------- */
 {
   const old=PAGES.tqpaper.view;
   PAGES.tqpaper.view=function(){
     let h=old.call(this);
     const k=S.ui.qpk,P=QP[k];if(!P)return h;
-    const q=QPAPERS[k]||{status:"draft"},st=q.status;
-    const bar=`<div class="card qp-status" style="margin:10px 0"><div class="row c" style="justify-content:space-between"><div>${pill(...QP_STATUS[st])} <span class="sub">${st==="draft"?"Check the paper, then forward it to the principal. Download opens after approval.":st==="forwarded"?"With the principal for review. You can't change it until it is approved or returned.":st==="approved"?"Approved. You can download it now. Changing it sends it back to draft.":"Returned with comments. Make the changes, then forward it again."}</span></div>
-      ${st==="draft"||st==="returned"?`<button class="btn primary" data-act="qpFwd">Forward to principal</button>`:""}</div>${q.comments?note("Principal's comments",esc(q.comments),st==="approved"?"green":"amber"):""}</div>`;
-    h=h.replace(/<div class="row qp-dl">[\s\S]*?<\/div>/,st==="approved"?m=>bar+m:bar);
+    const q=QPAPERS[k]||{status:"draft"},st=q.status==="forwarded"?"forwarded":"draft";
+    const bar=`<div class="card qp-status" style="margin:10px 0"><div class="row c" style="justify-content:space-between"><div>${pill(...QP_STATUS[st])} <span class="sub">${st==="draft"?"Check the paper, then forward the final copy to the HR office. HR downloads and prints it.":q.hr&&q.hr.printed?"The HR office printed it on "+esc(q.hr.printed)+".":q.hr&&q.hr.recv?"The HR office received it on "+esc(q.hr.recv)+". Take it back if you need to change something.":"Sent to the HR office. Take it back if you need to change something."}</span></div>
+      ${st==="draft"?`<button class="btn primary" data-act="qpFwd">Forward to HR office</button>`:q.hr&&q.hr.printed?"":`<button class="btn" data-act="qpBack">Take back</button>`}</div></div>`;
+    h=h.replace(/<div class="row qp-dl">[\s\S]*?<\/div>/,m=>bar+m);
     if(st==="forwarded")h=h.replace(/<span class="qp-tools noprint">[\s\S]*?<\/span>/g,"").replace(/<div class="card sheet">\s*<b>Add your own question<\/b>[\s\S]*?<\/form><\/div>/,"");
     return h;
   };
-  const READ=new Set(["qpDoc","qpPdf","qpKeyToggle","qpTopic","qpCount","qpFwd"]);
-  Object.keys(ACT).filter(n=>/^qp/.test(n)&&!READ.has(n)).forEach(n=>{const f=ACT[n];ACT[n]=function(d,el,e){const q=QPAPERS[S.ui.qpk];if(q&&q.status==="forwarded"){toast("This paper is with the principal. Wait for the decision.");return;}return f.call(this,d,el,e);};});
-  ["qpDoc","qpPdf"].forEach(n=>{const f=ACT[n];ACT[n]=function(d,el,e){const q=QPAPERS[S.ui.qpk];if(!q||q.status!=="approved"){toast("Download opens after the principal approves the paper");return;}return f.call(this,d,el,e);};});
+  const READ=new Set(["qpDoc","qpPdf","qpKeyToggle","qpTopic","qpCount","qpFwd","qpBack"]);
+  Object.keys(ACT).filter(n=>/^qp/.test(n)&&!READ.has(n)).forEach(n=>{const f=ACT[n];ACT[n]=function(d,el,e){const q=QPAPERS[S.ui.qpk];if(q&&q.status==="forwarded"){toast("This paper is with the HR office. Take it back first to change it.");return;}return f.call(this,d,el,e);};});
 }
 ACT.qpFwd=()=>{
   const k=S.ui.qpk,P=QP[k];if(!P)return;
   const prev=QPAPERS[k];
-  QPAPERS[k]={key:k,by:me().id,exam:P.exam||tab("qpx","Unit test"),status:"forwarded",at:"Today "+now(),comments:"",history:[...((prev&&prev.history)||[]),["Today "+now(),me().n,"Forwarded to the principal"]]};
-  audit("Forwarded question paper "+k,"Staff only");toast("Forwarded · the principal is emailed");render(true);
+  QPAPERS[k]={key:k,by:me().id,exam:P.exam||tab("qpx","Unit test"),status:"forwarded",at:"Today "+now(),comments:"",history:[...((prev&&prev.history)||[]),["Today "+now(),me().n,"Forwarded the final paper to the HR office"]]};
+  audit("Forwarded question paper "+k+" to the HR office","Staff only");toast("Forwarded · the HR office is emailed");render(true);
 };
+ACT.qpBack=()=>{const k=S.ui.qpk,q=QPAPERS[k];if(!q||q.status!=="forwarded")return;if(q.hr&&q.hr.printed){toast("The HR office has already printed it. Ask them first.");return;}
+  q.status="draft";delete q.hr;q.at="Today "+now();q.history=(q.history||[]).concat([["Today "+now(),me().n,"Took the paper back from the HR office"]]);
+  audit("Took back question paper "+k,"Staff only");toast("Taken back · you can change it now");render(true);};
 /* a paper changed after approval or return goes back to draft */
 function qpReconcile(){
   if(S.role!=="teacher"||SYNC.snap.QP===undefined)return;

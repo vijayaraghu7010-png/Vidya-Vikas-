@@ -63,7 +63,7 @@ PAGES.phw={name:"Homework",icon:"book",mod:"teaching",title:"Homework and diary"
 
 /* ---------------- results ---------------- */
 function resultView(st){
-  const u2=SUBJECTS[st.cls].map(s=>[s,MARKS[st.id].UT2[s]]);
+  const u2=subsOf(st).map(s=>[s,MARKS[st.id].UT2[s]]);
   return `${reportCard(st)}
     <div class="row"><button class="btn primary" data-act="openReport" data-sid="${st.id}">Print or save as PDF</button></div>
     ${block("Unit Test 2",PUBLISHED.UT2?table(["Subject","#Marks out of 20","Grade"],u2.map(([s,v])=>`<tr><td>${s}</td><td class="num">${v==null?"—":v}</td><td>${v==null?pill("Awaited","mute"):grade(v*5)}</td></tr>`),360):note("Not published yet","Unit Test 2 results appear here once the exam cell publishes them. You will get a message.","purple"))}`;

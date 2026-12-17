@@ -27,6 +27,7 @@ const BOOKS={
  "Matric|10|Science":{book:"Tamil Nadu Science, Standard 10",ch:["Laws of Motion","Optics","Thermal Physics","Electricity","Acoustics","Nuclear Physics","Atoms and Molecules","Periodic Classification of Elements","Solutions","Types of Chemical Reactions","Carbon and its Compounds","Plant Anatomy and Plant Physiology","Structural Organisation of Animals","Transportation in Plants and Circulation in Animals","Nervous System","Plant and Animal Hormones","Reproduction in Plants and Animals","Genetics","Origin and Evolution of Life","Breeding and Biotechnology","Health and Diseases","Environmental Management","Visual Communication"]}
 };
 
+window.SYL_BOOKS=BOOKS;
 /* everything a page needs about one class and subject */
 window.sylInfo=function(c,s){
   const y=SYLLABUS[c+"|"+s]||{done:0,total:0},b=boardOf(c),bk=BOOKS[b+"|"+gradeOf(c)+"|"+s];

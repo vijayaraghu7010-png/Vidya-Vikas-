@@ -271,7 +271,7 @@ ACT.qbChDone=()=>{const k=curKey(),x=ctxOf(k);if(!x.i.done){toast("No chapter is
 ACT.qbOpt=(d,el)=>{S.ui[d.o]=el.checked;render(true);};
 ACT.qbGen=()=>{
   const k=curKey();if(!myKeys().includes(k)){toast("You can only make papers for your own subjects");return;}
-  const q=QPAPERS[k];if(q&&q.status==="forwarded"){toast("This paper is with the principal. Wait for the decision.");return;}
+  const q=QPAPERS[k];if(q&&q.status==="forwarded"){toast("This paper is with the HR office. Take it back first to change it.");return;}
   const x=ctxOf(k),A=analyse(x.b,x.g,x.s,x.i.chapters),pats=patternsFor(x,A),pat=(pats.find(p=>p[0]===S.ui.qbm)||pats[0]||[])[1];if(!pat)return;
   const noteEl=document.getElementById("qpnote");S.ui.qpnote=noteEl?noteEl.value.trim():"";
   const opt={chs:[...(S.ui.qbch[k]||x.i.chapters.map((_,i)=>i))],usePrev:S.ui.qbUse!==false,avoid:S.ui.qbAvoid!==false,exam:tab("qpx","Unit test"),note:S.ui.qpnote};
@@ -286,7 +286,7 @@ ACT.qbGen=()=>{
 const baseRe=ACT.qpRe;
 ACT.qpRe=function(d,el,e){
   const k=curKey(),P=QP[k];if(!P||!P.sections)return baseRe.call(this,d,el,e);
-  const st=QPAPERS[k];if(st&&st.status==="forwarded"){toast("This paper is with the principal. Wait for the decision.");return;}
+  const st=QPAPERS[k];if(st&&st.status==="forwarded"){toast("This paper is with the HR office. Take it back first to change it.");return;}
   const q=P.qs[+d.i],s=P.sections[q.sec],x=ctxOf(k),A=analyse(x.b,x.g,x.s,x.i.chapters),have=new Set(P.qs.map(z=>z.q));
   const pool=A.ps.flatMap(p=>p.qs.map(z=>({...z,year:p.year,demo:p.demo}))).filter(z=>!have.has(z.q)&&typeOk(z,{type:s.m===1?"mcq":q.type==="long"&&s.m>=4?"long":"short",m:s.m})&&Math.abs(z.marks-s.m)<=(s.m===1?0:1));
   const same=pool.filter(z=>z.ch===q.ch),list=same.length?same:pool;

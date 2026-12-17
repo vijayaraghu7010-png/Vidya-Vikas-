@@ -64,7 +64,7 @@ function decisions(){
   arr(G("WORK_HANDOVERS")).filter(w=>w.status==="pending").forEach(w=>out.push({k:"wh",id:w.id,g:"staff",type:"Work handover",own:true,
     title:`Class ${w.cls} · ${w.sub}`,detail:`${who(w.from)} → ${who(w.to)} · ${w.reason||""}`,by:who(w.by),when:w.raised||"",limit:"1 working day",rank:2,
     acts:`<button class="btn sm primary" data-act="whDecide" data-id="${w.id}" data-v="approved">Approve</button><button class="btn sm" data-act="whDecide" data-id="${w.id}" data-v="rejected">Reject</button>`}));
-  Object.values(G("QPAPERS")||{}).filter(q=>q.status==="forwarded").forEach(q=>out.push({k:"qp",id:q.key,g:"teaching",type:"Question paper",own:true,
+  Object.values(G("QPAPERS")||{}).filter(q=>false/* v59: no approval */).forEach(q=>out.push({k:"qp",id:q.key,g:"teaching",type:"Question paper",own:true,
     title:String(q.key||"").replace("|"," · "),detail:q.exam||"",by:who(q.by),when:q.at||"",limit:"Before the exam",rank:3,
     acts:`<button class="btn sm primary" data-act="qpView" data-k="${esc(q.key)}">Check the paper</button><button class="btn sm ghost" data-go="qpapers">All papers</button>`}));
   arr(G("EXAM_TT")).filter(x=>x.status==="sent").forEach(x=>out.push({k:"ett",id:x.id,g:"teaching",type:"Exam timetable",own:true,
@@ -127,7 +127,7 @@ function depts(){
     return {head:avg+"%",sub:"of the year's chapters taught",issues:I};});
   add("exams","Exams",()=>{const pub=arr(EXAMS).filter(e=>PUBLISHED&&PUBLISHED[e.id]),last=pub[pub.length-1],I=[];
     let pass=null;if(last){let n=0,ok=0;st.forEach(s=>{const m=((MARKS||{})[s.id]||{})[last.id];if(!m)return;const v=Object.values(m).filter(x=>x!==""&&x!=null).map(Number);if(!v.length)return;n++;if(v.every(x=>x/last.max>=.33))ok++;});pass=n?pct(ok,n):null;}
-    const qp=Object.values(G("QPAPERS")||{}).filter(q=>q.status==="forwarded").length;
+    const qp=Object.values(G("QPAPERS")||{}).filter(q=>false/* v59: no approval */).length;
     if(qp)I.push({lvl:"warn",t:`${L(qp,"question paper")} to check`,s:"Sent by the exam cell"});
     if(pass!=null&&pass<85)I.push({lvl:"warn",t:`${last.name}: ${100-pass}% of students failed a subject`,s:"See Exams for the list"});
     return {head:pass!=null?pass+"%":"—",sub:last?"passed "+last.name:"no results yet",issues:I};});

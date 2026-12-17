@@ -19,3 +19,6 @@ node_modules/
 
 # Gemini API key for the grammar fix (never in git)
 gemini.key
+
+# internal notes (local only)
+docs/

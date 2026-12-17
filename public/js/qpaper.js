@@ -223,7 +223,8 @@ PAGES.tqpaper={name:"Question paper",icon:"doc",mod:"exams",title:"Question pape
     const setup=card(`<div class="row c" style="justify-content:space-between"><b style="font-family:var(--display);font-size:16px">1 · Set up the paper</b>${pill("AI assisted · demo","acc")}</div>
       <div class="formgrid" style="margin-top:12px">
         ${selectUI("qpk","Class and subject",pairs.map(([c2,s2])=>[c2+"|"+s2,cl(c2)+" · "+s2]),k)}
-        ${selectUI("qpx","Type of paper",["Class test","Unit test","Half-yearly exam","Annual exam","Worksheet","Practice paper"],"Unit test")}
+        ${selectUI("qpx","Exam / type of paper",typeof qpExamList==="function"?qpExamList():["Class test","Unit test","Half-yearly exam","Annual exam","Worksheet","Practice paper"],"Unit test")}
+        ${typeof qpExamList==="function"&&S.role==="teacher"?`<div class="field qx-new"><span class="flabel">Not in the list?</span><button type="button" class="btn sm" data-act="qexNew">＋ Add a new exam name</button></div>`:""}
       </div>
       <span class="flabel" style="display:block;margin-top:14px">Chapters to cover</span>
       <div class="qp-chips">${topics.map(t=>`<button class="qpchip" data-act="qpTopic" data-t="${esc(t.n)}" aria-pressed="${chosen.includes(t.n)}">${esc(t.n)}</button>`).join("")}</div>

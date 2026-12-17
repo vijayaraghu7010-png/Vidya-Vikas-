@@ -35,7 +35,7 @@ const BAD="var(--vz-bad)",MUTE="var(--vz-mute)";
 /* results for one exam */
 function results(ex){
   const E=EXAMS.find(e=>e.id===ex)||EXAMS[0],max=E.max;
-  const rows=studs().map(s=>{const m=((MARKS[s.id]||{})[ex])||{},subs=(SUBJECTS[s.cls]||[]).filter(x=>m[x]!=null);
+  const rows=studs().map(s=>{const m=((MARKS[s.id]||{})[ex])||{},subs=subsOf(s).filter(x=>m[x]!=null);
     if(!subs.length)return null;const tot=sum(subs.map(x=>+m[x]||0)),p=tot/(subs.length*max)*100;
     const fails=subs.filter(x=>(+m[x]||0)/max*100<33);
     return {s,p:Math.round(p*10)/10,g:grade(p),fails,subs,m};}).filter(Boolean);

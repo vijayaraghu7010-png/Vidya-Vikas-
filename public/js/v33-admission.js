@@ -1,4 +1,4 @@
-/* v33 · Admission cell (was "Front office")
+/* v33 · Reception (was "Front office")
    Every new student is added here: student details, documents (Aadhaar, birth certificate, and the 10th mark sheet
    for Classes 11 and 12) and the fee structure. The other front-office screens are removed from this login.
    The documents can be downloaded from the student's details by the P.E.T, the principal and the office. */
@@ -6,15 +6,15 @@
 const page=h=>`<div class="ec-page ad-page sp-page">${h}</div>`;
 const desk=h=>`<div class="ec-desk">${h}</div>`,mob=h=>`<div class="ec-mob">${h}</div>`;
 const save=()=>{render(true);if(typeof queueFlush==="function")queueFlush();};
-const AC=()=>["front","principal"].includes(roleKey());
-/* student records (details and documents) are kept by HR; the admission cell only admits */
+const AC=()=>["front","principal"].includes(roleKey())||(S.role==="teacher"&&!!((S.user||{}).duties||{}).adm);
+/* student records (details and documents) are kept by HR; Reception only admits */
 const ED=()=>["hr","principal"].includes(roleKey());
-/* the fee structure is set by the accountant (and the principal); the Admission cell only sees it */
+/* the fee structure is set by the accountant (and the principal); Reception only sees it */
 const FE=()=>["accounts","principal"].includes(roleKey());
 const n0=v=>{const x=Math.round(+v);return isFinite(x)&&x>=0?x:0;};
 const nrm=s=>String(s??"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 
-OFFICE_ROLES.front={t:"Admission cell",menu:[["Admission cell",["acnew","acfees"]]]};
+OFFICE_ROLES.front={t:"Reception",menu:[["Reception",["acnew","acfees"]]]};
 /* early leave used to stop at the front office: now the class teacher, then the principal */
 EARLY_STEPS[2]=["Principal","releases"];
 
@@ -94,7 +94,7 @@ FORM.acFeeSave=d=>{if(!FE())return;const P=FEE_PLAN;
   P.by=S.user.n;const t=new Date();P.at=t.getDate()+" "+MONTHS[t.getMonth()]+" "+now();
   applyPlan();audit("Changed the fee structure","Staff only");toast("Fee structure saved");save();};
 
-/* the Admission cell's view: one clean sheet of every fee, ready to show parents or print */
+/* Reception's view: one clean sheet of every fee, ready to show parents or print */
 function feeSheet(){
   const P=FEE_PLAN,T=TERMS.length,yr=(()=>{const d=new Date(DEMO_NOW||Date.now()),y=d.getFullYear()-(d.getMonth()<5?1:0);return y+"–"+String(y+1).slice(2);})();
   const row=([k,l])=>{const f=P.levels[k];return `<tr><td><b>${l}</b></td><td class="num">${inr(f.tuition)}</td><td class="num">${inr(f.books)}</td><td class="num">${inr(f.activity)}</td><td class="num"><b>${inr(yearFee(k,"Matric",false))}</b></td><td class="num"><b>${inr(yearFee(k,"CBSE",false))}</b></td></tr>`;};
@@ -125,6 +125,22 @@ function feeSheet(){
 const BLOODS=["A+","A-","B+","B-","AB+","AB-","O+","O-"];
 const isoToDob=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?m[3]+"-"+m[2]+"-"+m[1]:"";};
 const dobToIso=v=>{const m=/^(\d{2})-(\d{2})-(\d{4})$/.exec(v||"");return m?m[3]+"-"+m[2]+"-"+m[1]:"";};
+/* Class 11 and 12: the group (department). The list follows the board of the chosen class; hidden for other classes. */
+function groupField(c,cur){
+  const all=["Matric","CBSE"].map(b=>`<optgroup label="${b==="CBSE"?"CBSE":"State Board"}" data-board="${b}">${GROUPS[b].map(([k,n,sub])=>`<option value="${k}" data-subs="${esc(sub)}"${k===cur?" selected":""}>${esc(n)}</option>`).join("")}</optgroup>`).join("");
+  return `<div class="field full ac-group" data-grp${SENIOR(c)?"":" hidden"}><label for="ac-group">Group (department) for Class 11 and 12</label>
+    <select id="ac-group" name="group"><option value="">Choose the group</option>${all}</select><small class="ac-group-subs" aria-live="polite"></small></div>`;
+}
+function syncGroup(root){
+  const box=root&&root.querySelector("[data-grp]"),cs=root&&root.querySelector('[name="cls"]');if(!box||!cs)return;
+  const c=typeof effCls==="function"?effCls(cs.value):cs.value,on=SENIOR(c),b=boardOf(c)==="CBSE"?"CBSE":"Matric",sel=box.querySelector("select");
+  box.hidden=!on;sel.required=on;sel.disabled=!on;
+  sel.querySelectorAll("optgroup").forEach(g=>{const ok=g.dataset.board===b;g.hidden=!ok;g.disabled=!ok;});
+  const o=sel.selectedOptions[0];if(o&&o.value&&o.parentElement.dataset.board!==b)sel.value="";
+  const so=sel.selectedOptions[0];box.querySelector(".ac-group-subs").textContent=on?(so&&so.value?"Subjects: "+so.dataset.subs+" · with "+GROUP_LANG[b]:"Choose one of the "+(b==="CBSE"?"CBSE":"State Board")+" groups."):"";
+}
+document.addEventListener("change",e=>{if(e.target&&(e.target.name==="cls"||e.target.name==="group")&&e.target.closest("form"))syncGroup(e.target.closest("form"));});
+new MutationObserver(()=>document.querySelectorAll("form [data-grp]").forEach(b=>{if(!b.dataset.synced){b.dataset.synced=1;syncGroup(b.closest("form"));}})).observe(document.documentElement,{childList:true,subtree:true});
 function stuFields(s,{isNew}){
   const c=s.cls||tab("acCls",CLASSES[0]);
   const F=(id,label,v,extra="",full)=>`<div class="field${full?" full":""}"><label for="ac-${id}">${label}</label><input id="ac-${id}" name="${id}" value="${esc(v==null?"":v)}"${extra}></div>`;
@@ -132,10 +148,13 @@ function stuFields(s,{isNew}){
     ${F("name","Full name",s.name," required maxlength='80'")}
     <div class="field"><label for="ac-gender">Gender</label><select id="ac-gender" name="gender">${opts([["M","Boy"],["F","Girl"]],s.gender||"M")}</select></div>
     ${F("dob","Date of birth",dobToIso(s.dob)," type='date' required")}
-    <div class="field"><label for="ac-cls">Class</label><select id="ac-cls" name="cls"${isNew?` data-chg="acClsPick"`:""}>${opts(CLASSES.map(x=>[x,cl(x)+" · "+(boardOf(x)==="CBSE"?"CBSE":"State Board")]),c)}</select></div>
+    <div class="field"><label for="ac-cls">Class</label><select id="ac-cls" name="cls"${isNew?` data-chg="acClsPick"`:""}>${opts([...(isNew&&typeof ruleOptions==="function"?ruleOptions():[]),...CLASSES.map(x=>[x,cl(x)+" · "+(boardOf(x)==="CBSE"?"CBSE":"State Board")])],c)}</select></div>
+    ${groupField(c,s.group)}
     <div class="field"><label for="ac-blood">Blood group</label><select id="ac-blood" name="blood">${opts([["","Not known"],...BLOODS],s.blood&&s.blood!=="—"?s.blood:"")}</select></div>
     ${/^X/i.test(s.aadhaar||"")?F("aadhaar","Aadhaar number","",` inputmode='numeric' maxlength='14' placeholder='On file: ${esc(s.aadhaar)} · type 12 digits to replace'`):F("aadhaar","Aadhaar number",s.aadhaar&&!/^not/i.test(s.aadhaar)?s.aadhaar:""," inputmode='numeric' maxlength='14' placeholder='12 digits'")}
     ${F("prevSchool","Previous school",s.prevSchool)}
+    ${F("prevMarks","Marks in the previous class",s.prevMarks," type='number' min='0' max='2000' inputmode='numeric' placeholder='Total, e.g. 432'")}
+    ${F("prevMax","Out of",s.prevMax||500," type='number' min='1' max='2000' inputmode='numeric'")}
     <div class="field"><span class="flabel">Seat</span><label class="ec-opt ec-opt-in"><input type="checkbox" name="rte"${s.rte?" checked":""}><span><b>RTE seat</b><small>no fees</small></span></label></div>
     <div class="field full ad-sec-h"><b>For the school register</b></div>
     ${F("emis","EMIS number",s.emis," inputmode='numeric' maxlength='20' placeholder='Tamil Nadu EMIS ID'")}
@@ -166,7 +185,7 @@ PAGES.acnew={name:"New admission",icon:"cap",mod:"core",title:"New admission",su
     return page(`<div class="grid split ac-new"><div>${card(`<form data-form="acAdmit" class="formgrid">${stuFields({cls:c},{isNew:true})}${docInputs(c)}
         <div class="field full"><button class="btn primary">Admit student</button></div></form>`,"sheet")}</div>
       <div>
-        ${block("Seats in "+cl(c),card(`<div class="rows"><div><span>Students now</span><b>${STUDENTS.filter(s=>s.cls===c).length}</b></div><div><span>Class teacher</span><b>${esc((TEACHERS.find(t=>t.ct===c)||{}).n||"not given")}</b></div></div>`))}
+        ${block("Seats in "+cl(c),card(`<div class="rows"><div><span>Students now</span><b>${STUDENTS.filter(s=>s.cls===c).length}</b></div><div><span>Class teacher</span><b>${esc((TEACHERS.find(t=>t.ct===c)||{}).n||"not given")}</b></div>${groupsFor(c).map(([k,n])=>`<div><span>${esc(n)}</span><b>${STUDENTS.filter(x=>x.cls===c&&x.group===k).length}</b></div>`).join("")}</div>`))}
         ${note("Brother or sister already here?","If the parent's phone number matches a student already in the school, the new student joins the same family with one parent login.","blue")}</div></div>`);
   }};
 ACT.acClsPick=(d,el)=>{S.ui.acCls=el.value;render(true);};
@@ -177,6 +196,9 @@ function checkStu(d){
   if(d.phone2&&!/^\+?[\d\s-]{10,15}$/.test(String(d.phone2).trim()))return "The other phone number doesn't look right";
   if(d.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email).trim()))return "The email address doesn't look right";
   if(d.aadhaar&&!/^\d{12}$/.test(String(d.aadhaar).replace(/\s/g,"")))return "An Aadhaar number has 12 digits";
+  if(d.prevMarks!==""&&d.prevMarks!=null&&!(+d.prevMarks>=0&&+d.prevMarks<=(+d.prevMax||500)))return "The previous marks can't be more than the total ("+(+d.prevMax||500)+")";
+  const dc=typeof effCls==="function"?effCls(d.cls):d.cls;
+  if(dc&&SENIOR(dc)&&!groupsFor(dc).some(g=>g[0]===d.group))return "Choose the group (department) for "+cl(dc);
   return null;
 }
 const digits=p=>String(p||"").replace(/\D/g,"").slice(-10);
@@ -185,6 +207,8 @@ function applyStu(s,d){
   Object.assign(s,{name:String(d.name).trim().replace(/\s+/g," "),gender:d.gender==="F"?"F":"M",dob:isoToDob(d.dob),blood:d.blood||"—",aadhaar:d.aadhaar?String(d.aadhaar).replace(/\s/g,""):/^X/i.test(s.aadhaar||"")?s.aadhaar:"Not collected",
     prevSchool:String(d.prevSchool||"").trim(),rte:!!d.rte,father:String(d.father||"").trim()||"—",mother:String(d.mother||"").trim()||"—",phone:String(d.phone).trim(),phone2:String(d.phone2||"").trim()||String(d.phone).trim(),
     email:String(d.email||"").trim(),addr:String(d.addr||"").trim(),route:d.route&&!d.hostel?d.route:null,stop:d.route&&!d.hostel?Math.max(0,Math.min(stops-1,(parseInt(d.stop,10)||1)-1)):null,hostel:!!d.hostel});
+  if(d.prevMarks===""||d.prevMarks==null){delete s.prevMarks;}else{s.prevMarks=Math.round(+d.prevMarks);s.prevMax=Math.round(+d.prevMax||500);}
+  const gc=d.cls||s.cls;if(SENIOR(gc)&&groupsFor(gc).some(g=>g[0]===d.group))s.group=d.group;else if(!SENIOR(gc))delete s.group;
   ["emis","community","caste","religion","lang","idm1","idm2","fQual","fJob","mQual","mJob"].forEach(k=>{const v=String(d[k]||"").trim().slice(0,80);if(v)s[k]=v;else delete s[k];});
   s.first=s.name.split(" ")[0];
 }
@@ -219,17 +243,17 @@ FORM.acAdmit=async(d,f)=>{
 };
 
 /* ---------- students ---------- */
-PAGES.acstu={name:"Students",icon:"students",mod:"core",title:"Students",sub:"Every student's record: correct details, move class, and upload or download documents. New students come from the admission cell.",
+PAGES.acstu={name:"Students",icon:"students",mod:"core",title:"Students",sub:"Every student's record: correct details, move class, and upload or download documents. New students come from Reception.",
   view(){
     const q=nrm(tab("acQ","")),c=tab("acC","all"),dm=tab("acDm","all");
-    const list=STUDENTS.filter(s=>(c==="all"||s.cls===c)&&(!q||nrm(s.name+" "+s.id+" "+s.father+" "+s.phone).includes(q))&&(dm==="all"||(dm==="miss"?!docsOk(s):docsOk(s)))).sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.roll-b.roll);
+    const list=STUDENTS.filter(s=>(c==="all"||s.cls===c)&&(!q||nrm(s.name+" "+s.id+" "+s.father+" "+s.phone+" "+((groupOf(s)||{}).name||"")).includes(q))&&(dm==="all"||(dm==="miss"?!docsOk(s):docsOk(s)))).sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.roll-b.roll);
     const show=list.slice(0,100),chip=s=>(s.hostel?`<span class="ac-chip hs" title="Hostel student">🏠 Hostel</span>`:"")+needDocs(s.cls).map(k=>`<span class="ac-chip${(s.docs||{})[k]?" ok":""}" title="${DOC_NAME[k]}">${(s.docs||{})[k]?"✓":"✕"} ${k==="mark10"?"10th":k==="birth"?"Birth":"Aadhaar"}</span>`).join("");
     return page(`<div class="ad-bar"><div class="field"><label for="ui-acQ">Search</label><input id="ui-acQ" type="search" data-set="acQ" value="${esc(tab("acQ",""))}" placeholder="Name, admission no., parent or phone"></div>
       ${selectUI("acC","Class",[["all","All classes"],...CLASSES.map(x=>[x,cl(x)])],"all")}${selectUI("acDm","Documents",[["all","All"],["miss","Documents missing"],["ok","All documents in"]],"all")}
       <div class="row ad-btns">${AC()?`<button class="btn primary" data-act="acGoNew">New admission</button>`:""}</div></div>
       <p class="sub">${list.length} students · ${STUDENTS.filter(s=>!docsOk(s)).length} with documents missing${list.length>show.length?" · showing the first "+show.length:""}</p>
-      ${mob(`<div class="ec-mlist">${show.map(s=>`<button type="button" class="ec-mrow pet-srow" data-act="acOpen" data-id="${s.id}"><div><b>${esc(s.name)}</b><span>${s.cls} · roll ${s.roll} · ${s.id}</span><span class="ac-chips">${chip(s)}</span></div><span class="pet-go">›</span></button>`).join("")}</div>`)}
-      ${desk(table(["Adm. no.","Name","Class","Parent","Phone","Documents",""],show.map(s=>`<tr><td class="mono">${s.id}</td><td><b>${esc(s.name)}</b></td><td>${s.cls}</td><td>${esc(s.father)}</td><td class="nowrap">${esc(s.phone)}</td><td class="ac-chips">${chip(s)}</td><td><button class="btn sm" data-act="acOpen" data-id="${s.id}">Open</button></td></tr>`),900))}`);
+      ${mob(`<div class="ec-mlist">${show.map(s=>`<button type="button" class="ec-mrow pet-srow" data-act="acOpen" data-id="${s.id}"><div><b>${esc(s.name)}</b><span>${s.cls}${groupOf(s)?" · "+esc(groupOf(s).name):""} · roll ${s.roll} · ${s.id}</span><span class="ac-chips">${chip(s)}</span></div><span class="pet-go">›</span></button>`).join("")}</div>`)}
+      ${desk(table(["Adm. no.","Name","Class","Parent","Phone","Documents",""],show.map(s=>`<tr><td class="mono">${s.id}</td><td><b>${esc(s.name)}</b></td><td>${s.cls}${groupOf(s)?`<br><small class="muted">${esc(groupOf(s).name)}</small>`:""}</td><td>${esc(s.father)}</td><td class="nowrap">${esc(s.phone)}</td><td class="ac-chips">${chip(s)}</td><td><button class="btn sm" data-act="acOpen" data-id="${s.id}">Open</button></td></tr>`),900))}`);
   }};
 ACT.acGoNew=()=>go("acnew");
 ACT.acOpen=d=>{const s=sById(d.id);if(!s)return;if(S.page!=="acstu"&&roleKey()==="hr")go("acstu");
@@ -240,4 +264,5 @@ FORM.acSave=d=>{if(!ED())return;const s=sById(d.id);if(!s)return;const bad=check
   applyStu(s,d);closeModal();audit(`Updated student ${s.id} ${s.name}${moved?" · moved to "+s.cls:""}`,"Staff only");toast("Saved"+(moved?" · now in "+cl(s.cls):""));deriveAll();save();};
 /* HR keeps the student records */
 if(OFFICE_ROLES.hr){const g=OFFICE_ROLES.hr.menu[0][1];if(!g.includes("acstu"))g.splice(Math.max(0,g.indexOf("staff"))+1,0,"acstu");}
+window.vvAdm={stuFields,checkStu,applyStu,digits,isoToDob,curTerm};
 })();

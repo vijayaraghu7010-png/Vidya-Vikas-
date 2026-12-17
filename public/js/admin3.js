@@ -218,7 +218,7 @@ PAGES.reports={name:"Reports",icon:"chart",mod:"core",title:"Reports",sub:"Ready
 function reportData(k){
   if(k==="att-daily")return[["Class","Marked","Present","Absent","Late"],CLASSES.map(c=>{const v=Object.values(TODAY_REG[c].marks);return[c,TODAY_REG[c].marked?"Yes":"No",v.filter(x=>x!=="A").length,v.filter(x=>x==="A").length,v.filter(x=>x==="L").length];})];
   if(k==="att-low")return[["Admission no","Name","Class","Attendance %"],STUDENTS.filter(s=>s.att<75).map(s=>[s.id,s.name,s.cls,s.att])];
-  if(k==="exam-hy")return[["Admission no","Name","Class",...["Sub 1","Sub 2","Sub 3","Sub 4","Sub 5"],"Percent"],STUDENTS.map(s=>[s.id,s.name,s.cls,...SUBJECTS[s.cls].map(x=>x+": "+MARKS[s.id].HY[x]),examPct(s,"HY")])];
+  if(k==="exam-hy")return[["Admission no","Name","Class",...["Sub 1","Sub 2","Sub 3","Sub 4","Sub 5"],"Percent"],STUDENTS.map(s=>[s.id,s.name,s.cls,...subsOf(s).map(x=>x+": "+MARKS[s.id].HY[x]),examPct(s,"HY")])];
   if(k==="exam-analysis")return[["Class","Students","Pass %","Average %"],CLASSES.map(c=>{const l=STUDENTS.filter(s=>s.cls===c);return[c,l.length,pct(l.filter(s=>examPct(s,"HY")>=33).length,l.length),avgOf(l.map(s=>examPct(s,"HY")))];})];
   if(k==="fee-mode")return[["Mode","Receipts","Amount"],MODES.map(m=>{const l=PAYMENTS.filter(p=>p.mode===m);return[m,l.length,sum(l.map(p=>p.amount))];})];
   if(k==="fee-dues")return[["Class","Students with dues","Overdue","Term 3 due"],CLASSES.map(c=>{const l=STUDENTS.filter(s=>s.cls===c);return[c,l.filter(s=>feeOf(s).bal>0).length,sum(l.map(s=>feeOf(s).overdue)),sum(l.map(s=>feeOf(s).upcoming))];})];

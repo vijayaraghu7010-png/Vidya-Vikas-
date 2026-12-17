@@ -114,7 +114,7 @@ ACT.appNext=d=>{
   if(a.stage===3){
     const st={id:"ST"+(ADM_SEQ++),cls:a.cls,roll:STUDENTS.filter(s=>s.cls===a.cls).length+1,name:a.child,first:a.child.split(" ")[0],gender:"M",dob:a.dob,father:a.parent,mother:"—",phone:a.phone,phone2:a.phone,house:HOUSES[STUDENTS.length%4],blood:"—",route:null,stop:null,att:100,rte:a.rte,aadhaar:"Not collected",fam:null,ability:.6,joined:"Dec 2026",photoConsent:true,pickup:[{name:a.parent,rel:"Parent",phone:a.phone,code:"0000",ok:true}]};
     st.fam="FAM-"+st.id.slice(2);STUDENTS.push(st);
-    MARKS[st.id]={UT1:{},HY:{},UT2:{},ANN:{}};SUBJECTS[st.cls].forEach(s=>{MARKS[st.id].UT1[s]=0;MARKS[st.id].HY[s]=0;MARKS[st.id].UT2[s]=null;});
+    MARKS[st.id]={UT1:{},HY:{},UT2:{},ANN:{}};subsOf(st).forEach(s=>{MARKS[st.id].UT1[s]=0;MARKS[st.id].HY[s]=0;MARKS[st.id].UT2[s]=null;});
     TODAY_REG[st.cls].marks[st.id]="P";
     a.adm=st.id;a.stage=4;FUNNEL[4][1]++;
     audit("Admitted "+a.child+" as "+st.id);toast(`Admitted · ${st.id} in ${cl(st.cls)} · parent login ready (${st.id} / parent123)`);

@@ -14,7 +14,7 @@ PAGES.dash.view=function(){
   const W=[
     [APPROVALS.filter(x=>canAct(x)).length,"Approvals","approvals"],
     [(typeof OD_FORMS!=="undefined"?OD_FORMS:[]).filter(o=>o.status==="pending").length,"On-duty forms","podapp"],
-    [Object.values(QPAPERS).filter(q=>q.status==="forwarded").length,"Question papers","qpapers"],
+    [0/* v59: papers go to HR, nothing to approve */,"Question papers","qpapers"],
     [EXAM_TT.filter(x=>x.status==="sent").length,"Exam timetable","exams","extab:ett"],
     [WORK_HANDOVERS.filter(w=>w.status==="pending").length,"Work handovers","approvals"],
     [OTHER_WORKS.filter(w=>w.status==="submitted").length,"Work reports","otherworks"]].filter(x=>x[0]&&PAGES[x[2]]);

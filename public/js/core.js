@@ -23,15 +23,15 @@ const avgOf=a=>a.length?round1(sum(a)/a.length):0;
 /* ---------- marks helpers ---------- */
 function examPct(st,exam){
   const ex=EXAMS.find(e=>e.id===exam),m=MARKS[st.id][exam];
-  const v=SUBJECTS[st.cls].map(s=>m[s]).filter(x=>x!=null);
+  const v=subsOf(st).map(s=>m[s]).filter(x=>x!=null);
   return v.length?round1(sum(v)/(v.length*ex.max)*100):null;
 }
 function term1(st,sub){return (MARKS[st.id].UT1[sub]||0)+(MARKS[st.id].HY[sub]||0);} // out of 100
-function term1Pct(st){return avgOf(SUBJECTS[st.cls].map(s=>term1(st,s)));}
+function term1Pct(st){return avgOf(subsOf(st).map(s=>term1(st,s)));}
 function skillsOf(st){const r=rng(st.id+"sk");return SKILLS.map(k=>[k,Math.round(55+r()*40)]);}
 function classRank(st){if(S.role==="student"&&SYNC.extra.ranks&&SYNC.extra.ranks[st.id])return SYNC.extra.ranks[st.id];return STUDENTS.filter(x=>x.cls===st.cls).sort((a,b)=>term1Pct(b)-term1Pct(a)).findIndex(x=>x.id===st.id)+1;}
 function suggestRemark(st){
-  const subs=SUBJECTS[st.cls].map(s=>[s,term1(st,s)]).sort((a,b)=>b[1]-a[1]);
+  const subs=subsOf(st).map(s=>[s,term1(st,s)]).sort((a,b)=>b[1]-a[1]);
   const best=subs[0][0],weak=subs[subs.length-1][0],p=term1Pct(st);
   const lead=p>=80?"works with real confidence and helps classmates during group work.":p>=60?"is steady and takes part well in class discussions.":"is trying hard and responds well to one-to-one help.";
   return `${st.first} ${lead} Strongest in ${best}. Next term: ten minutes of daily practice in ${weak} will help.`;
