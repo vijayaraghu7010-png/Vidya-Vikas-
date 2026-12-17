@@ -691,7 +691,7 @@ async function api(req,res,url){
     if(route==="POST /api/admin/sms/find"){try{const n=await SMS.findPhones();hist(sess,"change","SMS","Found "+n+" SMS phones",null,ip);json(res,200,{ok:true,found:n,status:SMS.status()});}catch(e){json(res,400,{error:e.message});}return;}
     if(route==="POST /api/admin/sms/phones"){const b=await body(req,16384),c=SMS.cfg(),m=new Map((Array.isArray(b.phones)?b.phones:[]).map(p=>[String(p.id),p]));
       const NUMS=new Set((c.nums||[]).map(x=>x.n));
-      c.phones=c.phones.map(p=>{const x=m.get(p.id);if(!x)return p;return {...p,num:NUMS.has(String(x.num||""))?String(x.num):"",name:String(x.name||p.name).slice(0,40),sim:[0,1,2].includes(+x.sim)?+x.sim:0,limit:Math.max(1,Math.min(1000,parseInt(x.limit,10)||100)),on:!!x.on};});
+      c.phones=c.phones.map(p=>{const x=m.get(p.id);if(!x)return p;return {...p,num:NUMS.has(String(x.num||""))?String(x.num):"",name:String(x.name||p.name).slice(0,40),sim:[0,1,2].includes(+x.sim)?+x.sim:0,limit:Math.max(1,Math.min(1000,parseInt(x.limit,10)||95)),on:!!x.on};});
       if(c.phones.filter(p=>p.on).length>20){json(res,400,{error:"Use at most 20 phones at a time."});return;}
       {const u=c.phones.filter(p=>p.num).map(p=>p.num);if(new Set(u).size!==u.length){json(res,400,{error:"Two phones have the same number. Each number's SIM is in one phone."});return;}}
       SMS.setCfg(c);hist(sess,"change","SMS","Updated the SMS phones ("+c.phones.filter(p=>p.on).length+" on)",null,ip);json(res,200,{ok:true,status:SMS.status()});return;}

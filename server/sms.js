@@ -44,7 +44,7 @@ module.exports=function makeSms({db,q,MEM,save}){
     return n;}
   /* the phone with the most room today */
   function pickPhone(c,used){
-    return c.phones.filter(p=>p.on&&(used[p.id]||0)<(+p.limit||100)).sort((a,b)=>((used[a.id]||0)/(+a.limit||100))-((used[b.id]||0)/(+b.limit||100)))[0]||null;
+    return c.phones.filter(p=>p.on&&(used[p.id]||0)<(+p.limit||95)).sort((a,b)=>((used[a.id]||0)/(+a.limit||95))-((used[b.id]||0)/(+b.limit||95)))[0]||null;
   }
   let BUSY=false;
   async function pump(){
@@ -96,13 +96,13 @@ module.exports=function makeSms({db,q,MEM,save}){
   }
   function status(){const c=cfg(),day=dayOf(),used={};Q.usedToday.all(day).forEach(r=>{used[r.device]=r.n;});
     const counts={};Q.counts.all(day).forEach(r=>{counts[r.state]=r.n;});
-    return {url:c.url,user:c.user,hasPass:!!c.pass,auto:c.auto,sendAt:c.sendAt,ready:ready(),nums:c.nums||[],
-      phones:c.phones.map(p=>({...p,today:used[p.id]||0})),counts,capacity:c.phones.filter(p=>p.on).reduce((a,p)=>a+(+p.limit||100),0),
+    return {demo:!!process.env.VERCEL,url:c.url,user:c.user,hasPass:!!c.pass,auto:c.auto,sendAt:c.sendAt,ready:ready(),nums:c.nums||[],
+      phones:c.phones.map(p=>({...p,today:used[p.id]||0})),counts,capacity:c.phones.filter(p=>p.on).reduce((a,p)=>a+(+p.limit||95),0),
       recent:Q.recent.all(60).map(r=>({...r,text:r.text}))};}
   async function findPhones(){const c=cfg();if(!c.user||!c.pass)throw new Error("Save the SMS account first.");
     const list=await call(c,"GET","/devices");const arr=Array.isArray(list)?list:(list&&list.devices)||[];
     const old=new Map(c.phones.map(p=>[p.id,p]));
-    c.phones=arr.slice(0,40).map((d,i)=>{const o=old.get(d.id)||{};return {id:String(d.id),name:o.name||d.name||("Phone "+(i+1)),model:String(d.name||d.model||""),sim:o.sim||0,limit:o.limit||100,on:o.on!=null?o.on:i<20,seen:d.lastSeen||d.updatedAt||""};});
+    c.phones=arr.slice(0,40).map((d,i)=>{const o=old.get(d.id)||{};return {id:String(d.id),name:o.name||d.name||("Phone "+(i+1)),model:String(d.name||d.model||""),sim:o.sim||0,limit:o.limit||95,on:o.on!=null?o.on:i<20,seen:d.lastSeen||d.updatedAt||""};});
     setCfg(c);return c.phones.length;}
   if(!process.env.VERCEL){
     setInterval(()=>{try{daily();}catch(e){console.error("sms daily:",e.message);}pump().catch(e=>console.error("sms:",e.message));},15e3).unref();

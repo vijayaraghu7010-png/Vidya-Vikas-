@@ -93,6 +93,7 @@ PAGES.adsms={name:"SMS phones",icon:"bell",mod:"core",title:"SMS phones",sub:"Th
     const show=n=>String(n||"").replace(/^\+91/,"");
     const step=(n,t,h,done)=>`<li class="sm-st${done?" done":""}"><span>${done?"✓":n}</span><div><b>${t}</b><p>${h}</p></div></li>`;
     return `<div class="sm">
+      ${ST.demo?note("This is the online demo","SMS settings are not kept here and nothing is sent. Add the 20 numbers and test on the school's own computer: open <b>Start Vidyaa Vikas ERP</b> there, log in as the admin and open SMS phones.","amber"):""}
       <div class="sm-kpis">${[["Numbers sending",linked+" / 20"],["SMS a day (all phones)",ST.capacity],["Sent today",sent],["With the phones",(c["With the phone"]||0)+(c.Pending||0)+(c.Processed||0)],["Waiting",c.Waiting||0],["Failed today",c.Failed||0]].map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
       <section class="block"><h2>Sender numbers <small>${nums.length} of 20 · the SMS go out from these numbers</small></h2>
         <div class="sm-nums">${rows.map((x,i)=>{const p=x.n&&byNum(x.n);return `<div class="sm-n"><span class="sm-ni">${i+1}</span>
@@ -102,10 +103,10 @@ PAGES.adsms={name:"SMS phones",icon:"bell",mod:"core",title:"SMS phones",sub:"Th
         <div class="row sm-pb"><button class="btn primary" data-act="smNums">Save numbers</button><span class="sub">Each number's SIM goes in one phone with the free app (steps below). Then choose that number on the phone's card.</span></div></section>
       <section class="block"><h2>Set up <small>once · about 5 minutes for each phone</small></h2>
         <ol class="sm-steps">
-          ${step(1,"Install the free app on each phone",`On each Android phone with a SIM, install <b>SMS Gateway for Android</b> (free and open source) from <a href="https://github.com/capcom6/android-sms-gateway/releases" target="_blank" rel="noopener">its download page</a>. Allow it to send SMS, and turn off battery saving for it.`,ST.phones.length>0)}
+          ${step(1,"Install the free app on each phone",`On each Android phone with a SIM, install <b>SMS Gateway for Android</b> (free and open source) from <a href="https://github.com/capcom6/android-sms-gateway/releases" target="_blank" rel="noopener">its download page</a>. Allow it to send SMS, and turn off battery saving for it. In the app, set <b>Settings → Messages → Delay between messages</b> to 5–15 seconds.`,ST.phones.length>0)}
           ${step(2,"On the first phone: make the account",`Open the app, switch on <b>Cloud server</b>, press <b>Start</b> and choose <b>Sign up</b>. The app shows a <b>username</b> and <b>password</b>. Type them below and press Save.`,!!(ST.user&&ST.hasPass))}
           ${step(3,"On the other phones: sign in",`Switch on <b>Cloud server</b>, press <b>Start</b>, choose <b>Sign in</b> and use the same username and password.`,ST.phones.length>1)}
-          ${step(4,"Find the phones and send a test",`Press <b>Find phones</b>. Name each phone (e.g. "Office 1"), keep the daily limit at what its SIM pack allows (most allow 100 a day) and send a test SMS to your own number.`,sent>0)}
+          ${step(4,"Find the phones and send a test",`Press <b>Find phones</b>. Name each phone (e.g. "Office 1"), keep the daily limit a little under its SIM pack (95 for a 100-a-day pack) and send a test SMS to your own number.`,sent>0)}
         </ol>
         <form class="sm-acc" data-form="smAcc">
           <div class="field"><label for="sm-u">Username</label><input id="sm-u" name="user" value="${esc(ST.user||"")}" autocomplete="off" required></div>
@@ -121,8 +122,8 @@ PAGES.adsms={name:"SMS phones",icon:"bell",mod:"core",title:"SMS phones",sub:"Th
           <small>${esc(p.model||"")}${p.seen?" · seen "+esc(String(p.seen).slice(0,16).replace("T"," ")):""}</small>
           <label class="sm-pn">Number <select data-chg="smNum" data-id="${esc(p.id)}">${opts([["","Choose its number"],...nums.map(x=>[x.n,show(x.n)+(x.label?" · "+x.label:"")])],p.num||"")}</select></label>
           <div class="sm-ph2"><label>SIM <select data-chg="smSim" data-id="${esc(p.id)}">${opts([[0,"Auto"],[1,"SIM 1"],[2,"SIM 2"]],p.sim||0)}</select></label>
-            <label>A day <input type="number" min="1" max="1000" value="${+p.limit||100}" data-chg="smLim" data-id="${esc(p.id)}"></label></div>
-          <div class="sm-bar"><i style="width:${Math.min(100,Math.round(p.today*100/(+p.limit||100)))}%"></i></div><small>${p.today} of ${+p.limit||100} used today</small></div>`).join("")}</div>
+            <label>A day <input type="number" min="1" max="1000" value="${+p.limit||95}" data-chg="smLim" data-id="${esc(p.id)}"></label></div>
+          <div class="sm-bar"><i style="width:${Math.min(100,Math.round(p.today*100/(+p.limit||95)))}%"></i></div><small>${p.today} of ${+p.limit||95} used today</small></div>`).join("")}</div>
           <div class="row sm-pb"><button class="btn primary" data-act="smSave">Save phones</button></div>`
           :note("No phones yet","Do steps 1 to 3, then press Find phones.","blue")}</section>
       <div class="grid split">
@@ -152,7 +153,7 @@ ACT.smNums=()=>{const L=[...document.querySelectorAll(".sm-nn")].map(el=>({n:el.
   const bad=L.find(x=>x.n.replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"").length!==10);if(bad){toast(bad.n+" is not a 10-digit mobile number");return;}
   post("/api/admin/sms/numbers",{nums:L},L.length+" numbers saved");};
 ACT.smSim=(d,el)=>{const p=P(d.id);if(p)p.sim=+el.value;};
-ACT.smLim=(d,el)=>{const p=P(d.id);if(p)p.limit=+el.value||100;};
+ACT.smLim=(d,el)=>{const p=P(d.id);if(p)p.limit=+el.value||95;};
 ACT.smSave=()=>{document.querySelectorAll(".sm-nm").forEach(el=>{const p=P(el.dataset.id);if(p)p.name=el.value;});post("/api/admin/sms/phones",{phones:ST.phones},"Phones saved");};
 ACT.smSet=()=>post("/api/admin/sms/settings",{auto:document.getElementById("sm-auto").checked,sendAt:document.getElementById("sm-at").value},"Saved");
 ACT.smTest=()=>post("/api/admin/sms/test",{to:(document.getElementById("sm-to")||{}).value},"Test SMS sent to the phones");
