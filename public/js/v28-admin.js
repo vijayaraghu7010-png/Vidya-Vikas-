@@ -194,19 +194,28 @@ ACT.adImpGo=()=>{if(!ADM()||!IMP.rows)return;const ok=IMP.rows.filter(r=>!r.err)
   toast(`Added ${made.length} students · ${made[0].id} to ${made[made.length-1].id}`);save();};
 
 /* ---------- staff ---------- */
-PAGES.adstaff={name:"Staff and roles",icon:"staff",mod:"core",title:"Staff and roles",sub:"Add new staff, give them their role, subjects and duties, and keep their details up to date.",
+PAGES.adstaff={name:"Staff and roles",icon:"staff",mod:"core",title:"Staff and roles",sub:"Add staff, give them their role, subjects and duties, and keep their details up to date.",
   view(){
     const qq=String(tab("adsQ","")).toLowerCase().trim(),kind=tab("adsK","all"),miss=!!S.ui.adsMiss;
-    const all=[...TEACHERS.map(t=>({...t,_k:"teacher",_r:(t.subs||[]).join(", ")+(t.ct?" · class teacher "+t.ct:"")})),...OFFICE.map(o=>({...o,_k:"office",_r:o.okey==="principal"?"Principal":(OFFICE_ROLES[o.okey]||{t:"Office"}).t}))];
-    const list=all.filter(t=>(kind==="all"||t._k===kind)&&(!qq||(t.n+" "+t.id+" "+(t.phone||"")+" "+t._r).toLowerCase().includes(qq))&&(!miss||staffIssues(t).length)).sort((a,b)=>a.n.localeCompare(b.n));
-    return page(`<div class="ad-bar"><div class="field"><label for="ui-adsQ">Search</label><input id="ui-adsQ" type="search" data-set="adsQ" value="${esc(tab("adsQ",""))}" placeholder="Name, ID, subject or phone"></div>
-        ${selectUI("adsK","Staff",[["all","All staff"],["teacher","Faculty"],["office","Office"]],"all")}
-        <label class="ec-opt ec-opt-in ad-miss"><input type="checkbox" data-act="adsMissT"${miss?" checked":""}><span><b>Only missing details</b></span></label>
-        <div class="row ad-btns"><button class="btn primary" data-act="adsNew">Add staff</button><button class="btn" data-act="adsCsv">Download CSV</button></div></div>
-      ${note("Roles and pay","New staff can log in at once with the demo password, and the director and principal get an email about every staff member you add or role you change. Pay is set when you add someone; later pay changes need the director's approval.","blue")}
-      <p class="sub">${list.length} staff</p>
-      ${mob(`<div class="ec-mlist">${list.map(t=>{const iss=staffIssues(t);return `<div class="ec-mrow"><div><b>${esc(t.n)}</b><span>${t.id} · ${esc(t._r)}</span><span>${esc(t.phone||"—")}${t.email?" · "+esc(t.email):""}</span>${iss.length?`<span style="color:var(--red)">Missing: ${iss.join(", ")}</span>`:""}</div><button class="btn sm" data-act="adsEdit" data-id="${t.id}">Edit</button></div>`;}).join("")}</div>`)}
-      ${desk(table(["ID","Name","Role","Phone","Email",""],list.map(t=>{const iss=staffIssues(t);return `<tr><td class="mono">${t.id}</td><td><b>${esc(t.n)}</b>${iss.length?`<div class="sub" style="color:var(--red)">Missing: ${iss.join(", ")}</div>`:""}</td><td class="wrap">${esc(t._r)}</td><td class="nowrap">${esc(t.phone||"—")}</td><td>${esc(t.email||"—")}</td><td><button class="btn sm" data-act="adsEdit" data-id="${t.id}">Edit</button></td></tr>`;}),760))}`);
+    const DU=t=>{const d=t.duties||{};return [d.ew&&"Exam work",d.adm&&"Admission desk",d.tt&&"Timetable",d.et&&"Exam timetable",d.obs&&"Observer"].filter(Boolean);};
+    const all=[...TEACHERS.filter(t=>!t.left).map(t=>({...t,_k:"teacher",_r:(t.subs||[]).join(", ")||"Faculty",_ct:t.ct||"",_du:DU(t)})),...OFFICE.map(o=>({...o,_k:"office",_r:o.okey==="principal"?"Principal":o.okey==="exam"?"Old exam cell login (closed)":(OFFICE_ROLES[o.okey]||{t:"Office"}).t,_ct:"",_du:[]}))];
+    const cnt={all:all.length,teacher:all.filter(t=>t._k==="teacher").length,office:all.filter(t=>t._k==="office").length},nMiss=all.filter(t=>staffIssues(t).length).length;
+    const list=all.filter(t=>(kind==="all"||t._k===kind)&&(!qq||(t.n+" "+t.id+" "+(t.phone||"")+" "+(t.email||"")+" "+t._r+" "+t._du.join(" ")).toLowerCase().includes(qq))&&(!miss||staffIssues(t).length)).sort((a,b)=>a.n.localeCompare(b.n));
+    const av=t=>`<span class="as-av${t._k==="office"?" off":""}" aria-hidden="true">${esc(ini(t.n))}</span>`;
+    const tags=t=>[t._ct?`<span class="as-tag ct">Class teacher ${esc(t._ct)}</span>`:"",...t._du.map(x=>`<span class="as-tag${x==="Exam work"?" ew":""}">${esc(x)}</span>`)].join("");
+    const missTxt=t=>{const i=staffIssues(t);return i.length?`<span class="as-miss" title="Missing: ${esc(i.join(", "))}">Missing ${esc(i.join(", "))}</span>`:"";};
+    return page(`<div class="as-head">
+        <div class="as-seg" role="group" aria-label="Show">${[["all","All staff"],["teacher","Faculty"],["office","Office"]].map(([k,l])=>`<button type="button" data-ui="adsK:${k}" aria-pressed="${kind===k}">${l} <b>${cnt[k]}</b></button>`).join("")}
+          <button type="button" class="as-misst" data-act="adsMissT" aria-pressed="${miss}">Missing details <b>${nMiss}</b></button></div>
+        <div class="as-acts"><button class="btn" data-act="adsCsv">Download CSV</button><button class="btn" data-act="spWelcomePick">Email logins</button><button class="btn" data-act="spImport">Upload staff data</button><button class="btn primary" data-act="adsNew">+ Add staff</button></div></div>
+      <div class="field as-q"><label class="vh" for="ui-adsQ">Search staff</label><input id="ui-adsQ" type="search" data-set="adsQ" value="${esc(tab("adsQ",""))}" placeholder="Search by name, ID, subject, duty, phone or email" autocomplete="off"></div>
+      <p class="as-count">${list.length} of ${cnt[kind]||cnt.all} ${kind==="office"?"office staff":kind==="teacher"?"faculty":"staff"}${qq?` matching “${esc(tab("adsQ",""))}”`:""}<span class="sub"> · Pay changes after joining need the director's approval.</span></p>
+      ${list.length?`<ul class="as-list">${list.map(t=>`<li class="as-row">
+        <div class="as-who">${av(t)}<div><b>${esc(t.n)}</b><span class="mono">${esc(t.id)}</span></div></div>
+        <div class="as-role"><span>${esc(t._r)}</span><div class="as-tags">${tags(t)}</div></div>
+        <div class="as-con">${t.phone?`<span class="nowrap">${esc(t.phone)}</span>`:`<span class="sub">No phone</span>`}${t.email?`<span class="as-mail" title="${esc(t.email)}">${esc(t.email)}</span>`:""}${missTxt(t)}</div>
+        <div class="as-ed"><button class="btn sm" data-act="adsEdit" data-id="${t.id}" aria-label="Edit ${esc(t.n)}">Edit</button></div></li>`).join("")}</ul>`
+        :note("Nobody matches","Clear the search or choose All staff.","blue")}`);
   }};
 ACT.adsMissT=()=>{S.ui.adsMiss=!S.ui.adsMiss;render(true);};
 const staffOf=id=>TEACHERS.find(t=>t.id===id)||OFFICE.find(o=>o.id===id);
