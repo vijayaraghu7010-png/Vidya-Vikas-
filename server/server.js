@@ -200,6 +200,8 @@ migrateDirector();
     if(t){t.duties={...(t.duties||{}),ew:true};save(["TEACHERS"]);console.log("Exam work duty given to "+t.id+" "+t.n);}}
   q.setMeta.run("mig_examwork",new Date().toISOString());
 })();
+/* v69: free SMS to parents through the school's own phones */
+const SMS=require("./sms.js")({db,q,MEM,save});
 /* the admin login: one office record with okey "admin" (data entry, data security, corrections) */
 (function migrateAdmin(){
   if(MEM.OFFICE.some(o=>o.okey==="admin"))return;
@@ -568,6 +570,18 @@ async function api(req,res,url){
       return;}
     json(res,404,{error:"Unknown email request."});return;
   }
+  /* v69: a teacher sends today's homework SMS for a class now (otherwise it goes at the set time) */
+  if(route==="POST /api/sms/homework"){
+    const b=await body(req,2048),cls=String(b.cls||"");
+    const me=(MEM.TEACHERS||[]).find(t=>t.id===sess.uid)||{};
+    const teaches=me.ct===cls||Object.entries(MEM.ASSIGN||{}).some(([k,t])=>t===sess.uid&&k.split("|")[0]===cls)||(MEM.HOMEWORK||[]).some(h=>h.cls===cls&&h.by===sess.uid);
+    if(!(sess.role==="principal"||(sess.role==="teacher"&&teaches))){json(res,403,{error:"You can send homework SMS only for your own classes."});return;}
+    const r=SMS.sendHomework(cls,SMS.dayOf(),sess.uid);
+    if(!r.n&&r.why){json(res,400,{error:r.why});return;}
+    hist(sess,"change","Homework","Sent today's homework SMS for "+cls+" to "+r.n+" parents",null,ip);
+    SMS.pump().catch(()=>{});
+    json(res,200,{ok:true,n:r.n,ready:SMS.ready(),data:stateFor(sess,["HOMEWORK"])});return;
+  }
   if(url.pathname.startsWith("/api/admin/")){
     if(sess.role!=="office"||sess.okey!=="admin"){json(res,403,{error:"Only the admin login can do this."});return;}
     if(route==="GET /api/admin/accounts"){json(res,200,{rows:accounts()});return;}
@@ -664,6 +678,29 @@ async function api(req,res,url){
       save(["TEACHERS","LEAVE_BAL","APPROVALS"]);
       hist(sess,"security","Staff","Added the new faculty "+t.n+" as "+id+" (approved by the director in "+ap.id+") and set the login",null,ip);
       json(res,200,{ok:true,id,data:stateFor(sess,["TEACHERS","LEAVE_BAL","APPROVALS"])});return;}
+    /* v69: SMS phones */
+    if(route==="GET /api/admin/sms"){json(res,200,SMS.status());return;}
+    if(route==="POST /api/admin/sms/account"){const b=await body(req,4096),c=SMS.cfg();
+      const user=String(b.user||"").trim().slice(0,120),pass=String(b.pass||""),url2=String(b.url||"").trim()||c.url;
+      if(!user){json(res,400,{error:"Enter the username the app shows."});return;}
+      if(!/^https:\/\/[\w.-]+(:\d+)?(\/[\w./-]*)?$/.test(url2)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[\w./-]*)?$/.test(url2)){json(res,400,{error:"The server address must start with https://"});return;}
+      c.user=user;if(pass)c.pass=pass;c.url=url2.replace(/\/+$/,"");SMS.setCfg(c);
+      hist(sess,"security","SMS","Saved the SMS phones account ("+user+")",null,ip);
+      let found=null,why="";try{found=await SMS.findPhones();}catch(e){why=e.message;}
+      json(res,200,{ok:true,found,why,status:SMS.status()});return;}
+    if(route==="POST /api/admin/sms/find"){try{const n=await SMS.findPhones();hist(sess,"change","SMS","Found "+n+" SMS phones",null,ip);json(res,200,{ok:true,found:n,status:SMS.status()});}catch(e){json(res,400,{error:e.message});}return;}
+    if(route==="POST /api/admin/sms/phones"){const b=await body(req,16384),c=SMS.cfg(),m=new Map((Array.isArray(b.phones)?b.phones:[]).map(p=>[String(p.id),p]));
+      c.phones=c.phones.map(p=>{const x=m.get(p.id);if(!x)return p;return {...p,name:String(x.name||p.name).slice(0,40),sim:[0,1,2].includes(+x.sim)?+x.sim:0,limit:Math.max(1,Math.min(1000,parseInt(x.limit,10)||100)),on:!!x.on};});
+      if(c.phones.filter(p=>p.on).length>20){json(res,400,{error:"Use at most 20 phones at a time."});return;}
+      SMS.setCfg(c);hist(sess,"change","SMS","Updated the SMS phones ("+c.phones.filter(p=>p.on).length+" on)",null,ip);json(res,200,{ok:true,status:SMS.status()});return;}
+    if(route==="POST /api/admin/sms/settings"){const b=await body(req,2048),c=SMS.cfg();c.auto=!!b.auto;if(/^\d{2}:\d{2}$/.test(String(b.sendAt||"")))c.sendAt=b.sendAt;SMS.setCfg(c);
+      hist(sess,"change","SMS","Homework SMS "+(c.auto?"every day at "+c.sendAt:"turned off"),null,ip);json(res,200,{ok:true,status:SMS.status()});return;}
+    if(route==="POST /api/admin/sms/test"){const b=await body(req,2048),to=SMS.norm(b.to);
+      if(!to){json(res,400,{error:"Enter a 10-digit mobile number."});return;}
+      if(!SMS.ready()){json(res,400,{error:"Save the account and switch on at least one phone first."});return;}
+      SMS.enqueue([{to,name:"Test",text:"Test SMS from the Vidyaa Vikas school ERP. If you got this, the school's SMS phones work."}],"test","admin");await SMS.pump();
+      hist(sess,"change","SMS","Sent a test SMS to "+to,null,ip);json(res,200,{ok:true,status:SMS.status()});return;}
+    if(route==="POST /api/admin/sms/retry"){const n=SMS.retry();SMS.pump().catch(()=>{});json(res,200,{ok:true,n,status:SMS.status()});return;}
     json(res,404,{error:"Unknown admin request."});return;
   }
   if(route==="POST /api/sync"){
