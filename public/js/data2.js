@@ -263,7 +263,7 @@ const PREV_PAPERS={};
 })();
 
 
-/* exam cell: exam halls and the seating for each exam session
+/* exam work: exam halls and the seating for each exam session
    HALLS: [{id,name,cap,cols}]   HALL_ALLOC: "ettId|date|session" -> {ett,date,session,by,at,halls:[{hall,invig,seats:[{sid,seat}]}]} */
 const HALLS=[{id:"H-1",name:"Hall A",cap:48,cols:6},{id:"H-2",name:"Hall B",cap:48,cols:6},
   ...[...new Set(Object.values(ROOM))].filter(r=>r!=="Rm 2").map((r,i)=>({id:"H-R"+(i+1),name:r,cap:30,cols:5}))];
@@ -354,3 +354,5 @@ const SBILLS=[];
 const PAYPLAN={set:{autoPrep:true,autoSend:true,sendDay:2},adv:[],ded:[]};
 /* v50: work the director gives the principal */
 const DIR_TASKS=[];
+/* v65: new admissions wait here for the principal's approval */
+const ADM_REQ=[];

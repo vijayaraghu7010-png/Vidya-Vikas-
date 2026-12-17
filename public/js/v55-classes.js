@@ -1,13 +1,13 @@
-/* v55 · Classes and sections (Reception) and Exams (exam cell)
+/* v55 · Classes and sections (Reception) and Exams (exam work)
    - Reception adds sections (11-C …), places students in sections by hand or by a rule
      (marks in the previous class or an exam, group, equal split) and keeps roll numbers A–Z.
-   - The exam cell creates exams and sets the maximum and pass marks.
+   - Exam work creates exams and sets the maximum and pass marks.
    Sections live in SECTIONS {added:[{id,board,by,at}], rules:{"11|Matric":{type,basis,cuts,groups,alpha,auto}}}.
    The server makes the new section's empty timetable and registers, and each new exam's empty mark sheets. */
 (function(){
 const BASE=[...CLASSES];
 const ADM=()=>S.role==="principal"||(S.role==="office"&&["front","hr","admin"].includes(roleKey()))||(S.role==="teacher"&&!!((S.user||{}).duties||{}).adm);
-const EXC=()=>S.role==="principal"||(S.role==="office"&&roleKey()==="exam");
+const EXC=()=>S.role==="principal"||roleKey()==="exam";
 const gradeOfC=c=>String(c).split("-")[0];
 const nrm=v=>String(v||"").toLowerCase().replace(/\s+/g," ").trim();
 const bName=b=>b==="CBSE"?"CBSE":"State Board";
@@ -265,13 +265,13 @@ window.ruleOptions=()=>{const o=[];GRADES.forEach(g=>["Matric","CBSE"].forEach(b
 {const oa=FORM.acAdmit;if(oa)FORM.acAdmit=async(d,f,e)=>{
   const m=/^rule:([^|]+)\|(\w+)$/.exec(d.cls||"");let az=null;
   if(m){const secs=secsOf(m[1],m[2]),r=ruleOf(m[1],m[2]);const tmp={id:"new",name:d.name,group:d.group,cls:secs[0],prevMarks:d.prevMarks===""?null:+d.prevMarks};
-    const pc=placeOne(tmp,r,secs);if(!pc){toast("No section takes "+(gName(d.group)||"this group")+" yet. Add one in Classes and sections.");return;}
+    const pc=placeOne(tmp,r,secs);if(!pc){toast("No section takes "+(gName(d.group)||"this group")+" yet.");return;}
     d.cls=pc;az=r&&r.alpha!==false;toast("Section chosen automatically: "+d.cls);}
   else if(d.cls){const r=ruleOf(gradeOfC(d.cls),BOARDS[d.cls]||"Matric");az=r?r.alpha!==false:null;}
   const before=new Set(STUDENTS.map(s=>s.id));await oa(d,f,e);
   const added=STUDENTS.find(s=>!before.has(s.id));if(added&&az){renumber(added.cls,true);save();}};}
 
-/* ---------- page: Exams (exam cell) ---------- */
+/* ---------- page: Exams (exam work) ---------- */
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const toTxt=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?(+m[3])+" "+MON[+m[2]-1]:"";};
 const toIso=t=>{const m=/^(\d{1,2}) (\w{3})$/.exec(t||"");if(!m)return "";const mi=MON.indexOf(m[2]);if(mi<0)return "";const y=mi>=5?2026:2027;return y+"-"+String(mi+1).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0");};

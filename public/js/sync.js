@@ -82,7 +82,7 @@ async function serverLogout(){
   try{await apiCall("POST","/api/logout");}catch(e){}
   stopPolling();
   /* reload so nothing from this login stays in the page */
-  if(S.role==="office"&&S.okey==="exam"&&location.pathname!=="/examcell")location.href="/examcell";else location.reload();
+  location.reload();
 }
 
 /* ---------- saving changes ---------- */

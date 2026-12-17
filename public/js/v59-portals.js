@@ -123,7 +123,7 @@ function awayOf(t){
   if(st&&/late/i.test(st.state))return {k:"late",t:"Late",why:st.why||""};
   return null;}
 function nextClass(id,fromI){for(let i=fromI+1;i<PERIODS.length;i++){const p=PERIODS[i][0];if(p==="Break")continue;const x=teachingAt(id,p);if(x)return {p,start:PERIODS[i][1],...x};}return null;}
-const dutyList=t=>{const d=t.duties||{};return [t.ct&&"Class in-charge "+t.ct,d.adm&&"Admission desk",d.tt&&"Timetable in-charge",d.et&&"Exam timetable in-charge",d.obs&&"Observer"].filter(Boolean);};
+const dutyList=t=>{const d=t.duties||{};return [t.ct&&"Class in-charge "+t.ct,d.adm&&"Admission desk",d.ew&&"Exam work",d.tt&&"Timetable in-charge",d.et&&"Exam timetable in-charge",d.obs&&"Observer"].filter(Boolean);};
 function staffState(t,sel){
   const aw=awayOf(t);if(aw&&aw.k==="away")return {k:"away",head:aw.t,line:aw.why};
   const extraNote=aw?aw.t+(aw.why?" · "+aw.why:""):"";
@@ -181,15 +181,15 @@ function suggestCT(c,taken){
 }
 function autoPlan(){const taken=new Set(),out=[];allCls().filter(c=>!TEACHERS.some(t=>t.ct===c)).forEach(c=>{const s=suggestCT(c,taken);if(s){taken.add(s.t.id);out.push({c,t:s.t,n:s.n});}else out.push({c,t:null});});return out;}
 const reDerive=()=>{try{if(typeof deriveAll==="function")deriveAll();}catch(e){}};
-const DUTY=[["adm","Admission desk"],["tt","Timetable in-charge"],["et","Exam timetable in-charge"],["obs","Observer"]];
-const OROLE=()=>Object.keys(OFFICE_ROLES).filter(k=>!["admin","principal"].includes(k)&&!(typeof NO_ROLE!=="undefined"&&NO_ROLE.includes(k))&&["front","accounts","exam","hr","transport","gate","stores","warden"].includes(k));
+const DUTY=[["adm","Admission desk"],["ew","Exam work"],["tt","Timetable in-charge"],["et","Exam timetable in-charge"],["obs","Observer"]];
+const OROLE=()=>Object.keys(OFFICE_ROLES).filter(k=>!["admin","principal"].includes(k)&&!(typeof NO_ROLE!=="undefined"&&NO_ROLE.includes(k))&&["front","accounts","hr","transport","gate","stores","warden"].includes(k));
 PAGES.adclass={name:"Class management",icon:"students",mod:"core",title:"Class management",
-  sub:"Create classes and sections, choose class in-charges, set each class's group and marks, and give staff their roles.",
+  sub:"Choose class in-charges, set each class's group and marks, and give staff their roles.",
   view(){
     if(!ADMIN()&&S.role!=="principal")return note("Admin only","This page is for the admin login.","red");
-    const t=["sec","ct","set","roles"].includes(S.ui.cmT)?S.ui.cmT:"sec";
+    const t=["ct","set","roles"].includes(S.ui.cmT)?S.ui.cmT:"ct";
     const empty=allCls().filter(c=>!TEACHERS.some(x=>x.ct===c)).length;
-    const tabs=subtabs("cmT",[["sec","Classes and sections"],["ct","Class in-charges"+(empty?" ("+empty+" empty)":"")],["set","Class settings"],["roles","Staff roles"]]);
+    const tabs=subtabs("cmT",[["ct","Class in-charges"+(empty?" ("+empty+" empty)":"")],["set","Class settings"],["roles","Staff roles"]]);
     let body="";
     if(t==="sec")body=(PAGES.acsec?PAGES.acsec.view():note("Not available","The sections page is missing.","red"));
     if(t==="ct")body=ctView();
@@ -224,7 +224,7 @@ function rolesView(){
   const O0=OFFICE.filter(o=>!["admin","principal"].includes(o.okey)&&(!q||nrm(o.n+" "+o.id).includes(q))).sort((a,b)=>a.n.localeCompare(b.n));
   const adm=TEACHERS.filter(t=>(t.duties||{}).adm).length;
   return `<div class="field cm-q"><label for="cm-q">Find staff</label><input id="cm-q" type="search" placeholder="Name, ID or subject" value="${esc(S.ui.cmQ||"")}" data-set="cmQ" autocomplete="off"></div>
-    ${note("Admission desk","A teacher given the Admission desk duty sees the admission form and Classes and sections next to their own work, the same as Reception. "+adm+" teacher"+(adm===1?" has":"s have")+" it now.","blue")}
+    ${note("Admission desk","A teacher given the Admission desk duty sees the admission form next to their own work, the same as Reception. "+adm+" teacher"+(adm===1?" has":"s have")+" it now.","blue")}
     ${block("Faculty duties",table(["Teacher","Class in-charge",...DUTY.map(d=>d[1])],T0.map(t=>`<tr><td><b>${esc(t.n)}</b><div class="sub mono">${t.id} · ${esc((t.subs||[]).join(", ")||"—")}</div></td><td>${t.ct?esc(cl(t.ct)):'<span class="sub">—</span>'}</td>
       ${DUTY.map(([k,l])=>`<td><label class="cm-tog"><input type="checkbox" data-chg="cmDuty" data-id="${t.id}" data-k="${k}"${(t.duties||{})[k]?" checked":""}${ADMIN()?"":" disabled"}><span class="vh">${l} for ${esc(t.n)}</span></label></td>`).join("")}</tr>`),860))}
     ${block("Office roles",table(["Staff","Role"],O0.map(o=>`<tr><td><b>${esc(o.n)}</b><div class="sub mono">${o.id}</div></td>
@@ -309,7 +309,7 @@ if(typeof ACT!=="undefined"){
   ACT.qexNew=()=>{const mine=(typeof QEXAMS!=="undefined"?QEXAMS:[]).filter(x=>x.by===me().id);
     openModal(()=>modalFrame("Add a new exam name",`<form data-form="qexSave" class="formgrid">
       <div class="field full"><label for="qx-n">Exam name</label><input id="qx-n" name="name" required minlength="3" maxlength="60" placeholder="e.g. Second revision test" autocomplete="off"></div>
-      <p class="sub full">Every teacher sees it in the list of exams for question papers. The exam cell still creates exams that need marks entry.</p>
+      <p class="sub full">Every teacher sees it in the list of exams for question papers. Exam work still creates exams that need marks entry.</p>
       ${mine.length?`<div class="field full"><span class="flabel">Names you added</span><ul class="qx-mine">${mine.map(x=>`<li><span>${esc(x.name)}</span><button type="button" class="btn sm" data-act="qexDel" data-id="${x.id}">Remove</button></li>`).join("")}</ul></div>`:""}
       <div class="field full asc-btns"><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn primary">Add and use it</button></div></form>`));};
   ACT.qexDel=d=>{const i=QEXAMS.findIndex(x=>x.id===d.id&&x.by===me().id);if(i<0)return;const n=QEXAMS[i].name;QEXAMS.splice(i,1);if(S.ui.qpx===n)S.ui.qpx="Unit test";audit("Removed exam name "+n,"Staff only");toast("Removed");save();};

@@ -1,7 +1,7 @@
 /* v60 · Principal portal (17 Dec 2026)
-   1 Activity monitor (pmon): what the exam cell, faculty, Reception and the HR office are doing: completed / ongoing / pending, per person, with a live activity feed.
+   1 Activity monitor (pmon): what Exam work, faculty, Reception and the HR office are doing: completed / ongoing / pending, per person, with a live activity feed.
    2 Approvals: attendance registers lock once submitted; the class teacher asks to unlock and only the principal approves.
-     Every decision keeps its date and remark; a full history; the exam cell's result publication is reviewed before approval.
+     Every decision keeps its date and remark; a full history; Exam work's result publication is reviewed before approval.
    3 Signed circulars: the principal's circulars carry the digital signature (Settings → Digital signature).
    4 Meetings (pmeet): staff meetings and parent meetings with date, time, venue, participants and instructions; everyone invited is told.
    5 Data requests (preq / hreq): the principal asks, the HR office collects and sends the data back, and the principal tracks it.
@@ -30,7 +30,7 @@ if(typeof audit==="function"){const old=audit;audit=function(){const r=old.apply
 /* ======================================================================
    2a · Attendance lock and unlock requests
    ====================================================================== */
-if(typeof APPROVAL_TYPES!=="undefined")Object.assign(APPROVAL_TYPES,{attunlock:"Attendance unlock",ecact:APPROVAL_TYPES.ecact||"Exam cell"});
+if(typeof APPROVAL_TYPES!=="undefined")Object.assign(APPROVAL_TYPES,{attunlock:"Attendance unlock",ecact:APPROVAL_TYPES.ecact||"Exam work"});
 const REG=ses=>ses==="AN"?TODAY_REG_AN:TODAY_REG;
 const locked=(c,ses)=>{const r=REG(ses)[c];return !!(r&&r.marked&&!r.auto&&!r.unlock);};
 const unlockAsk=(c,ses)=>APPROVALS.find(a=>a.type==="attunlock"&&a.status!=="done"&&(a.data||{}).cls===c&&(a.data||{}).ses===ses);
@@ -87,7 +87,7 @@ ACT.pcNo=d=>{if(!isP())return;const a=APPROVALS.find(x=>x.id===d.id);if(!a)retur
     {actions:`<button class="btn danger" data-act="pcNoYes" data-id="${a.id}">Reject</button><button class="btn" data-act="closeModal">Keep it</button>`}));};
 ACT.pcNoYes=d=>{if(!isP())return;const t=document.getElementById("pv-rm");if(t)S.ui.apRemark=t.value;if(!String(S.ui.apRemark||"").trim()){toast("Write the reason for rejecting");return;}closeModal();decide(d.id,false);};
 
-/* the exam cell's results, read before they are published */
+/* Exam work's results, read before they are published */
 const exOfId=id=>(EXAMS||[]).find(e=>e.id===id);
 ACT.pvRes=d=>{const E=exOfId(d.ex);if(!E)return;
   const rows=CLASSES.slice().sort(byNum).map(c=>{const st=STUDENTS.filter(s=>s.cls===c);const v=[];let pass=0,any=0;
@@ -113,7 +113,7 @@ if(PAGES.approvals){const ov=PAGES.approvals.view;PAGES.approvals.view=function(
     ${L.length?table(["Request","Type","Asked by","Asked","Decided","Result","Remark"],L.map(a=>`<tr><td class="wrap"><b>${esc(a.title)}</b><div class="sub mono">${esc(a.id)}</div></td><td>${esc(typeName2(a.type))}</td><td>${esc(staffName(a.by))}</td>
       <td class="sub nowrap">${esc(a.raised||"")}</td><td class="nowrap">${esc(nice(a.doneAt)||"—")}<div class="sub">${esc(a.doneBy||"")}</div></td><td>${pill(a.result||"",a.result==="Approved"?"ok":"bad")}</td><td class="wrap">${esc(a.remark||"—")}</td></tr>`),1000)
       :note("Nothing here","No decision matches these filters.","blue")}</div>`;};}
-const typeName2=t=>(typeof APPROVAL_TYPES!=="undefined"&&APPROVAL_TYPES[t])||({ecact:"Exam cell",od:"On-duty"}[t])||t;
+const typeName2=t=>(typeof APPROVAL_TYPES!=="undefined"&&APPROVAL_TYPES[t])||({ecact:"Exam work",od:"On-duty"}[t])||t;
 
 /* ======================================================================
    3 · Signed circulars
@@ -303,7 +303,7 @@ function deptData(){
   const hr=[...DATAREQ.map(r=>({t:"Data request: "+r.title,s:["submitted","closed"].includes(r.status)?"done":r.status==="working"?"doing":"todo"})),
     ...Object.values(QPAPERS||{}).filter(q=>q.status==="forwarded").map(q=>({t:"Question paper "+q.key.replace("|"," "),s:q.hr&&q.hr.printed?"done":q.hr&&q.hr.recv?"doing":"todo"}))];
   const sum=l=>({done:l.filter(x=>x.s==="done").length,doing:l.filter(x=>x.s==="doing").length,todo:l.filter(x=>x.s==="todo").length});
-  return {exam:{n:"Exam cell",l:exam,c:sum(exam),re:/exam/i},fac:{n:"Faculty",F,c:fac,re:/faculty/i},rec:{n:"Reception (admissions)",l:rec,c:sum(rec),re:/reception|admission|front/i},hr:{n:"HR office",l:hr,c:sum(hr),re:/^hr/i}};
+  return {exam:{n:"Exam work",l:exam,c:sum(exam),re:/exam/i},fac:{n:"Faculty",F,c:fac,re:/faculty/i},rec:{n:"Reception (admissions)",l:rec,c:sum(rec),re:/reception|admission|front/i},hr:{n:"HR office",l:hr,c:sum(hr),re:/^hr/i}};
 }
 PAGES.pmon={name:"Activity monitor",icon:"chart",mod:"core",title:"Activity monitor",sub:"What every department and staff member is doing: completed, ongoing and pending work, and the latest actions. It updates as people work.",
   view(){if(!isHead())return note("Principal only","This page is for the principal and the director.","red");

@@ -161,7 +161,7 @@ function teacherMenu(u){
 const OFFICE_ROLES={
   front:{t:"Front office",menu:[["Front office",["admissions","approvals","students","certificates","gate"]]]},
   accounts:{t:"Accountant",menu:[["Accounts",["fees","transacc","mess","approvals","reports"]]]},
-  exam:{t:"Exam cell",menu:[["Exam cell",["ecdash","ectt","echall","ecresults","eccirc","ecset"]]]},
+  exam:{t:"Exam work",menu:[["Exam work",["ecdash","ectt","echall","ecresults","eccirc","ecset"]]]},
   hr:{t:"HR / office admin",menu:[["HR",["staff","reports"]]]},
   librarian:{t:"Librarian",menu:[["Library",["library"]]]},
   transport:{t:"Transport head",menu:[["Transport",["transport"]]]},
@@ -205,14 +205,14 @@ const LOGIN={
   teacher:{t:"Faculty",ic:"staff",user:"Employee ID",ph:"e.g. EMP-131"},
   family:{t:"Parent / Student",ic:"cap",user:"Admission number",ph:"e.g. ST24037"},
   office:{t:"Office staff",ic:"clip",user:"Employee ID",ph:"e.g. EMP-215"},
-  examcell:{t:"Exam cell",ic:"cap",user:"Employee ID",ph:"e.g. EMP-220"},
+  examcell:{t:"Exam work",ic:"cap",user:"Employee ID",ph:"e.g. EMP-220"},
   admin:{t:"Admin",ic:"lock",user:"Employee ID",ph:"e.g. EMP-200"}
 };
-/* the exam cell has its own login page at /examcell; the main page does not show it */
-/* the exam cell (/examcell) and the admin (/admin) have their own login pages; the main page shows neither */
+/* Exam work has its own login page at /examcell; the main page does not show it */
+/* Exam work (/examcell) and the admin (/admin) have their own login pages; the main page shows neither */
 const PORTAL=/^\/examcell\/?$/.test(location.pathname)?"examcell":/^\/admin\/?$/.test(location.pathname)?"admin":"";
 const EXAM_PAGE=!!PORTAL;
-const PORTAL_TXT={examcell:["Exam cell login","For exam cell staff only. Enter your employee ID and password."],admin:["Admin login","For the school's data admin only. Every change is recorded with your name."]};
+const PORTAL_TXT={examcell:["Exam work login","For exam work staff only. Enter your employee ID and password."],admin:["Admin login","For the school's data admin only. Every change is recorded with your name."]};
 const loginTabs=()=>Object.entries(LOGIN).filter(([k])=>PORTAL?k===PORTAL:!["examcell","admin"].includes(k));
 const logoImg=(cls="")=>`<img class="logo-img ${cls}" src="${SCHOOL.logo}" alt="${esc(SCHOOL.name)} logo">`;
 function gate(){
@@ -230,7 +230,7 @@ function gate(){
     :k==="admin"
     ?`<div>Keeps student and staff records, logins and backups · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo admin">${opts(OFFICE.filter(o=>o.okey==="admin").map(o=>[o.id,`${o.id} · ${o.n} · Admin`]))}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>`
     :k==="examcell"
-    ?`<div>The exam cell runs exams for the whole school: timetable, halls, results and exam circulars · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo exam cell staff">${opts(OFFICE.filter(o=>o.okey==="exam").map(o=>[o.id,`${o.id} · ${o.n} · Exam cell`]))}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>`
+    ?`<div>Exam work runs exams for the whole school: timetable, halls, results and exam circulars · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo exam work staff">${opts(OFFICE.filter(o=>o.okey==="exam").map(o=>[o.id,`${o.id} · ${o.n} · Exam work`]))}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>`
     :`<div>Admission number · <code>${PASS.parent}</code> for the parent, <code>${PASS.student}</code> for the student. ST24037 has a younger sibling, so the parent sees two children.</div><div class="row"><select id="demoPick" aria-label="Demo student">${studentOptions(STUDENTS,"ST24037")}</select><button type="button" class="btn sm" data-fill="parent">Parent</button><button type="button" class="btn sm" data-fill="student">Student</button></div>`;
   return `<div class="gate"><div class="gate-photo" role="img" aria-label="Vidyaa Vikas campus"><figure class="gate-quote" aria-live="off">
       <div class="gq-mark">“</div>
@@ -402,14 +402,14 @@ document.addEventListener("submit",e=>{
     const btn=$("#loginBtn");if(btn){btn.disabled=true;btn.textContent="Checking…";}
     serverLogin(S.loginTab,u,p).then(me=>signIn(meToRes(me))).catch(err=>{
       if(btn){btn.disabled=false;btn.textContent="Log in";}
-      loginError(err.status===401&&S.loginTab==="office"&&OFFICE.some(o=>o.okey==="exam"&&o.id.toUpperCase()===u.trim().toUpperCase())?"Exam cell staff have their own login page. Ask the office for the link.":err.status===401?"That "+L.user.toLowerCase()+" and password don't match. Use a demo login below.":err.message);$("#lp").value="";$("#lp").focus();});
+      loginError(err.status===401&&S.loginTab==="office"&&OFFICE.some(o=>o.okey==="exam"&&o.id.toUpperCase()===u.trim().toUpperCase())?"Exam work staff have their own login page. Ask the office for the link.":err.status===401?"That "+L.user.toLowerCase()+" and password don't match. Use a demo login below.":err.message);$("#lp").value="";$("#lp").focus();});
     return;
   }
   if(f.dataset.form){e.preventDefault();if(isDirector()&&!DIR_FORMS.has(f.dataset.form)){toast("The director's login is view only");return;}const h=FORM[f.dataset.form];if(h){const d={};new FormData(f).forEach((v,k)=>{d[k]=typeof v==="string"?v.trim():v;});f.querySelectorAll("input[type=checkbox][name]").forEach(c=>{d[c.name]=c.checked;});h(d,f);queueFlush();}}
 });
 
 function boot(){
-  if(PORTAL)document.title=(PORTAL==="admin"?"Admin":"Exam cell")+" · Vidyaa Vikas ERP";
+  if(PORTAL)document.title=(PORTAL==="admin"?"Admin":"Exam work")+" · Vidyaa Vikas ERP";
   let t="light";try{t=localStorage.getItem("school-erp-theme")||"light";}catch(e){}
   document.documentElement.setAttribute("data-theme",t);
   try{const lt=sessionStorage.getItem("vv-tab");if(lt&&LOGIN[lt]&&!["examcell","admin"].includes(lt))S.loginTab=lt;}catch(e){}

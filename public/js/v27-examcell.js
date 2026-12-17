@@ -1,4 +1,4 @@
-/* v27 · Exam cell: its own login (Exam cell tab) for the whole school.
+/* v27 · Exam work: its own login (Exam work tab) for the whole school.
    Dashboard · Exam timetable (create, modify, delete, publish, fill a draft automatically)
    Hall allocation (halls, seats with classes mixed, invigilators, seating chart, hall tickets)
    Result publish (lock marks, publish or withdraw, tell parents) · Exam circulars to parents. */
@@ -25,7 +25,7 @@ const hallName=id=>(HALLS.find(h=>h.id===id)||{name:id}).name;
 const STATUS={draft:["Draft","mute"],sent:["Sent by in-charge","info"],approved:["Approved","acc"],returned:["Returned","warn"],published:["Published","ok"]};
 
 /* ================= dashboard ================= */
-PAGES.ecdash={name:"Dashboard",icon:"home",mod:"core",title:"Exam cell",sub:()=>`${TODAY.long} · exams for the whole school`,
+PAGES.ecdash={name:"Dashboard",icon:"home",mod:"core",title:"Exam work",sub:()=>`${TODAY.long} · exams for the whole school`,
   view(){
     const pub=EXAM_TT.filter(t=>t.status==="published"),drafts=EXAM_TT.filter(t=>t.status!=="published");
     const up=pub.flatMap(t=>pubRows(t).map(r=>({...r,exam:t.exam,t}))).filter(r=>{const d=daysFrom(r.date);return d!=null&&d>=0&&d<=21;}).sort(byDate);
@@ -143,7 +143,7 @@ ACT.ecShuffle=d=>{
 FORM.ecttNew=d=>{
   if(!EC())return;if(!d.exam||!d.from||!d.to){toast("Enter the exam name and dates");return;}
   if(new Date(d.to)<new Date(d.from)){toast("The last date is before the first date");return;}
-  const t={id:newId("ETT"),exam:d.exam,from:isoShort(d.from),to:isoShort(d.to),status:"draft",by:me().id,at:TODAY.short,comments:"",history:[["Today "+now(),me().n,"Created by the exam cell"]],rows:[],seen:{}};
+  const t={id:newId("ETT"),exam:d.exam,from:isoShort(d.from),to:isoShort(d.to),status:"draft",by:me().id,at:TODAY.short,comments:"",history:[["Today "+now(),me().n,"Created by Exam work"]],rows:[],seen:{}};
   const gs=gradesFrom(d,"g_");if(!gs.length){toast("Choose at least one class");return;}
   EXAM_TT.push(t);let n=0;if(d.auto)n=autoFill(t,{from:d.from,classes:gs.flatMap(secsOf),session:d.session||"FN",gap:false,order:d.order||"random"});
   S.ui.ecEdit=t.id;S.ui.ecc="all";audit("Created exam timetable "+d.exam+(n?` (${n} papers filled in)`:""),"Staff only");toast(n?`Draft ready · ${n} papers. Check and change anything, then publish`:"Timetable created · add the papers");render(true);
@@ -192,12 +192,12 @@ FORM.ecAutoGo=d=>{const t=EXAM_TT.find(x=>x.id===S.ui.ecAutoId);if(!t)return;con
 ACT.ecPub=d=>{
   const t=EXAM_TT.find(x=>x.id===d.id);if(!t||!EC())return;const bad=clashes(t.rows);
   if(bad.length){toast("Fix the clashes first: "+bad[0]);return;}if(!t.rows.length){toast("Add papers first");return;}
-  t.status="published";t.at=TODAY.short;t.history.push(["Today "+now(),me().n,"Published by the exam cell"]);
+  t.status="published";t.at=TODAY.short;t.history.push(["Today "+now(),me().n,"Published by Exam work"]);
   message("All faculty, parents and students",t.exam+" timetable is published","App","exam");
   audit("Published exam timetable "+t.exam,"Open");S.ui.ecEdit=null;render(true);
   openModal(()=>modalFrame("Published",`<p><b>${esc(t.exam)}</b> is now on the Exam timetable page of every faculty, parent and student.</p><p class="sub">Send parents an exam circular too, with the dates and instructions?</p>`,{actions:`<button class="btn" data-act="closeModal">Not now</button><button class="btn primary" data-act="ecCircFor" data-tpl="tt" data-id="${t.id}">Write the circular</button>`}));
 };
-ACT.ecUnpub=d=>{const t=EXAM_TT.find(x=>x.id===d.id);if(!t)return;t.status="draft";t.history.push(["Today "+now(),me().n,"Withdrawn by the exam cell"]);audit("Withdrew exam timetable "+t.exam,"Staff only");toast("Withdrawn · faculty and families no longer see it");render(true);};
+ACT.ecUnpub=d=>{const t=EXAM_TT.find(x=>x.id===d.id);if(!t)return;t.status="draft";t.history.push(["Today "+now(),me().n,"Withdrawn by Exam work"]);audit("Withdrew exam timetable "+t.exam,"Staff only");toast("Withdrawn · faculty and families no longer see it");render(true);};
 ACT.ecDel=d=>{const t=EXAM_TT.find(x=>x.id===d.id);if(!t)return;openModal(()=>modalFrame("Delete this timetable?",`<p><b>${esc(t.exam)}</b> · ${t.rows.length} papers${t.status==="published"?" · <b>published</b>: faculty and families will no longer see it":""}. Hall allocations for it are removed too. This can't be undone.</p>`,{actions:`<button class="btn" data-act="closeModal">Keep it</button><button class="btn primary" data-act="ecDelYes" data-id="${t.id}">Delete</button>`}));};
 ACT.ecDelYes=d=>{const i=EXAM_TT.findIndex(x=>x.id===d.id);if(i<0)return;const t=EXAM_TT[i];EXAM_TT.splice(i,1);Object.keys(HALL_ALLOC).filter(k=>k.startsWith(t.id+"|")).forEach(k=>delete HALL_ALLOC[k]);
   closeModal();S.ui.ecEdit=null;audit("Deleted exam timetable "+t.exam,"Staff only");toast("Timetable deleted");render(true);};
@@ -379,7 +379,7 @@ function ticketsView(t){
 function ticketCard(t,st,rows,seatOf){return `<div class="ec-ticket"><div class="ec-th">${logoImg("ec-logo")}<div><b>${esc(SCHOOL.name)}</b><span>Hall ticket · ${esc(t.exam)} · ${SCHOOL.year}</span></div></div>
       <div class="ec-who"><div><b>${esc(st.name)}</b><span>${st.id} · ${cl(st.cls)} · Roll ${st.roll} · ${esc(boardOf(st.cls)==="CBSE"?"CBSE":"State Board")}</span></div><div class="ec-photo">Photo</div></div>
       <table class="ec-tt"><thead><tr><th>Date</th><th>Session</th><th>Paper</th><th>Hall and seat</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${r.session}</td><td>${esc(r.sub)}</td><td>${esc(seatOf(st.id,r)||"Hall to be announced")}</td></tr>`).join("")}</tbody></table>
-      <div class="ec-sign"><span>Student's signature</span><span>Exam cell</span></div></div>`;
+      <div class="ec-sign"><span>Student's signature</span><span>Exam work</span></div></div>`;
 }
 
 /* ================= result publish ================= */
@@ -474,7 +474,7 @@ window.famExamTT=function(st){
     const id=me().id,mine=[];
     Object.values(HALL_ALLOC).forEach(a=>{const t=EXAM_TT.find(x=>x.id===a.ett);if(!t||t.status!=="published"||!seatOk(t))return;a.halls.forEach(h=>{if(h.invig===id)mine.push({t,a,h});});});
     mine.sort((x,y)=>byDate({date:x.a.date,session:x.a.session,cls:""},{date:y.a.date,session:y.a.session,cls:""}));
-    return (mine.length?block("Your hall duties",table(["Date","Session","Exam","Hall","#Students"],mine.map(({t,a,h})=>`<tr><td><b>${esc(a.date)}</b></td><td>${a.session}</td><td>${esc(t.exam)}</td><td>${esc(hallName(h.hall))}</td><td class="num">${h.seats.length}</td></tr>`),520),"from the exam cell"):"")+base.call(this);
+    return (mine.length?block("Your hall duties",table(["Date","Session","Exam","Hall","#Students"],mine.map(({t,a,h})=>`<tr><td><b>${esc(a.date)}</b></td><td>${a.session}</td><td>${esc(t.exam)}</td><td>${esc(hallName(h.hall))}</td><td class="num">${h.seats.length}</td></tr>`),520),"from Exam work"):"")+base.call(this);
   };
 }
 /* ---------- printing: the app page is hidden when printing, so print a clean sheet made for paper ---------- */
@@ -497,7 +497,7 @@ ACT.ecPrintSeat=d=>{
     for(let n=1;n<=H.cap;n++){const x=bySeat[n],st=x&&sById(x.sid);cells.push(st?`<div class="pr-seat"><i>${n}</i><b>${esc(st.cls)} · Roll ${st.roll}</b><span>${esc(st.name)}</span></div>`:`<div class="pr-seat empty"><i>${n}</i></div>`);}
     html+=`<section class="pr-page">${head(esc(H.name))}<div class="pr-meta"><span>Invigilator: <b>${esc(h.invig?nameOf(h.invig):"________________")}</b></span><span>Students: <b>${h.seats.length}</b></span><span>Present: ______ Absent: ______</span></div>
       <div class="pr-front">Front of the hall · board</div><div class="pr-grid" style="--cols:${H.cols||5}">${cells.join("")}</div>
-      <div class="pr-sign"><span>Invigilator's signature</span><span>Exam cell</span></div></section>`;});
+      <div class="pr-sign"><span>Invigilator's signature</span><span>Exam work</span></div></section>`;});
   printOut(html,"portrait");
 };
 ACT.ecPrintTickets=()=>{
@@ -536,8 +536,8 @@ PAGES.ecset={name:"Exam settings",icon:"gear",mod:"exams",title:"Exam settings",
         <div class="field full"><label class="ec-opt"><input type="checkbox" name="auto"${E.autoLock!==false?" checked":""}><span><b>Close marks entry automatically</b><small>Teachers can't enter marks after the deadline.</small></span></label></div>
         <div class="field full"><label class="ec-opt"><input type="checkbox" name="tell" checked><span><b>Tell all teachers</b><small>They get an app message with the deadline.</small></span></label></div>
         <div class="field"><button class="btn primary">Save deadline</button></div></form>
-        <p class="sub" style="margin-top:8px">Now: ${when}. After the deadline teachers can't enter or change marks; they can only ask the exam cell for a change.</p>`))}
-      ${block("Lock marks",card(`<p class="sub" style="margin-top:0">Locked marks can't be changed by teachers, even when entry is open. A teacher can only send a change request, which the exam cell approves. Results can be published once every class-subject is locked.</p>
+        <p class="sub" style="margin-top:8px">Now: ${when}. After the deadline teachers can't enter or change marks; they can only ask Exam work for a change.</p>`))}
+      ${block("Lock marks",card(`<p class="sub" style="margin-top:0">Locked marks can't be changed by teachers, even when entry is open. A teacher can only send a change request, which Exam work approves. Results can be published once every class-subject is locked.</p>
         <div class="row" style="margin-top:8px"><button class="btn primary" data-act="ecsLockAll"${lk===all?" disabled":""}>Lock all marks${lk<all?` (${all-lk} left)`:""}</button>
           <button class="btn" data-act="ecsLockDone"${en===0?" disabled":""}>Lock only complete class-subjects</button>
           <button class="btn" data-act="ecsUnlockAll"${lk===0?" disabled":""}>Unlock all</button></div>`))}
@@ -568,17 +568,17 @@ ACT.ecsLockG=d=>{if(!EC())return;const E=EX();const keys=allKeys().filter(k=>gOf
 PAGES.ecset.view=(v=>function(){return `<div class="ec-page">${v.apply(this,arguments)}</div>`;})(PAGES.ecset.view);
 
 /* ================= principal approval =================
-   The exam cell prepares the work; anything that reaches teachers, parents or students, or changes marks rules,
+   Exam work prepares the work; anything that reaches teachers, parents or students, or changes marks rules,
    goes to the principal first and happens when the principal approves it. The principal acts directly.
    Drafts, filling dates, trying seating, halls and reminders to teachers need no approval. */
-APPROVAL_TYPES.ecact="Exam cell";
+APPROVAL_TYPES.ecact="Exam work";
 const NEEDS_OK=()=>S.role!=="principal";
 const TT=id=>EXAM_TT.find(x=>x.id===id);
 const cloneJ=v=>JSON.parse(JSON.stringify(v==null?null:v));
 const ecReqs=()=>APPROVALS.filter(a=>a.type==="ecact"&&a.data);
 const ecWait=key=>ecReqs().find(a=>a.status!=="done"&&a.data.key===key);
 const ecWaitPre=pre=>ecReqs().filter(a=>a.status!=="done"&&String(a.data.key).startsWith(pre));
-/* families see the rows the principal approved; the exam cell keeps editing its own copy */
+/* families see the rows the principal approved; Exam work keeps editing its own copy */
 window.pubRows=t=>(t.status==="published"&&t.pub&&t.pub.rows)||t.rows||[];
 const rowKey=rows=>(rows||[]).map(r=>[r.date,r.session,r.cls,r.sub,r.room,r.invig].join("|")).sort().join(";");
 const ttChanged=t=>t.status==="published"&&!!t.pub&&rowKey(t.pub.rows)!==rowKey(t.rows);
@@ -606,7 +606,7 @@ const EC_DO={
     run:(d,by)=>{const t=TT(d.id);t.status="draft";delete t.pub;t.history=t.history||[];t.history.push(["Today "+now(),me().n,"Withdrawn"+(by?" · asked by "+nameOf(by):"")]);audit("Withdrew exam timetable "+t.exam,"Staff only");}},
   ttDel:{check:d=>TT(d.id)?null:"It is already deleted",
     run:d=>{const i=EXAM_TT.findIndex(x=>x.id===d.id),t=EXAM_TT[i];EXAM_TT.splice(i,1);Object.keys(HALL_ALLOC).filter(k=>k.startsWith(t.id+"|")).forEach(k=>delete HALL_ALLOC[k]);if(S.ui.ecEdit===t.id)S.ui.ecEdit=null;audit("Deleted exam timetable "+t.exam,"Staff only");}},
-  seat:{check:d=>{const t=TT(d.id);if(!t)return "This timetable was deleted";if(!hasSeats(t))return "No seats are allocated";return seatSig(t)!==d.sig?"The exam cell changed the seating after sending it. It has to send it again":null;},
+  seat:{check:d=>{const t=TT(d.id);if(!t)return "This timetable was deleted";if(!hasSeats(t))return "No seats are allocated";return seatSig(t)!==d.sig?"Exam work changed the seating after sending it. It has to send it again":null;},
     run:d=>{const t=TT(d.id);t.seatSig=d.sig;if(t.status==="published")message("All faculty, parents and students",`${t.exam}: halls and seats are ready. See them under Exam timetable.`,"App","exam");audit("Approved the seating plan for "+t.exam,"Staff only");}},
   resPub:{check:d=>{const E=exOf(d.ex);if(!E)return "Unknown exam";if(PUBLISHED[E.id])return "These results are already published";const L=LOCK[E.id]||{};return allKeysOf().every(k=>L[k])?null:"Some class-subjects are not locked";},
     run:d=>{const E=exOf(d.ex);PUBLISHED[E.id]=true;
@@ -627,7 +627,7 @@ const EC_DO={
 };
 window.EC_DO=EC_DO;
 
-/* the exam cell asks; the principal does it at once */
+/* Exam work asks; the principal does it at once */
 function ecAsk(kind,key,title,what,data,doneMsg){
   const job=EC_DO[kind],d={kind,key,what,...data};
   const why=job.check&&job.check(d);if(why){toast(why);return;}
@@ -667,7 +667,7 @@ ACT.ecReqSee=d=>{
 ACT.ecReqOk=d=>{closeModal();decide(d.id,true);};
 ACT.ecReqNo=d=>{closeModal();decide(d.id,false);};
 
-/* ---------- the exam cell's buttons now send requests ---------- */
+/* ---------- Exam work's buttons now send requests ---------- */
 const sendWord=(principal,direct)=>NEEDS_OK()?principal:direct;
 const ttState=t=>{const w=ecWait("tt:"+t.id);return w?" "+pill("Waiting for the principal","info"):ttChanged(t)?" "+pill("Changes not published","warn"):"";};
 function pubBtns(t,bad,sm){
@@ -724,7 +724,7 @@ ACT.ecsLockDone=()=>askLock("done",true,"","Lock complete class-subjects","Compl
 ACT.ecsUnlockYes=()=>askLock("unlock",false,"","Unlock all marks","All marks unlocked");
 ACT.ecsLockG=d=>askLock("g",d.on==="1",d.g,`${d.on==="1"?"Lock":"Unlock"} Class ${d.g} marks`,`Class ${d.g} ${d.on==="1"?"locked":"unlocked"}`);
 
-/* ---------- what is with the principal, shown on each exam cell page ---------- */
+/* ---------- what is with the principal, shown on each exam work page ---------- */
 function reqList(pre,title){
   const mine=ecReqs().filter(a=>pre.some(p=>String(a.data.key).startsWith(p)));
   const wait=mine.filter(a=>a.status!=="done"),done=mine.filter(a=>a.status==="done").slice(0,3);

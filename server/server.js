@@ -158,8 +158,9 @@ function findUser(tab,user){
   if(tab==="principal"){const p=MEM.OFFICE.find(o=>o.okey==="principal");return (u==="PRINCIPAL"||u===p.id)?{role:"principal",uid:p.id,kind:"principal"}:null;}
   if(tab==="teacher"){const t=MEM.TEACHERS.find(x=>x.id===u);return t?{role:"teacher",uid:t.id,kind:"teacher"}:null;}
   if(tab==="admin"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey==="admin");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
-  if(tab==="examcell"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey==="exam");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
-  if(tab==="office"&&MEM.OFFICE.some(x=>x.id===u&&NO_PORTAL.includes(x.okey)))return {noPortal:true};
+  /* v67: the exam cell login is closed; exam work is a faculty duty now */
+  if(tab==="examcell")return MEM.OFFICE.some(x=>x.id===u&&x.okey==="exam")?{noPortal:true}:null;
+  if(tab==="office"&&MEM.OFFICE.some(x=>x.id===u&&(NO_PORTAL.includes(x.okey)||x.okey==="exam")))return {noPortal:true};
   if(tab==="office"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey!=="principal"&&x.okey!=="exam"&&x.okey!=="admin");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
   if(tab==="family"){const s=MEM.STUDENTS.find(x=>x.id===u);return s?{role:"student",uid:s.id,kind:"family"}:null;}
   return null;
@@ -191,6 +192,14 @@ function sessionOf(req){
 }
 setInterval(()=>q.oldSess.run(Date.now()-IDLE),3600e3).unref();
 migrateDirector();
+/* v67: the exam cell login is closed; someone must hold the Exam work duty. Once: give it to the exam timetable in-charge. */
+(function migrateExamWork(){
+  if(q.meta.get("mig_examwork"))return;
+  const T=MEM.TEACHERS||[];
+  if(!T.some(t=>(t.duties||{}).ew)){const t=T.find(x=>!x.left&&(x.duties||{}).et)||T.find(x=>!x.left&&!x.ct);
+    if(t){t.duties={...(t.duties||{}),ew:true};save(["TEACHERS"]);console.log("Exam work duty given to "+t.id+" "+t.n);}}
+  q.setMeta.run("mig_examwork",new Date().toISOString());
+})();
 /* the admin login: one office record with okey "admin" (data entry, data security, corrections) */
 (function migrateAdmin(){
   if(MEM.OFFICE.some(o=>o.okey==="admin"))return;
@@ -467,7 +476,7 @@ function housekeep(){
 if(!process.env.VERCEL){setTimeout(housekeep,20e3).unref();setInterval(housekeep,3600e3).unref();}
 const loginWhere=s=>{
   if(MEM.TEACHERS.some(t=>t.id===s.id))return {page:"/",tab:"Faculty"};
-  if(s.okey==="exam")return {page:"/examcell",tab:"Exam cell"};
+  if(s.okey==="exam")return {page:"/examcell",tab:"Exam work"};
   if(s.okey==="admin")return {page:"/admin",tab:"Admin"};
   if(s.okey==="principal")return {page:"/",tab:"Principal"};
   return {page:"/",tab:"Office staff"};
@@ -633,6 +642,28 @@ async function api(req,res,url){
       const keep=["STUDENTS","TEACHERS","OFFICE","BOARDS","ASSIGN","EXAMS","MARKS","PAYMENTS","CONCESSIONS","ROUTES","BOOKS","EXAM_TT"];const o={exported:new Date().toISOString()};keep.forEach(n=>{if(n in MEM)o[n]=MEM[n];});
       hist(sess,"security","Backup","Exported the main records as a file",null,ip);
       res.writeHead(200,headers({"Content-Type":"application/json; charset=utf-8","Content-Disposition":'attachment; filename="vidyaa-vikas-records.json"'}));res.end(JSON.stringify(o,null,1));return;}
+    /* v66: a faculty member the director approved: the admin adds the details, the employee ID and the password */
+    if(route==="POST /api/admin/hire"){
+      const b=await body(req,16384),ap=(MEM.APPROVALS||[]).find(x=>x.id===String(b.ap||""));
+      if(!ap||ap.type!=="hire"||ap.status!=="done"||ap.result!=="Approved"||!(ap.data||{}).short){json(res,400,{error:"This request is not an approved new faculty."});return;}
+      if(ap.data.empId){json(res,409,{error:"This faculty member already has the ID "+ap.data.empId+"."});return;}
+      const id=String(b.id||"").trim().toUpperCase(),pw=String(b.password||"");
+      if(!/^EMP-\d{3,4}$/.test(id)){json(res,400,{error:"The employee ID must look like EMP-261."});return;}
+      if([...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[])].some(s=>String(s.id).toUpperCase()===id)){json(res,409,{error:id+" is already used. Choose another ID."});return;}
+      if(pw.length<8||pw.length>64){json(res,400,{error:"Use a password of at least 8 characters."});return;}
+      const S2=v=>String(v==null?"":v).trim().slice(0,200),d=ap.data;
+      const subs=(Array.isArray(b.subs)?b.subs:String(b.subs||"").split(",")).map(x=>S2(x)).filter(Boolean).slice(0,8);
+      if(!subs.length){json(res,400,{error:"Choose at least one subject."});return;}
+      const board=["both","CBSE","Matric"].includes(b.board)?b.board:"both";
+      const t={id,n:S2(d.n),qual:S2(d.qual)||"—",basic:+d.basic||0,subs,board,exp:Math.max(0,Math.min(50,parseInt(b.exp,10)||0)),joined:S2(b.joined)||"—",
+        phone:S2(b.phone),email:S2(b.email),addr:S2(b.addr),gender:b.gender==="F"?"F":b.gender==="M"?"M":"",dob:S2(b.dob),emName:S2(b.emName),emPhone:S2(b.emPhone),
+        tet:S2(b.tet)||"—",tetTill:S2(b.tetTill)||"—",police:"Pending",train:0,duties:{tt:false,et:false,obs:false},hireAp:ap.id};
+      MEM.TEACHERS.push(t);MEM.LEAVE_BAL[id]={CL:12,SL:12,EL:0};
+      ap.data={...ap.data,empId:id,setupAt:new Date().toISOString(),setupBy:sess.uid};
+      setPw(id,pw);
+      save(["TEACHERS","LEAVE_BAL","APPROVALS"]);
+      hist(sess,"security","Staff","Added the new faculty "+t.n+" as "+id+" (approved by the director in "+ap.id+") and set the login",null,ip);
+      json(res,200,{ok:true,id,data:stateFor(sess,["TEACHERS","LEAVE_BAL","APPROVALS"])});return;}
     json(res,404,{error:"Unknown admin request."});return;
   }
   if(route==="POST /api/sync"){

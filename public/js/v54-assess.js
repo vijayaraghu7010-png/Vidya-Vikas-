@@ -34,6 +34,7 @@ function monthDays(st,y,m){
     const x=r();out.push({d,v:x<(st.att/100-.04)?"p":x<.96?"a":"l"});}
   return out;
 }
+window.vvMonthDays=monthDays;
 function attRows(st){
   return MONTHS.map(([y,m])=>{const h=monthDays(st,y,m);if(!h)return {lab:MN[m]+" "+String(y).slice(2),none:true};
     const days=h.filter(x=>x.v!=="h"&&x.v!=="f"),p=days.filter(x=>x.v==="p").length,l=days.filter(x=>x.v==="l").length,a=days.filter(x=>x.v==="a").length;

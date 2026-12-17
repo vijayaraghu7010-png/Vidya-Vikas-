@@ -93,7 +93,7 @@ PAGES.promo={name:"Year-end promotion",icon:"cap",mod:"core",title:"Year-end pro
     const chips=`<div class="asc-chips" role="tablist" aria-label="Class">${GRADES.map(x=>{const n=all.filter(s=>gradeOf(s.cls)===x).length,w=all.filter(s=>gradeOf(s.cls)===x&&(goesTo(s).bad||decOf(s)==="wait")).length;
       return `<button type="button" role="tab" aria-selected="${x===g}" data-ui="prG:${x}">${x}${w?`<i class="pr-dot" aria-label="${w} to check"></i>`:""}<small class="vh"> ${n} students</small></button>`;}).join("")}</div>`;
     const steps=`<ol class="asc-steps" aria-label="How it works">
-      <li class="${waiting10?"":"done"}"><b>1</b><span><strong>Board results · Classes 10 and 12</strong><small>${waiting10?waiting10+" still to enter (exam cell or principal)":"All entered"}</small></span></li>
+      <li class="${waiting10?"":"done"}"><b>1</b><span><strong>Board results · Classes 10 and 12</strong><small>${waiting10?waiting10+" still to enter (exam work or principal)":"All entered"}</small></span></li>
       <li class="${need?"":"done"}"><b>2</b><span><strong>Check each class</strong><small>${need?need+" need a choice (group or class)":"Pass → next class · Below 35% → stays · Class 12 pass → completes school"}</small></span></li>
       <li><b>3</b><span><strong>Promote everyone</strong><small>Principal · ${R.year} → ${nextYear(R.year)}</small></span></li></ol>`;
     const sum=`<div class="pr-sum">${[["promote","Move up"],["repeat","Stay in class"],["wait","Waiting"],["out","Complete school"],["leave","Leave (TC)"]].map(([k,l])=>`<div class="pr-s pr-${k}"><b>${cnt(k)}</b><span>${l}</span></div>`).join("")}</div>`;

@@ -264,5 +264,5 @@ FORM.acSave=d=>{if(!ED())return;const s=sById(d.id);if(!s)return;const bad=check
   applyStu(s,d);closeModal();audit(`Updated student ${s.id} ${s.name}${moved?" · moved to "+s.cls:""}`,"Staff only");toast("Saved"+(moved?" · now in "+cl(s.cls):""));deriveAll();save();};
 /* HR keeps the student records */
 if(OFFICE_ROLES.hr){const g=OFFICE_ROLES.hr.menu[0][1];if(!g.includes("acstu"))g.splice(Math.max(0,g.indexOf("staff"))+1,0,"acstu");}
-window.vvAdm={stuFields,checkStu,applyStu,digits,isoToDob,curTerm};
+window.vvAdm={stuFields,checkStu,applyStu,digits,isoToDob,curTerm,needDocs,DOC_NAME,dobToIso};
 })();
