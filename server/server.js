@@ -690,8 +690,10 @@ async function api(req,res,url){
       json(res,200,{ok:true,found,why,status:SMS.status()});return;}
     if(route==="POST /api/admin/sms/find"){try{const n=await SMS.findPhones();hist(sess,"change","SMS","Found "+n+" SMS phones",null,ip);json(res,200,{ok:true,found:n,status:SMS.status()});}catch(e){json(res,400,{error:e.message});}return;}
     if(route==="POST /api/admin/sms/phones"){const b=await body(req,16384),c=SMS.cfg(),m=new Map((Array.isArray(b.phones)?b.phones:[]).map(p=>[String(p.id),p]));
-      c.phones=c.phones.map(p=>{const x=m.get(p.id);if(!x)return p;return {...p,name:String(x.name||p.name).slice(0,40),sim:[0,1,2].includes(+x.sim)?+x.sim:0,limit:Math.max(1,Math.min(1000,parseInt(x.limit,10)||100)),on:!!x.on};});
+      const NUMS=new Set((c.nums||[]).map(x=>x.n));
+      c.phones=c.phones.map(p=>{const x=m.get(p.id);if(!x)return p;return {...p,num:NUMS.has(String(x.num||""))?String(x.num):"",name:String(x.name||p.name).slice(0,40),sim:[0,1,2].includes(+x.sim)?+x.sim:0,limit:Math.max(1,Math.min(1000,parseInt(x.limit,10)||100)),on:!!x.on};});
       if(c.phones.filter(p=>p.on).length>20){json(res,400,{error:"Use at most 20 phones at a time."});return;}
+      {const u=c.phones.filter(p=>p.num).map(p=>p.num);if(new Set(u).size!==u.length){json(res,400,{error:"Two phones have the same number. Each number's SIM is in one phone."});return;}}
       SMS.setCfg(c);hist(sess,"change","SMS","Updated the SMS phones ("+c.phones.filter(p=>p.on).length+" on)",null,ip);json(res,200,{ok:true,status:SMS.status()});return;}
     if(route==="POST /api/admin/sms/settings"){const b=await body(req,2048),c=SMS.cfg();c.auto=!!b.auto;if(/^\d{2}:\d{2}$/.test(String(b.sendAt||"")))c.sendAt=b.sendAt;SMS.setCfg(c);
       hist(sess,"change","SMS","Homework SMS "+(c.auto?"every day at "+c.sendAt:"turned off"),null,ip);json(res,200,{ok:true,status:SMS.status()});return;}
@@ -700,6 +702,8 @@ async function api(req,res,url){
       if(!SMS.ready()){json(res,400,{error:"Save the account and switch on at least one phone first."});return;}
       SMS.enqueue([{to,name:"Test",text:"Test SMS from the Vidyaa Vikas school ERP. If you got this, the school's SMS phones work."}],"test","admin");await SMS.pump();
       hist(sess,"change","SMS","Sent a test SMS to "+to,null,ip);json(res,200,{ok:true,status:SMS.status()});return;}
+    if(route==="POST /api/admin/sms/numbers"){const b=await body(req,8192),n=SMS.setNums(b.nums);
+      hist(sess,"change","SMS","Saved "+n+" SMS sender numbers",null,ip);json(res,200,{ok:true,n,status:SMS.status()});return;}
     if(route==="POST /api/admin/sms/retry"){const n=SMS.retry();SMS.pump().catch(()=>{});json(res,200,{ok:true,n,status:SMS.status()});return;}
     json(res,404,{error:"Unknown admin request."});return;
   }

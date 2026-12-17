@@ -88,9 +88,18 @@ PAGES.adsms={name:"SMS phones",icon:"bell",mod:"core",title:"SMS phones",sub:"Th
     if(!ST){load();return `<p class="sub">Loading…</p>`;}
     if(ST.err)return note("Could not load",esc(ST.err),"red");
     const on=ST.phones.filter(p=>p.on),c=ST.counts||{},sent=(c.Sent||0)+(c.Delivered||0);
+    const nums=ST.nums||[],byNum=n=>ST.phones.find(p=>p.num===n),linked=nums.filter(x=>{const p=byNum(x.n);return p&&p.on;}).length;
+    const rows=Array.from({length:20},(_,i)=>nums[i]||{n:"",label:""});
+    const show=n=>String(n||"").replace(/^\+91/,"");
     const step=(n,t,h,done)=>`<li class="sm-st${done?" done":""}"><span>${done?"✓":n}</span><div><b>${t}</b><p>${h}</p></div></li>`;
     return `<div class="sm">
-      <div class="sm-kpis">${[["Phones on",on.length+" / 20"],["SMS a day (all phones)",ST.capacity],["Sent today",sent],["With the phones",(c["With the phone"]||0)+(c.Pending||0)+(c.Processed||0)],["Waiting",c.Waiting||0],["Failed today",c.Failed||0]].map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+      <div class="sm-kpis">${[["Numbers sending",linked+" / 20"],["SMS a day (all phones)",ST.capacity],["Sent today",sent],["With the phones",(c["With the phone"]||0)+(c.Pending||0)+(c.Processed||0)],["Waiting",c.Waiting||0],["Failed today",c.Failed||0]].map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+      <section class="block"><h2>Sender numbers <small>${nums.length} of 20 · the SMS go out from these numbers</small></h2>
+        <div class="sm-nums">${rows.map((x,i)=>{const p=x.n&&byNum(x.n);return `<div class="sm-n"><span class="sm-ni">${i+1}</span>
+          <input class="sm-nn" data-i="${i}" inputmode="tel" maxlength="16" placeholder="Mobile number" value="${esc(show(x.n))}" aria-label="Sender number ${i+1}">
+          <input class="sm-nl" data-i="${i}" maxlength="30" placeholder="Name (e.g. Office 1)" value="${esc(x.label||"")}" aria-label="Name for number ${i+1}">
+          ${!x.n?`<span class="sm-ns"></span>`:p?`<span class="sm-ns ok" title="${esc(p.name)}">${p.on?"Sending":"Off"} · ${p.today} today</span>`:`<span class="sm-ns no">Phone not connected</span>`}</div>`;}).join("")}</div>
+        <div class="row sm-pb"><button class="btn primary" data-act="smNums">Save numbers</button><span class="sub">Each number's SIM goes in one phone with the free app (steps below). Then choose that number on the phone's card.</span></div></section>
       <section class="block"><h2>Set up <small>once · about 5 minutes for each phone</small></h2>
         <ol class="sm-steps">
           ${step(1,"Install the free app on each phone",`On each Android phone with a SIM, install <b>SMS Gateway for Android</b> (free and open source) from <a href="https://github.com/capcom6/android-sms-gateway/releases" target="_blank" rel="noopener">its download page</a>. Allow it to send SMS, and turn off battery saving for it.`,ST.phones.length>0)}
@@ -110,6 +119,7 @@ PAGES.adsms={name:"SMS phones",icon:"bell",mod:"core",title:"SMS phones",sub:"Th
           <div class="sm-ph1"><label class="cm-tog"><input type="checkbox" data-act="smOn" data-id="${esc(p.id)}"${p.on?" checked":""}><span class="vh">Use ${esc(p.name)}</span></label>
             <input class="sm-nm" value="${esc(p.name)}" data-id="${esc(p.id)}" aria-label="Name of the phone" maxlength="40"></div>
           <small>${esc(p.model||"")}${p.seen?" · seen "+esc(String(p.seen).slice(0,16).replace("T"," ")):""}</small>
+          <label class="sm-pn">Number <select data-chg="smNum" data-id="${esc(p.id)}">${opts([["","Choose its number"],...nums.map(x=>[x.n,show(x.n)+(x.label?" · "+x.label:"")])],p.num||"")}</select></label>
           <div class="sm-ph2"><label>SIM <select data-chg="smSim" data-id="${esc(p.id)}">${opts([[0,"Auto"],[1,"SIM 1"],[2,"SIM 2"]],p.sim||0)}</select></label>
             <label>A day <input type="number" min="1" max="1000" value="${+p.limit||100}" data-chg="smLim" data-id="${esc(p.id)}"></label></div>
           <div class="sm-bar"><i style="width:${Math.min(100,Math.round(p.today*100/(+p.limit||100)))}%"></i></div><small>${p.today} of ${+p.limit||100} used today</small></div>`).join("")}</div>
@@ -126,7 +136,7 @@ PAGES.adsms={name:"SMS phones",icon:"bell",mod:"core",title:"SMS phones",sub:"Th
       <section class="block"><h2>Outbox <small>latest 60</small></h2>
         <div class="row sm-pb"><button class="btn sm" data-act="smLoad">Refresh</button>${c.Failed?`<button class="btn sm" data-act="smRetry">Try failed again</button>`:""}</div>
         ${ST.recent.length?`<ul class="sm-out">${ST.recent.map(m=>{const s=STATE[m.state]||[m.state,"mute"];const ph=ST.phones.find(p=>p.id===m.device);
-          return `<li><div><b>${esc(m.name||m.to_num)}</b> <span class="mono">${esc(m.to_num)}</span><p>${esc(m.text)}</p><small>${new Date(m.at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${ph?" · "+esc(ph.name):""}${m.err?" · "+esc(m.err):""}</small></div>${pill(s[0],s[1])}</li>`;}).join("")}</ul>`
+          return `<li><div><b>${esc(m.name||m.to_num)}</b> <span class="mono">${esc(m.to_num)}</span><p>${esc(m.text)}</p><small>${new Date(m.at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${ph?" · from "+esc(ph.num?show(ph.num):ph.name):""}${m.err?" · "+esc(m.err):""}</small></div>${pill(s[0],s[1])}</li>`;}).join("")}</ul>`
           :`<p class="sub">No SMS yet.</p>`}</section>
       ${note("Keep it within the SIM packs","Most prepaid packs allow about 100 SMS a day per SIM, so 20 phones send about 2,000 a day. When every phone reaches its limit, the rest wait for the next day. Send only school messages to parents, so the SIMs are not blocked.","amber")}
     </div>`;
@@ -137,6 +147,10 @@ ACT.smFind=()=>post("/api/admin/sms/find");
 const P=id=>ST.phones.find(p=>p.id===id);
 ACT.smOn=(d,el)=>{const p=P(d.id);if(!p)return;if(el.checked&&ST.phones.filter(x=>x.on).length>=20){el.checked=false;toast("Use at most 20 phones");return;}p.on=el.checked;render(true);};
 ACT.smName=(d,el)=>{const p=P(d.id);if(p)p.name=el.value;};
+ACT.smNum=(d,el)=>{const p=P(d.id);if(p)p.num=el.value;};
+ACT.smNums=()=>{const L=[...document.querySelectorAll(".sm-nn")].map(el=>({n:el.value.trim(),label:(document.querySelector(`.sm-nl[data-i="${el.dataset.i}"]`)||{}).value||""})).filter(x=>x.n);
+  const bad=L.find(x=>x.n.replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"").length!==10);if(bad){toast(bad.n+" is not a 10-digit mobile number");return;}
+  post("/api/admin/sms/numbers",{nums:L},L.length+" numbers saved");};
 ACT.smSim=(d,el)=>{const p=P(d.id);if(p)p.sim=+el.value;};
 ACT.smLim=(d,el)=>{const p=P(d.id);if(p)p.limit=+el.value||100;};
 ACT.smSave=()=>{document.querySelectorAll(".sm-nm").forEach(el=>{const p=P(el.dataset.id);if(p)p.name=el.value;});post("/api/admin/sms/phones",{phones:ST.phones},"Phones saved");};

@@ -23,7 +23,8 @@ module.exports=function makeSms({db,q,MEM,save}){
     retry:db.prepare("UPDATE sms_out SET state='Waiting',err=NULL,device=NULL,gwid=NULL WHERE state='Failed' AND at>?")
   };
   const dayOf=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-  const cfg=()=>{try{return Object.assign({url:DEF_URL,user:"",pass:"",phones:[],auto:true,sendAt:"17:00",last:""},JSON.parse((q.meta.get("sms")||{v:"{}"}).v));}catch(e){return {url:DEF_URL,user:"",pass:"",phones:[],auto:true,sendAt:"17:00",last:""};}};
+  const BASE=()=>({url:DEF_URL,user:"",pass:"",phones:[],nums:[],auto:true,sendAt:"17:00",last:""});
+  const cfg=()=>{try{return Object.assign(BASE(),JSON.parse((q.meta.get("sms")||{v:"{}"}).v));}catch(e){return BASE();}};
   const setCfg=c=>q.setMeta.run("sms",JSON.stringify(c));
   const ready=()=>{const c=cfg();return !!(c.user&&c.pass&&c.phones.some(p=>p.on));};
   /* Indian numbers: 10 digits → +91…; keeps + numbers as they are */
@@ -95,7 +96,7 @@ module.exports=function makeSms({db,q,MEM,save}){
   }
   function status(){const c=cfg(),day=dayOf(),used={};Q.usedToday.all(day).forEach(r=>{used[r.device]=r.n;});
     const counts={};Q.counts.all(day).forEach(r=>{counts[r.state]=r.n;});
-    return {url:c.url,user:c.user,hasPass:!!c.pass,auto:c.auto,sendAt:c.sendAt,ready:ready(),
+    return {url:c.url,user:c.user,hasPass:!!c.pass,auto:c.auto,sendAt:c.sendAt,ready:ready(),nums:c.nums||[],
       phones:c.phones.map(p=>({...p,today:used[p.id]||0})),counts,capacity:c.phones.filter(p=>p.on).reduce((a,p)=>a+(+p.limit||100),0),
       recent:Q.recent.all(60).map(r=>({...r,text:r.text}))};}
   async function findPhones(){const c=cfg();if(!c.user||!c.pass)throw new Error("Save the SMS account first.");
@@ -107,5 +108,9 @@ module.exports=function makeSms({db,q,MEM,save}){
     setInterval(()=>{try{daily();}catch(e){console.error("sms daily:",e.message);}pump().catch(e=>console.error("sms:",e.message));},15e3).unref();
     setInterval(()=>track().catch(()=>{}),120e3).unref();
   }
-  return {cfg,setCfg,ready,enqueue,pump,track,status,findPhones,sendHomework,norm,dayOf,retry:()=>Q.retry.run(Date.now()-2*864e5).changes,call};
+  /* the school's 20 sender numbers (each SIM sits in one phone running the app) */
+  function setNums(list){const c=cfg(),seen=new Set(),out=[];
+    for(const x of (Array.isArray(list)?list:[]).slice(0,20)){const n=norm(x&&x.n);if(!n||seen.has(n))continue;seen.add(n);out.push({n,label:String(x.label||"").trim().slice(0,30)});}
+    c.nums=out;c.phones=c.phones.map(p=>p.num&&!seen.has(p.num)?{...p,num:""}:p);setCfg(c);return out.length;}
+  return {setNums,cfg,setCfg,ready,enqueue,pump,track,status,findPhones,sendHomework,norm,dayOf,retry:()=>Q.retry.run(Date.now()-2*864e5).changes,call};
 };
