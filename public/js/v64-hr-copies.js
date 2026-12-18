@@ -299,15 +299,62 @@ ACT.hcMkXls=async()=>{const {sc,cls,list}=mkSel();if(!list.length){toast("No mar
     await xlsx("class-performance-"+(cls==="all"?sc.file:cls)+"-"+stamp()+".xlsx",sheets);toast("Downloaded");
     logIt("Downloaded the class performance report ("+(cls==="all"?sc.label:cl(cls))+")");
   }catch(e){toast(e.message||"Could not prepare the file");}};
-["hcAttPrint","hcAttXls","hcMkPrint","hcMkXls","hcRange"].forEach(a=>{if(typeof READ_ACTS!=="undefined")READ_ACTS.add(a);});
+/* ---------- 4b · hostel students' performance (18 Dec 2026) ---------- */
+const H=()=>typeof HSTL!=="undefined"?HSTL:{stay:{},rooms:[],blocks:[],outpass:[]};
+const roomOf=s=>{const x=(H().stay||{})[s.id];if(!x)return "Waiting for a room";const r=(H().rooms||[]).find(r=>r.id===x.room)||{},b=(H().blocks||[]).find(b=>b.id===r.block);return (b?b.name+" · ":"")+"Room "+x.room+(x.bed!=null?" · bed "+(+x.bed+1):"");};
+const outN=s=>(H().outpass||[]).filter(o=>o.sid===s.id&&o.status!=="rejected").length;
+function hostelData(){
+  const sc=scopeOf(),cls=pickCls(S.ui.hcC),list=cls==="all"?sc.list:[cls],PC={};
+  const rows=[];list.forEach(c=>{const P=perf(c);PC[c]=P;P.st.forEach(x=>{if(x.s.hostel)rows.push({...x,c,P});});});
+  const EX=(EXAMS||[]).filter(E=>rows.some(r=>r.per[E.id]));
+  const day=[];list.forEach(c=>PC[c].st.forEach(x=>{if(!x.s.hostel&&x.avg!=null)day.push(x.avg);}));
+  const W=rows.filter(r=>r.avg!=null),avg=W.length?r1(W.reduce((a,r)=>a+r.avg,0)/W.length):null,dayAvg=day.length?r1(day.reduce((a,v)=>a+v,0)/day.length):null;
+  const why=r=>{const L=r.P.last,f=L&&r.per[L.E.id]&&r.per[L.E.id].fail.length;return [r.avg!=null&&r.avg<50?"average "+r.avg+"%":"",f?"below pass in "+r.per[L.E.id].fail.join(", "):"",r.trend!=null&&r.trend<=-10?"down "+Math.abs(r.trend)+" points":"",r.s.att!=null&&r.s.att<75?"attendance "+r.s.att+"%":""].filter(Boolean);};
+  rows.forEach(r=>{r.why=why(r);});
+  const sort=S.ui.hhSort||"high";
+  rows.sort(sort==="name"?(a,b)=>String(a.s.name).localeCompare(String(b.s.name)):sort==="class"?(a,b)=>String(a.c).localeCompare(String(b.c),undefined,{numeric:true})||String(a.s.name).localeCompare(String(b.s.name)):sort==="low"?(a,b)=>(a.avg==null?999:a.avg)-(b.avg==null?999:b.avg):(a,b)=>(b.avg==null?-1:b.avg)-(a.avg==null?-1:a.avg));
+  return {sc,cls,list,rows,EX,avg,dayAvg,watch:rows.filter(r=>r.why.length),top:rows.filter(r=>r.avg!=null&&r.avg>=75).length};
+}
+function hostelView(){
+  const D=hostelData();
+  const head=`<div class="hc-bar">
+    <div class="field"><label for="hh-c">Class</label><select id="hh-c" data-set="hcC">${clsOpts(D.cls,c=>" · "+kids(c).filter(s=>s.hostel).length+" in hostel")}</select></div>
+    <div class="field"><label for="hh-s">Order</label><select id="hh-s" data-set="hhSort">${opts([["high","Highest average first"],["low","Lowest average first"],["class","By class"],["name","By name"]],S.ui.hhSort||"high")}</select></div>
+    <div class="hc-btns"><button class="btn primary" data-act="hcHsPrint"${D.rows.length?"":" disabled"}>Print hard copy</button><button class="btn" data-act="hcHsXls"${D.rows.length?"":" disabled"}>Download Excel</button></div></div>`;
+  if(!D.rows.length)return head+note("No hostel students","No hostel student in "+esc(D.cls==="all"?D.sc.label:cl(D.cls))+".","blue");
+  const cmp=D.avg!=null&&D.dayAvg!=null?r1(D.avg-D.dayAvg):null;
+  return `${head}<h3 class="hc-what">Hostel students' performance · ${esc(D.cls==="all"?D.sc.label:cl(D.cls))} · ${D.EX.map(E=>esc(E.name)).join(", ")}</h3>
+    <div class="hc-kpis">${[["Hostel students",D.rows.length],["Hostel average",D.avg==null?"—":D.avg+"%"],["Day scholars' average",D.dayAvg==null?"—":D.dayAvg+"%"],["Difference",cmp==null?"—":(cmp>0?"+":"")+cmp+" points"],["75% and above",D.top],["Need attention",D.watch.length]].map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+    ${D.watch.length?block("Need attention",`<ul class="hc-watch">${D.watch.map(r=>`<li data-student="${r.s.id}" tabindex="0"><b>${esc(r.s.name)} · ${esc(r.c)}</b><span>${esc(r.why.join(" · "))}</span></li>`).join("")}</ul>`):""}
+    ${block("Every hostel student",table(["Student","Class","Room",...D.EX.map(E=>"#"+esc(E.name)),"#Average","#Change","#Attendance","#Outpasses"],D.rows.map(r=>`<tr data-student="${r.s.id}"><td><b>${esc(r.s.name)}</b><div class="sub mono">${r.s.id}</div></td><td>${esc(r.c)}</td><td class="sub">${esc(roomOf(r.s))}</td>
+      ${D.EX.map(E=>{const p=r.per[E.id];return `<td class="num">${p?p.pc+"%"+(p.fail.length?` <span class="pm-bad">${p.fail.length}✗</span>`:""):"—"}</td>`;}).join("")}
+      <td class="num"><b${r.avg!=null&&r.avg<50?' class="pm-bad"':""}>${r.avg==null?"—":r.avg+"%"}</b></td><td class="num">${tr(r.trend)}</td><td class="num">${r.s.att!=null?r.s.att+"%":"—"}</td><td class="num">${outN(r.s)}</td></tr>`),860),"percent of the marks; ✗ = subjects below the pass mark")}`;
+}
+ACT.hcHsPrint=()=>{const D=hostelData();if(!D.rows.length)return;const th=a=>a.map(x=>`<th>${esc(x)}</th>`).join("");
+  printSheets(`<div class="pr-page">${head("HOSTEL STUDENTS' PERFORMANCE",SCHOOL.year)}
+    <div class="pr-meta"><span><b>${esc(D.cls==="all"?D.sc.label:cl(D.cls))}</b> · ${D.rows.length} hostel students</span><span>Hostel average: ${D.avg==null?"—":D.avg+"%"} · day scholars: ${D.dayAvg==null?"—":D.dayAvg+"%"}</span><span>Printed ${esc(todayLabel())}</span></div>
+    <table class="pr-tb"><thead><tr>${th(["#","Name","Class","Room",...D.EX.map(E=>E.name+" %"),"Average %","Change","Attendance","Outpasses"])}</tr></thead><tbody>${D.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.s.name)}</td><td>${esc(r.c)}</td><td>${esc(roomOf(r.s))}</td>${D.EX.map(E=>{const p=r.per[E.id];return `<td>${p?p.pc+(p.fail.length?" ("+p.fail.length+" fail)":""):""}</td>`;}).join("")}<td><b>${r.avg==null?"":r.avg}</b></td><td>${r.trend==null?"":(r.trend>0?"+":"")+r.trend}</td><td>${r.s.att!=null?r.s.att+"%":""}</td><td>${outN(r.s)}</td></tr>`).join("")}</tbody></table>
+    ${D.watch.length?`<h3>Need attention</h3><table class="pr-tb"><thead><tr>${th(["Name","Class","Why"])}</tr></thead><tbody>${D.watch.map(r=>`<tr><td>${esc(r.s.name)}</td><td>${esc(r.c)}</td><td>${esc(r.why.join("; "))}</td></tr>`).join("")}</tbody></table>`:""}
+    ${signs("Hostel warden","HR office","Principal")}</div>`,true);
+  logIt("Printed the hostel students' performance ("+(D.cls==="all"?D.sc.label:cl(D.cls))+")");};
+ACT.hcHsXls=async()=>{const D=hostelData();if(!D.rows.length)return;toast("Preparing the Excel file…");
+  try{const subs=[...new Set(D.rows.flatMap(r=>r.P.subs))];
+    await xlsx("hostel-performance-"+(D.cls==="all"?D.sc.file:D.cls)+"-"+stamp()+".xlsx",[
+      ["Summary",[["Area",D.cls==="all"?D.sc.label:cl(D.cls)],["Hostel students",D.rows.length],["Hostel average %",D.avg==null?"":D.avg],["Day scholars' average %",D.dayAvg==null?"":D.dayAvg],["75% and above",D.top],["Need attention",D.watch.length]]],
+      ["Hostel students",[["Adm. no.","Name","Class","Room",...D.EX.map(E=>E.name+" %"),"Average %","Change","Attendance %","Outpasses"],...D.rows.map(r=>[r.s.id,r.s.name,r.c,roomOf(r.s),...D.EX.map(E=>r.per[E.id]?r.per[E.id].pc:""),r.avg==null?"":r.avg,r.trend==null?"":r.trend,r.s.att!=null?r.s.att:"",outN(r.s)])]],
+      ["Need attention",[["Adm. no.","Name","Class","Why"],...D.watch.map(r=>[r.s.id,r.s.name,r.c,r.why.join("; ")])]],
+      ...D.EX.map(E=>[E.name+" marks",[["Adm. no.","Name","Class",...subs,"Total","Out of","%"],...D.rows.map(r=>{const p=r.per[E.id];return [r.s.id,r.s.name,r.c,...subs.map(k=>p&&num(p.M[k])?+p.M[k]:""),p?p.tot:"",p?p.max:"",p?p.pc:"Absent"];})]])]);
+    toast("Downloaded");logIt("Downloaded the hostel students' performance ("+(D.cls==="all"?D.sc.label:cl(D.cls))+")");}
+  catch(e){toast(e.message||"Could not prepare the file");}};
+["hcAttPrint","hcAttXls","hcMkPrint","hcMkXls","hcRange","hcHsPrint","hcHsXls"].forEach(a=>{if(typeof READ_ACTS!=="undefined")READ_ACTS.add(a);});
 
 /* ---------- 5 · the page ---------- */
 PAGES.hcopy={name:"Hard copies",icon:"doc",mod:"core",title:"Hard copies for the management",
-  sub:"Print or download student attendance (today or a month, class by class) and a class's performance in every exam for meetings.",
+  sub:"Print or download student attendance, a class's performance in every exam, and hostel students' performance.",
   view(){
     if(!HRK()&&S.role!=="principal")return note("HR only","This page is for the HR office.","red");
-    const t=S.ui.hcT==="marks"?"marks":"att";
-    return `<div class="hc-page">${subtabs("hcT",[["att","Student attendance"],["marks","Class performance (marks)"]])}${filterBar()}${t==="marks"?marksView():attView()}</div>`;
+    const t=["marks","hostel"].includes(S.ui.hcT)?S.ui.hcT:"att";
+    return `<div class="hc-page">${subtabs("hcT",[["att","Student attendance"],["marks","Class performance (marks)"],["hostel","Hostel students"]])}${filterBar()}${t==="marks"?marksView():t==="hostel"?hostelView():attView()}</div>`;
   }};
 if(OFFICE_ROLES.hr){const g=OFFICE_ROLES.hr.menu[0][1];if(!g.includes("hcopy")){const i=g.indexOf("hdata");if(i>=0)g.splice(i,1,"hcopy");else g.push("hcopy");}}
 if(typeof SHORT_NAMES!=="undefined")SHORT_NAMES.hcopy="Hard copies";
