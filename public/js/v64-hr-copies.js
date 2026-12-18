@@ -301,7 +301,7 @@ ACT.hcMkXls=async()=>{const {sc,cls,list}=mkSel();if(!list.length){toast("No mar
   }catch(e){toast(e.message||"Could not prepare the file");}};
 /* ---------- 4b · hostel students' performance (18 Dec 2026) ---------- */
 const H=()=>typeof HSTL!=="undefined"?HSTL:{stay:{},rooms:[],blocks:[],outpass:[]};
-const roomOf=s=>{const x=(H().stay||{})[s.id];if(!x)return "Waiting for a room";const r=(H().rooms||[]).find(r=>r.id===x.room)||{},b=(H().blocks||[]).find(b=>b.id===r.block);return "Room "+x.room+(x.bed!=null?" · bed "+(+x.bed+1):"")+(b?" ("+String(b.name).replace(/\s*hostel$/i,"")+")":"");};
+const roomOf=s=>{const x=(H().stay||{})[s.id];if(!x)return "Waiting for a room";const r=(H().rooms||[]).find(r=>r.id===x.room)||{},b=(H().blocks||[]).find(b=>b.id===r.block);return "Room "+String(x.room).replace(/-/g,"\u2011")+(x.bed!=null?" · bed "+(+x.bed+1):"")+(b?" ("+String(b.name).replace(/\s*hostel$/i,"")+")":"");};
 const outN=s=>(H().outpass||[]).filter(o=>o.sid===s.id&&o.status!=="rejected").length;
 function hostelData(){
   const sc=scopeOf(),cls=pickCls(S.ui.hcC),list=cls==="all"?sc.list:[cls],PC={};

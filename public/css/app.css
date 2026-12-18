@@ -4129,3 +4129,52 @@ table th.num,table td.num{white-space:nowrap;text-align:right;font-variant-numer
 }
 @media (max-width:760px){.pad .sub,.pad small{overflow-wrap:break-word}}
 table td.hc-room,table.fit td.hc-room{white-space:nowrap}
+
+/* ===== v71 · no sideways scrolling in any table (18 Dec 2026) =====
+   Above phone width every table fills its box and wraps between words (never inside a word).
+   Phones keep the card layout (table.stack). */
+@media (min-width:761px){
+  .tablewrap{overflow-x:visible}
+  .tablewrap>table,table.fit{width:100%!important;min-width:0!important;table-layout:auto}
+  table.fit th{white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:none}
+  table.fit td{white-space:normal;word-break:normal;overflow-wrap:break-word}
+  table.fit td.num,table.fit th.num,table.fit td .mono,table.fit td.mono{white-space:nowrap}
+  table.fit td:first-child>b,.tablewrap td>b:only-child{white-space:normal}
+  table td.hc-room,table.fit td.hc-room{white-space:normal}
+  .tablewrap table:not(.stack) th:first-child,.tablewrap table:not(.stack) td:first-child{position:static}
+  table.fit-many th,table.fit-many td{padding:7px 6px;font-size:12.5px}
+  table.fit-many td .btn.sm{padding:4px 8px}
+}
+@media (min-width:761px) and (max-width:1200px){
+  table.fit th,table.fit td{padding:8px 8px;font-size:13px}
+  table.fit-many th,table.fit-many td{padding:6px 4px;font-size:11.5px}
+}
+/* the month attendance register: compact day cells so 31 days fit */
+.hc-grid.tablewrap{overflow:visible}
+table.hc-month{min-width:0!important;width:100%;table-layout:fixed}
+table.hc-month th,table.hc-month td{min-width:0;padding:2px 0;font-size:11px}
+table.hc-month .hc-nm{width:150px;position:static;white-space:normal}
+@media (max-width:1100px){table.hc-month .hc-nm{width:118px}}
+table.hc-month td.hc-nm b{white-space:normal;overflow:visible}
+table.hc-month th:nth-last-child(-n+3),table.hc-month td:nth-last-child(-n+3){width:34px}
+@media (max-width:1100px){table.hc-month th small{display:none}table.hc-month th,table.hc-month td{font-size:10px}}
+@media (max-width:760px){
+  table.hc-month.stack tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:3px;padding:10px}
+  table.hc-month.stack td{display:flex;flex-direction:column;align-items:center;padding:2px 0;border:1px solid var(--line-soft);border-radius:6px;font-size:11px}
+  table.hc-month.stack td::before{font-size:9px;color:var(--muted)}
+  table.hc-month.stack td.hc-nm{grid-column:1/-1;align-items:flex-start;border:0;width:auto}
+  table.hc-month.stack td:nth-last-child(-n+3){grid-column:span 2}
+}
+/* v71 · fixes found by the audit */
+@media (min-width:761px){
+  table.fit th,table.fit td{min-width:0!important}
+  table.fit td .pill,table.fit td .tag{white-space:normal}
+}
+#work table td select,#work table td input:not([type=checkbox]):not([type=radio]){max-width:100%}
+@media (max-width:760px){
+  table.stack td,table.stack th{min-width:0!important;white-space:normal}
+  table.stack td select{width:100%;min-width:0}
+}
+.asx-tw,.pr-tw,.ex-tw{overflow-x:visible!important}
+table.asx-t{width:100%!important;min-width:0!important}
+table.asx-t th,table.asx-t td{white-space:normal!important;padding:4px 3px;font-size:11.5px;min-width:0!important}

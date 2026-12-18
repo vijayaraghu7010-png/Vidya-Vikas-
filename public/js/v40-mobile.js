@@ -36,8 +36,9 @@ function fitTables(){
     if(t.classList.contains("stack")&&W<=760)return;
     if(t.dataset.minw===undefined)t.dataset.minw=t.style.minWidth||"";
     const cols=(t.tHead&&t.tHead.rows[0]?t.tHead.rows[0].cells.length:0);
-    const wide=cols>10||t.closest(".ttwrap,.sp-print,.ttm")||t.classList.contains("ttm");
-    if(W>760&&W<=1366&&!wide){t.style.minWidth="0";t.classList.add("fit");}
+    /* 18 Dec 2026: no sideways scrolling in any table — every table fits the screen above phone width */
+    const wide=!!t.closest(".sp-print");
+    if(W>760&&!wide){t.style.minWidth="0";t.classList.add("fit");t.classList.toggle("fit-many",cols>7);}
     else{t.style.minWidth=t.dataset.minw;t.classList.remove("fit");}
   });
 }
