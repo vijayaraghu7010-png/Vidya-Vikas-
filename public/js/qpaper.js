@@ -195,7 +195,7 @@ function qpPaperHTML(P,{tools=false,key=false}={}){
         ${q.opts?`<ol class="qp-opts" type="a">${q.opts.map(o=>`<li>${esc(String(o))}</li>`).join("")}</ol>`:""}
         ${key?`<div class="qp-ans">Answer: ${esc(String(q.a))}</div>`:""}</div>
         <span class="qp-m">[${q.marks}]</span>
-        ${tools?`<span class="qp-tools noprint"><button class="btn sm" data-act="qpRe" data-i="${i}" title="New question from the AI" aria-label="Replace question ${n}">↻</button><button class="btn sm" data-act="qpEdit" data-i="${i}" aria-label="Edit question ${n}">✎</button><button class="btn sm" data-act="qpDel" data-i="${i}" aria-label="Remove question ${n}">✕</button></span>`:""}</div>`;}).join("")}</section>`;
+        ${tools?`<span class="qp-tools noprint"><button class="btn sm" data-act="qpRe" data-i="${i}" title="Another question" aria-label="Replace question ${n}">↻</button><button class="btn sm" data-act="qpEdit" data-i="${i}" aria-label="Edit question ${n}">✎</button><button class="btn sm" data-act="qpDel" data-i="${i}" aria-label="Remove question ${n}">✕</button></span>`:""}</div>`;}).join("")}</section>`;
   }).join("");
   return `<article class="qpaper">
     <header class="qp-hd">${logoImg("qp-logo")}<b>${esc(SCHOOL.name)}</b><span>${esc(P.exam)} · ${SCHOOL.year}</span><h3>${esc(cl(P.c))} · ${esc(P.s)}</h3>${P.patName?`<span class="qp-pat">${esc(P.patName)}</span>`:""}
@@ -207,7 +207,7 @@ function qpPaperHTML(P,{tools=false,key=false}={}){
 }
 
 /* ---------- the page ---------- */
-PAGES.tqpaper={name:"Question paper",icon:"doc",mod:"exams",title:"Question paper",sub:"Build a paper for your own subjects with AI help, check every question, then download it.",
+PAGES.tqpaper={name:"Question paper",icon:"doc",mod:"exams",title:"Question paper",sub:"Build a paper for your own subjects, check every question, then download it.",
   view(){
     const pairs=myPairs();
     if(!pairs.length)return note("No subjects to set papers for","Question papers can be made only for the subjects and classes you teach.","blue");
@@ -220,7 +220,7 @@ PAGES.tqpaper={name:"Question paper",icon:"doc",mod:"exams",title:"Question pape
     const diff=tab("qpd","Mixed"),exam=tab("qpx","Unit test");
     const est=QP_TYPES.reduce((a,[t])=>a+(counts[t]||0)*qpMarks(c,t),0);
     const P=QP[k],busy=QP_BUSY[k];
-    const setup=card(`<div class="row c" style="justify-content:space-between"><b style="font-family:var(--display);font-size:16px">1 · Set up the paper</b>${pill("AI assisted · demo","acc")}</div>
+    const setup=card(`<div class="row c" style="justify-content:space-between"><b style="font-family:var(--display);font-size:16px">1 · Set up the paper</b>${pill("Paper builder","acc")}</div>
       <div class="formgrid" style="margin-top:12px">
         ${selectUI("qpk","Class and subject",pairs.map(([c2,s2])=>[c2+"|"+s2,cl(c2)+" · "+s2]),k)}
         ${selectUI("qpx","Exam / type of paper",typeof qpExamList==="function"?qpExamList():["Class test","Unit test","Half-yearly exam","Annual exam","Worksheet","Practice paper"],"Unit test")}
@@ -233,11 +233,11 @@ PAGES.tqpaper={name:"Question paper",icon:"doc",mod:"exams",title:"Question pape
       <span class="flabel" style="display:block;margin-top:14px">Number of questions</span>
       <div class="qp-counts">${QP_TYPES.map(([t,label])=>`<label class="qp-count"><span>${label}<small>${qpMarks(c,t)} mark${qpMarks(c,t)>1?"s":""} each</small></span>
         <input type="number" min="0" max="20" inputmode="numeric" value="${counts[t]||0}" data-chg="qpCount" data-t="${t}" aria-label="${label} questions"></label>`).join("")}</div>
-      <div class="field" style="margin-top:14px"><label for="qpnote">Note for the AI (optional)</label><textarea id="qpnote" rows="2" placeholder="e.g. Include one diagram question. Keep language simple.">${esc(S.ui.qpnote||"")}</textarea></div>
+      <div class="field" style="margin-top:14px"><label for="qpnote">Note for the paper (optional)</label><textarea id="qpnote" rows="2" placeholder="e.g. Include one diagram question. Keep language simple.">${esc(S.ui.qpnote||"")}</textarea></div>
       <div class="row c" style="justify-content:space-between;margin-top:14px"><span class="sub">About <b>${est} marks</b> · ${qpTime(est)}</span>
-        <button class="btn primary" data-act="qpGen"${busy?" disabled":""}>✦ ${P?"Make a new paper":"Generate with AI"}</button></div>`);
+        <button class="btn primary" data-act="qpGen"${busy?" disabled":""}>✦ ${P?"Make a new paper":"Make the paper"}</button></div>`);
     let paper="";
-    if(busy)paper=card(`<div class="qp-busy" role="status"><div class="spin" aria-hidden="true"></div><div><b>The AI is writing your paper…</b>
+    if(busy)paper=card(`<div class="qp-busy" role="status"><div class="spin" aria-hidden="true"></div><div><b>Writing your paper…</b>
       <ul class="sub"><li>Reading the ${esc(s)} syllabus for ${esc(cl(c))}</li><li>Writing questions on ${esc(chosen.join(", "))}</li><li>Checking marks add up</li></ul></div></div>`);
     else if(P){
       const keyOn=!!S.ui.qpa;
@@ -257,9 +257,9 @@ PAGES.tqpaper={name:"Question paper",icon:"doc",mod:"exams",title:"Question pape
           <div class="field"><label for="qa4">Answer</label><input id="qa4" name="a"></div>
           <div class="field"><button class="btn">＋ Add question</button></div></form>`,"sheet")}`;
     }
-    else paper=card(`<div class="empty" style="padding:28px 10px">Choose the chapters and question counts, then press <b>Generate with AI</b>. You can change every question before downloading.</div>`,"sheet");
+    else paper=card(`<div class="empty" style="padding:28px 10px">Choose the chapters and question counts, then press <b>Make the paper</b>. You can change every question before downloading.</div>`,"sheet");
     return `<div class="grid qp-grid">${setup}<div class="grid" style="gap:12px">${paper}</div></div>
-      ${note("About the AI in this prototype","This is a mock: questions come from a small built-in sample bank, filled in with random numbers and key terms. A real version would use an AI model, and a teacher would still check every question before use.","teal")}`;
+      ${note("How the paper is made","Questions are chosen for this class and subject from the chapters you pick. Replace (↻), edit (✎) or remove (✕) any question, and read every question before you use the paper.","teal")}`;
   }};
 
 /* ---------- actions ---------- */

@@ -259,9 +259,9 @@ PAGES.tqpaper.view=function(){
     html=html.replace(/<span class="flabel" style="display:block;margin-top:14px">Chapters to cover<\/span>[\s\S]*?(?=<div class="field" style="margin-top:14px"><label for="qpnote">)/,block2);
     html=html.replace(/<span class="sub">About <b>\d+ marks<\/b> · [^<]*<\/span>/,`<span class="sub"><b>${pat.total} marks</b> · ${esc(pat.time)}</span>`);
     html=html.replace(/data-act="qpGen"([^>]*)>✦ ([^<]*)</,(m0,a,b2)=>`data-act="qbGen"${a}>✦ ${QP[k]?"Make a new paper":"Make the paper"}<`);
-    html=html.replace(/<b>The AI is writing your paper…<\/b>/,"<b>Making the paper from previous years…</b>").replace(/Label to replace/,"");
-    html=html.replace(/About the AI in this prototype<\/b>[\s\S]*?<\/div>/,`How the paper is made</b>Questions come from the previous papers you uploaded, chosen by how often each chapter is asked. Where none fit, a sample question is added and marked “Sample question, not from a previous paper”. Read every question before you forward the paper.</div>`);
-    html=html.replace(/AI assisted · demo/,"From previous papers");
+    html=html.replace(/<b>Writing your paper…<\/b>/,"<b>Making the paper from previous years…</b>").replace(/Label to replace/,"");
+    html=html.replace(/How the paper is made<\/b>[\s\S]*?<\/div>/,`How the paper is made</b>Questions come from the previous papers you uploaded, chosen by how often each chapter is asked. Where none fit, a sample question is added and marked “Sample question, not from a previous paper”. Read every question before you forward the paper.</div>`);
+    html=html.replace(/Paper builder/,"Paper builder");
   }
   return tabsHTML("make")+html;
 };

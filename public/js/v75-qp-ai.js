@@ -5,7 +5,7 @@
    Difficulty (the same words, different questions by board):
      State Board: Easy = book back · Hard = interior and tricky · Mixed = book back, interior and tricky
      CBSE:        Easy = NCERT textbook · Hard = HOTS and tricky · Mixed = NCERT, HOTS and tricky
-   The AI is never named on screen (user's request). */
+   No brand or "AI" wording on screen (user's request). */
 (function(){
 if(!PAGES.tqpaper||!window.vvQP)return;
 const V=window.vvQP;
@@ -40,21 +40,21 @@ PAGES.tqpaper.view=function(){
   if(S.role!=="teacher"||(S.ui.qbt&&S.ui.qbt!=="make"))return h;
   const k=V.curKey(),busy=QP_BUSY[k]==="ai",x=V.ctxOf(k),D=dOf(x.b),cur=diffNow();
   /* drafts made with the earlier version: relabel without the AI's name */
-  {const P0=QP[k];if(P0&&P0.qs)P0.qs.forEach(q=>{if(q.src&&/gemini/i.test(q.src))q.src=q.src.replace(/written by gemini/i,"AI written").replace(/gemini/ig,"AI");});
+  {const P0=QP[k];if(P0&&P0.qs)P0.qs.forEach(q=>{if(q.src&&/gemini/i.test(q.src))q.src=q.src.replace(/\s*·?\s*written by gemini\s*·?\s*/i," · ").replace(/gemini|\bAI written\b|\bAI\b/ig,"").replace(/^\s*·\s*|\s*·\s*$/g,"").trim()||"Check it";});
    if(P0&&P0.patName&&/gemini/i.test(P0.patName))P0.patName=P0.patName.replace(/\s*·\s*written by gemini/i,"");}
   h=h.replace(/(<button class="btn primary" data-act="(?:qpGen|qbGen)"([^>]*)>)([^<]*)(<\/button>)/,(m,open,attrs)=>
-    `<span class="qg-btns"><button class="btn" data-act="${/qbGen/.test(open)?"qbGen":"qpGen"}"${attrs}>${/qbGen/.test(open)?"From previous papers":"From the sample bank"}</button><button class="btn primary qg-go" data-act="qgGen"${busy?" disabled":""}>✦ Write with AI</button></span>`);
+    `<span class="qg-btns"><button class="btn" data-act="${/qbGen/.test(open)?"qbGen":"qpGen"}"${attrs}>${/qbGen/.test(open)?"From previous papers":"From the sample bank"}</button><button class="btn primary qg-go" data-act="qgGen"${busy?" disabled":""}>✦ Generate paper</button></span>`);
   /* one difficulty choice for both patterns, with what it means for this class's board */
   h=h.replace(/<span class="flabel" style="display:block;margin-top:14px">Difficulty<\/span>\s*<div class="seg" role="group" aria-label="Difficulty">[\s\S]*?<\/div>/,"");
   const dblock=`<span class="flabel" style="display:block;margin-top:14px">Difficulty · ${x.b==="CBSE"?"CBSE":"State Board"}</span>
     <div class="qg-diff" role="group" aria-label="Difficulty">${["Easy","Mixed","Hard"].map(kk=>{const [l,t,dd]=D[kk];return `<button type="button" data-ui="qpd:${kk}" aria-pressed="${cur===kk}"><b>${l}</b><span>${t}</span><small>${dd}</small></button>`;}).join("")}</div>`;
   h=h.replace(/(<div class="field" style="margin-top:14px"><label for="qpnote">)/,dblock+"$1");
-  h=h.replace(/Read every question before you forward the paper\./,"<b>Write with AI</b> writes new questions from the chosen chapters at the chosen difficulty. Read every question before you forward the paper.");
-  h=h.replace(/<b>About the AI in this prototype<\/b>[\s\S]*?<\/div>/,"<b>How the paper is made</b><b>Write with AI</b> writes new questions for this class and subject from the chosen chapters, at the chosen difficulty. <b>From the sample bank</b> uses the school's built-in questions. Read every question before you forward the paper.</div>");
-  if(busy)h=h.replace(/<b>(The AI is writing your paper…|Making the paper from previous years…)<\/b>/,"<b>The AI is writing your paper…</b>");
+  h=h.replace(/Read every question before you forward the paper\./,"<b>Generate paper</b> writes new questions from the chosen chapters at the chosen difficulty. Read every question before you forward the paper.");
+  h=h.replace(/<b>How the paper is made<\/b>Questions are chosen[\s\S]*?<\/div>/,"<b>How the paper is made</b><b>Generate paper</b> writes new questions for this class and subject from the chosen chapters, at the chosen difficulty. <b>From the sample bank</b> uses the school's built-in questions. Read every question before you forward the paper.</div>");
+  if(busy)h=h.replace(/<b>(Writing your paper…|Making the paper from previous years…)<\/b>/,"<b>Writing your paper…</b>");
   return h;
 };
-const srcOf=k=>(k?k+" · ":"")+"AI written · check it";
+const srcOf=k=>(k?k+" · ":"")+"check it";
 ACT.qgGen=async()=>{
   const k=V.curKey();
   const st=QPAPERS[k];if(st&&st.status==="forwarded"){toast("This paper is with the HR office. Take it back first to change it.");return;}
@@ -78,9 +78,9 @@ ACT.qgGen=async()=>{
     const P=p.pat?{c:p.x.c,s:p.x.s,exam,diff,topics:p.chapters,counts:{},note:S.ui.qpnote,qs,sections:p.sections.map(s=>({t:s.t,d:s.d,m:s.m,ask:s.ask,either:s.either})),total:p.pat.total,time:p.pat.time,inst:p.pat.inst,patName:p.pat.name+" · "+V.bname(p.x.b),made:now()}
       :{c:p.x.c,s:p.x.s,exam,diff,topics:p.chapters,counts:Object.fromEntries(p.sections.map(s=>[s.type,s.n])),note:S.ui.qpnote,qs,made:now()};
     QP[k]=P;delete QP_BUSY[k];
-    audit(`Wrote a ${exam.toLowerCase()} paper with AI for ${p.x.c} ${p.x.s} (${diff}, ${qs.length} questions)`,"Staff only");
+    audit(`Generated a ${exam.toLowerCase()} paper for ${p.x.c} ${p.x.s} (${diff}, ${qs.length} questions)`,"Staff only");
     if(S.page==="tqpaper")render(true);
-    toast(filled?`Paper ready · ${filled} of ${qs.length} are sample questions because the AI was busy. Press ↻ on them for new ones.`:`Paper ready · ${qs.length} questions (${diff}). Check every question.`);
+    toast(filled?`Paper ready · ${filled} of ${qs.length} are sample questions (the server was busy). Press ↻ on them for new ones.`:`Paper ready · ${qs.length} questions (${diff}). Check every question.`);
     if(typeof queueFlush==="function")queueFlush();
   }catch(e){delete QP_BUSY[k];render(true);toast(e.message||"The paper could not be written. Please try again.");}
 };

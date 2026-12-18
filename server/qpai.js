@@ -20,13 +20,22 @@ const SYSTEM=`You are an experienced Indian school teacher who sets exam questio
 Write original, clear, age-appropriate questions that match the class level and the board's syllabus exactly.
 Use only the chapters given. Spread questions fairly across those chapters. Never repeat a question.
 Follow the pattern exactly: the number of questions and the marks in each section.
-Multiple choice questions have exactly 4 options and one correct answer. Give a short correct answer (or answer points) for every question.
+Multiple choice questions have exactly 4 options and one correct answer.
+Keep answers short: for multiple choice and fill in the blank, only the correct answer; for short answers, one or two lines; for long answers, 3 to 5 key points in one line separated by semicolons.
 Use simple Indian English with British spelling unless another language is asked for.
 Write maths as plain text that prints well: use √, ², ³, π, ×, ÷, ½ and fractions like 3/4. Never use LaTeX or backslashes.
 Follow the difficulty rule exactly and label every question with its kind.
 Reply with JSON only: {"questions":[{"section":0,"type":"mcq","marks":1,"kind":"...","question":"...","options":["...","...","...","..."],"answer":"...","chapter":"..."}]}`;
 /* any LaTeX that slips through becomes plain symbols */
 const clean=t=>String(t).replace(/\\sqrt\{([^}]*)\}/g,"√($1)").replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g,"$1/$2").replace(/\^\{?2\}?/g,"²").replace(/\^\{?3\}?/g,"³").replace(/\\pi/g,"π").replace(/\\times/g,"×").replace(/\\div/g,"÷").replace(/\\le(q)?/g,"≤").replace(/\\ge(q)?/g,"≥").replace(/\\neq/g,"≠").replace(/\$+/g,"").replace(/\\[a-zA-Z]+/g,"").replace(/[{}]/g,"");
+/* at most 5 requests at a time for the whole school, so many teachers at once stay within the per-minute limit */
+/* fastest first; each model has its own free allowance, so a busy or used-up one is skipped */
+const MODELS=["gemini-flash-lite-latest","gemini-flash-latest"];
+let RUNNING=0;const WAITING=[];
+/* and no more than QP_RPM requests in any minute (the free plan's per-minute limit): later ones wait their turn */
+const RPM=Math.max(4,+process.env.QP_RPM||12),SENT=[];
+async function paced(){for(;;){const now=Date.now();while(SENT.length&&now-SENT[0]>60000)SENT.shift();if(SENT.length<RPM){SENT.push(now);return;}await new Promise(z=>setTimeout(z,60000-(now-SENT[0])+50));}}
+function gate(fn){return new Promise(ok=>{const go=async()=>{RUNNING++;try{await paced();ok(await fn());}finally{RUNNING--;const n=WAITING.shift();if(n)n();}};RUNNING<5?go():WAITING.push(go);});}
 const S=(v,n)=>String(v==null?"":v).replace(/\s+/g," ").trim().slice(0,n);
 async function write(b){
   const cls=S(b.cls,20),sub=S(b.sub,60),grade=S(b.grade,10)||cls.split("-")[0],board=BOARD[b.board]||BOARD.Matric;
@@ -39,25 +48,35 @@ async function write(b){
   const head=[`Class: ${grade==="UKG"?"UKG":"Class "+grade} (section ${cls})`,`Subject: ${sub}`,`Board: ${board}`,`Exam: ${S(b.exam,60)||"Unit test"}`,`Difficulty rule: ${D.say}\nLabel each question's "kind" as one of: ${D.kinds.join(", ")}.`,
     `Chapters to cover:\n${chapters.map((c,i)=>(i+1)+". "+c).join("\n")}`].join("\n\n");
   const tail=[LANG[sub]||"",b.note?`Teacher's note: ${S(b.note,400)}`:""].filter(Boolean).join("\n\n");
-  /* one Gemini request per section, all at once: smaller answers come back much faster */
-  const one=async x=>{
-    const prompt=head+`\n\nWrite only this part of the paper (use "section": ${x.i} for every question):\n${x.t}${x.d?" ("+x.d+")":""}: exactly ${x.n} question${x.n>1?"s":""} of ${x.m} mark${x.m>1?"s":""} each, ${TYPE[x.type]}.`+(tail?"\n\n"+tail:"");
-    const opt={maxTokens:Math.min(12000,800+x.n*(x.m>=4?420:200)),timeout:25000,models:["gemini-flash-lite-latest","gemini-flash-latest"]};
-    let r=await grammar.askJSON(SYSTEM,prompt,opt);
-    for(const wait of [1500,4000]){if(!r.err||r.err==="nokey")break;await new Promise(z=>setTimeout(z,wait));r=await grammar.askJSON(SYSTEM,prompt,opt);}
-    return r;};
-  const res=await Promise.all(sections.map(one));
+  /* small batches of about 6 questions, all written at the same time: each comes back in a few seconds.
+     Batches of one section look at different chapters so they don't repeat each other. */
+  const jobs=[];sections.forEach(x=>{const parts=Math.max(1,Math.ceil(x.n/8));let left=x.n;
+    for(let j=0;j<parts;j++){const n=Math.ceil(left/(parts-j));left-=n;
+      const focus=parts>1&&chapters.length>1?chapters.filter((_,ci)=>ci%parts===j%parts):chapters;
+      jobs.push({x,n,ask:x.m<=2?n+1:n,focus:focus.length?focus:chapters,part:j,parts});}});
+  const one=async job=>{const x=job.x;
+    const prompt=head+(job.parts>1?`\n\nFor this batch use mainly these chapters: ${job.focus.join("; ")}.`:"")+`\n\nWrite only this part of the paper (use "section": ${x.i} for every question):\n${x.t}${x.d?" ("+x.d+")":""}: exactly ${job.ask} question${job.ask>1?"s":""} of ${x.m} mark${x.m>1?"s":""} each, ${TYPE[x.type]}.`+(tail?"\n\n"+tail:"");
+    const opt={maxTokens:Math.min(6000,500+job.ask*(x.m>=4?300:130)),timeout:20000,models:MODELS};
+    let r=await gate(()=>grammar.askJSON(SYSTEM,prompt,opt));
+    for(const wait of [1500,6000]){if(!r.err||r.err==="nokey")break;await new Promise(z=>setTimeout(z,wait));r=await gate(()=>grammar.askJSON(SYSTEM,prompt,opt));}
+    return {...r,sec:x.i,want:job.ask};};
+  const res=await Promise.all(jobs.map(one));
+  /* one top-up round: ask again only for what is still missing in each section */
+  const have={};res.forEach(x=>{const n=x.data&&Array.isArray(x.data.questions)?Math.min(x.want,x.data.questions.length):0;have[x.sec]=(have[x.sec]||0)+n;});
+  const miss=sections.filter(x=>(have[x.i]||0)<x.n).map(x=>({x,n:x.n-(have[x.i]||0),ask:x.n-(have[x.i]||0)+1,focus:chapters,part:0,parts:1}));
+  if(miss.length&&!res.every(x=>x.err==="nokey")){await new Promise(z=>setTimeout(z,1200));res.push(...await Promise.all(miss.map(one)));}
   const bad=res.find(r=>r.err);
-  if(bad&&res.every(r=>r.err))return {err:bad.err==="nokey"?"The AI is not set up on the school server yet.":"The AI could not write the paper right now. Please try again in a minute."};
-  const r={model:(res.find(x=>x.model)||{}).model,data:{questions:res.flatMap((x,i)=>x.data&&Array.isArray(x.data.questions)?x.data.questions.map(q=>({...q,section:sections[i].i})):[])}};
+  if(bad&&res.every(r=>r.err))return {err:bad.err==="nokey"?"Paper writing is not set up on the school server yet.":"The paper could not be written right now. Please try again in a minute."};
+  const r={model:(res.find(x=>x.model)||{}).model,data:{questions:res.flatMap(x=>x.data&&Array.isArray(x.data.questions)?x.data.questions.slice(0,x.want).map(q=>({...q,section:x.sec})):[])}};
   const list=r.data.questions.map(q=>{
     const sec=sections.find(x=>x.i===+q.section)||sections.find(x=>x.m===+q.marks)||sections[0];
     const opts=Array.isArray(q.options)?q.options.map(o=>clean(S(o,200))).filter(Boolean).slice(0,4):null;
     const kind=D.kinds.find(k=>k.toLowerCase()===String(q.kind||"").toLowerCase())||D.kinds[0];
     return {kind,sec:sec.i,type:sec.type,marks:sec.m,q:clean(S(q.question,1200)),opts:sec.type==="mcq"&&opts&&opts.length>=2?opts:undefined,a:clean(S(q.answer,600))||"—",chName:S(q.chapter,120)};
   }).filter(q=>q.q.length>3);
-  /* keep exactly the asked number per section */
-  const out=[];sections.forEach(x=>{out.push(...list.filter(q=>q.sec===x.i).slice(0,x.n));});
+  /* no repeated question, then exactly the asked number per section (the spares fill any gap) */
+  const seen=new Set(),uniq=list.filter(q=>{const k=q.q.toLowerCase().replace(/[^a-z0-9\u0900-\u0bff]+/g," ").trim();if(seen.has(k))return false;seen.add(k);return true;});
+  const out=[];sections.forEach(x=>{out.push(...uniq.filter(q=>q.sec===x.i).slice(0,x.n));});
   return {questions:out,model:r.model,asked:want};
 }
 module.exports={write,ready:()=>grammar.hasKey()};
