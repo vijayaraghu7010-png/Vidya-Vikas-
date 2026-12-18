@@ -4299,3 +4299,7 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 .as-tag{font-size:12px;color:var(--muted)}.as-tag+.as-tag::before{content:"· ";}
 .as-tag.ew{color:#6d28d9}
 .hw2-sb{color:#1d4ed8;font-size:12px}
+/* v75 · Write with Gemini */
+.qg-btns{display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.qg-go{background:linear-gradient(135deg,#4d6b2f,#3b5a8c)!important;border-color:transparent!important;color:#fff!important}
+@media (max-width:640px){.qg-btns{width:100%}.qg-btns .btn{flex:1}}

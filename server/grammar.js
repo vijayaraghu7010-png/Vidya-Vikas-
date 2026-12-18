@@ -82,4 +82,24 @@ async function toTamil(text){
   return (await gemini(TAMIL,src,"tamil")).out;
 }
 
-module.exports={correct,basicFix,toTamil};
+/* v75: a longer Gemini call that answers in JSON (question papers) */
+async function askJSON(system,text,{maxTokens=8192,timeout=50000,temperature=0.6,models:mo}={}){
+  const key=apiKey();if(!key)return {err:"nokey"};
+  const order=(mo||["gemini-flash-lite-latest","gemini-flash-latest","gemini-3.5-flash"]).filter((m,i,a)=>a.indexOf(m)===i);
+  const models=(process.env.GEMINI_MODEL?[process.env.GEMINI_MODEL]:[]).concat(order);
+  let last="";
+  for(const MODEL of models)try{
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,{method:"POST",
+      headers:{"Content-Type":"application/json","x-goog-api-key":key},
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text}]}],generationConfig:{temperature,maxOutputTokens:maxTokens,responseMimeType:"application/json"}}),
+      signal:AbortSignal.timeout(timeout)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error("Gemini "+r.status+": "+((j.error&&j.error.message)||"").slice(0,120));
+    const c=(j.candidates||[])[0];const out=c?((c.content&&c.content.parts)||[]).map(p=>p.text||"").join("").trim():"";
+    if(!out)throw new Error("empty answer ("+(c&&c.finishReason||"no candidate")+")");
+    let data;try{data=JSON.parse(out);}catch(_){const m=out.match(/\{[\s\S]*\}/);data=JSON.parse(m?m[0]:out);}
+    return {data,model:MODEL};
+  }catch(e){last=e.message;console.warn("[qpaper] "+MODEL+" not used ("+e.message+")");}
+  return {err:last||"Gemini could not be reached"};
+}
+module.exports={correct,basicFix,toTamil,askJSON,hasKey:()=>!!apiKey()};

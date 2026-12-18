@@ -202,6 +202,7 @@ migrateDirector();
 })();
 /* v69: free SMS to parents through the school's own phones */
 const SMS=require("./sms.js")({db,q,MEM,save});
+const QPAI=require("./qpai.js");
 /* the admin login: one office record with okey "admin" (data entry, data security, corrections) */
 (function migrateAdmin(){
   if(MEM.OFFICE.some(o=>o.okey==="admin"))return;
@@ -569,6 +570,18 @@ async function api(req,res,url){
       catch(e){json(res,400,{error:e.message});}
       return;}
     json(res,404,{error:"Unknown email request."});return;
+  }
+  /* v75: Gemini writes a question paper for the teacher's own class and subject */
+  if(route==="GET /api/ai/qpaper"){json(res,200,{ready:QPAI.ready()});return;}
+  if(route==="POST /api/ai/qpaper"){
+    const b=await body(req,32768),cls=String(b.cls||""),sub=String(b.sub||"");
+    const me=(MEM.TEACHERS||[]).find(t=>t.id===sess.uid)||{},as=(MEM.ASSIGN||{})[cls+"|"+sub];
+    const mine=sess.role==="principal"||(sess.role==="teacher"&&(as?as===sess.uid:((me.subs||[]).includes(sub)&&(me.sec||[]).includes(cls))));
+    if(!mine){json(res,403,{error:"You can make papers only for the classes and subjects you teach."});return;}
+    const r=await QPAI.write(b);
+    if(r.err){json(res,r.err.startsWith("Gemini is not set up")?503:400,{error:r.err});return;}
+    hist(sess,"change","Question paper","Gemini wrote "+r.questions.length+" questions for "+cls+" "+sub,null,ip);
+    json(res,200,r);return;
   }
   /* v69: a teacher sends today's homework SMS for a class now (otherwise it goes at the set time) */
   if(route==="POST /api/sms/homework"){
