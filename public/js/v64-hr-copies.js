@@ -301,7 +301,7 @@ ACT.hcMkXls=async()=>{const {sc,cls,list}=mkSel();if(!list.length){toast("No mar
   }catch(e){toast(e.message||"Could not prepare the file");}};
 /* ---------- 4b · hostel students' performance (18 Dec 2026) ---------- */
 const H=()=>typeof HSTL!=="undefined"?HSTL:{stay:{},rooms:[],blocks:[],outpass:[]};
-const roomOf=s=>{const x=(H().stay||{})[s.id];if(!x)return "Waiting for a room";const r=(H().rooms||[]).find(r=>r.id===x.room)||{},b=(H().blocks||[]).find(b=>b.id===r.block);return (b?b.name+" · ":"")+"Room "+x.room+(x.bed!=null?" · bed "+(+x.bed+1):"");};
+const roomOf=s=>{const x=(H().stay||{})[s.id];if(!x)return "Waiting for a room";const r=(H().rooms||[]).find(r=>r.id===x.room)||{},b=(H().blocks||[]).find(b=>b.id===r.block);return "Room "+x.room+(x.bed!=null?" · bed "+(+x.bed+1):"")+(b?" ("+String(b.name).replace(/\s*hostel$/i,"")+")":"");};
 const outN=s=>(H().outpass||[]).filter(o=>o.sid===s.id&&o.status!=="rejected").length;
 function hostelData(){
   const sc=scopeOf(),cls=pickCls(S.ui.hcC),list=cls==="all"?sc.list:[cls],PC={};
@@ -326,7 +326,7 @@ function hostelView(){
   return `${head}<h3 class="hc-what">Hostel students' performance · ${esc(D.cls==="all"?D.sc.label:cl(D.cls))} · ${D.EX.map(E=>esc(E.name)).join(", ")}</h3>
     <div class="hc-kpis">${[["Hostel students",D.rows.length],["Hostel average",D.avg==null?"—":D.avg+"%"],["Day scholars' average",D.dayAvg==null?"—":D.dayAvg+"%"],["Difference",cmp==null?"—":(cmp>0?"+":"")+cmp+" points"],["75% and above",D.top],["Need attention",D.watch.length]].map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
     ${D.watch.length?block("Need attention",`<ul class="hc-watch">${D.watch.map(r=>`<li data-student="${r.s.id}" tabindex="0"><b>${esc(r.s.name)} · ${esc(r.c)}</b><span>${esc(r.why.join(" · "))}</span></li>`).join("")}</ul>`):""}
-    ${block("Every hostel student",table(["Student","Class","Room",...D.EX.map(E=>"#"+esc(E.name)),"#Average","#Change","#Attendance","#Outpasses"],D.rows.map(r=>`<tr data-student="${r.s.id}"><td><b>${esc(r.s.name)}</b><div class="sub mono">${r.s.id}</div></td><td>${esc(r.c)}</td><td class="sub">${esc(roomOf(r.s))}</td>
+    ${block("Every hostel student",table(["Student","Class","Room",...D.EX.map(E=>"#"+esc(E.name)),"#Average","#Change","#Attendance","#Outpasses"],D.rows.map(r=>`<tr data-student="${r.s.id}"><td><b>${esc(r.s.name)}</b><div class="sub mono">${r.s.id}</div></td><td>${esc(r.c)}</td><td class="sub hc-room">${esc(roomOf(r.s))}</td>
       ${D.EX.map(E=>{const p=r.per[E.id];return `<td class="num">${p?p.pc+"%"+(p.fail.length?` <span class="pm-bad">${p.fail.length}✗</span>`:""):"—"}</td>`;}).join("")}
       <td class="num"><b${r.avg!=null&&r.avg<50?' class="pm-bad"':""}>${r.avg==null?"—":r.avg+"%"}</b></td><td class="num">${tr(r.trend)}</td><td class="num">${r.s.att!=null?r.s.att+"%":"—"}</td><td class="num">${outN(r.s)}</td></tr>`),860),"percent of the marks; ✗ = subjects below the pass mark")}`;
 }
