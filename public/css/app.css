@@ -4276,3 +4276,26 @@ body.prin .ar-banner,body.prin .op-jump{border-radius:14px;box-shadow:var(--pp-s
 @media (max-width:760px){body.prin .topbar{padding:12px 16px}body.prin .topbar h1{font-size:20px}body.prin .pad{padding:18px 14px 56px;gap:20px}body.prin .card{padding:16px}}
 body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 @media (max-width:760px){body.prin .sp-dec .pc-dec-a{flex-wrap:wrap}body.prin .sp-dec .pc-dec-a .btn{flex:1 1 auto;white-space:nowrap}body.prin .sp-dec .pc-dec-a .btn.ghost{flex:0 0 auto}}
+
+/* ===== v74 · no rounded badge behind status words, in every portal (18 Dec 2026) =====
+   The word stays, in its colour (green good, red problem, amber warning); the bubble behind it is gone. */
+.pill,.ow-due,.as-tag,.hw2-sb,.pc-type,.tag,.topbar .demo,.sm-ns{background:none!important;padding:0!important;border-radius:0!important;box-shadow:none!important;border:0!important;white-space:nowrap}
+.pill{font-weight:700;font-size:12.5px;letter-spacing:0}
+.pill.ok,.ow-due.ok{color:#3f7a1f!important}
+.pill.bad,.ow-due.bad{color:#b42318!important}
+.pill.warn,.ow-due.warn{color:#a15c07!important}
+.pill.info,.ow-due.info{color:#1d4ed8!important}
+.pill.acc{color:#6d28d9!important}
+.pill.lock{color:#6b4ea0!important}
+.pill.mute{color:var(--muted)!important}
+:root[data-theme="dark"] .pill.ok,:root[data-theme="dark"] .ow-due.ok{color:#a8d86a!important}
+:root[data-theme="dark"] .pill.bad,:root[data-theme="dark"] .ow-due.bad{color:#f4978e!important}
+:root[data-theme="dark"] .pill.warn,:root[data-theme="dark"] .ow-due.warn{color:#f2bd6b!important}
+:root[data-theme="dark"] .pill.info,:root[data-theme="dark"] .ow-due.info{color:#9ab8f8!important}
+:root[data-theme="dark"] .pill.acc{color:#c7a8f8!important}
+:root[data-theme="dark"] .pill.lock{color:#c3b0e6!important}
+.pc-type,.tag{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.ow-due{font-size:13px}
+.as-tag{font-size:12px;color:var(--muted)}.as-tag+.as-tag::before{content:"· ";}
+.as-tag.ew{color:#6d28d9}
+.hw2-sb{color:#1d4ed8;font-size:12px}
