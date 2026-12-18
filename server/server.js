@@ -579,9 +579,9 @@ async function api(req,res,url){
     const mine=sess.role==="principal"||(sess.role==="teacher"&&(as?as===sess.uid:((me.subs||[]).includes(sub)&&(me.sec||[]).includes(cls))));
     if(!mine){json(res,403,{error:"You can make papers only for the classes and subjects you teach."});return;}
     const r=await QPAI.write(b);
-    if(r.err){json(res,r.err.startsWith("Gemini is not set up")?503:400,{error:r.err});return;}
-    hist(sess,"change","Question paper","Gemini wrote "+r.questions.length+" questions for "+cls+" "+sub,null,ip);
-    json(res,200,r);return;
+    if(r.err){json(res,r.err.startsWith("The AI is not set up")?503:400,{error:r.err});return;}
+    hist(sess,"change","Question paper","The AI wrote "+r.questions.length+" questions for "+cls+" "+sub+" ("+(b.diff||"Mixed")+")",null,ip);
+    json(res,200,{questions:r.questions,asked:r.asked});return;
   }
   /* v69: a teacher sends today's homework SMS for a class now (otherwise it goes at the set time) */
   if(route==="POST /api/sms/homework"){

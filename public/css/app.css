@@ -4303,3 +4303,9 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 .qg-btns{display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .qg-go{background:linear-gradient(135deg,#4d6b2f,#3b5a8c)!important;border-color:transparent!important;color:#fff!important}
 @media (max-width:640px){.qg-btns{width:100%}.qg-btns .btn{flex:1}}
+/* v75 · difficulty with its meaning */
+.qg-diff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.qg-diff button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line,#d0d5dd);border-radius:12px;background:var(--card,#fff);color:inherit;font:inherit;cursor:pointer}
+.qg-diff button b{font-size:14px}.qg-diff button span{font-size:12.5px;font-weight:600}.qg-diff button small{font-size:11.5px;color:var(--muted);line-height:1.35}
+.qg-diff button[aria-pressed="true"]{border-color:var(--accent,#4d6b2f);background:color-mix(in srgb,var(--accent,#4d6b2f) 10%,var(--card,#fff));box-shadow:0 0 0 1px var(--accent,#4d6b2f) inset}
+@media (max-width:640px){.qg-diff{grid-template-columns:1fr}}

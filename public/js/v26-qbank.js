@@ -296,7 +296,7 @@ ACT.qpRe=function(d,el,e){
   render(true);toast("Question replaced");
 };
 READ_ACTS.add("qbOpen");
-/* v75: Gemini (v75-qp-gemini.js) reuses these */
+/* v75: the AI question paper (v75-qp-ai.js) reuses these */
 window.vvQP={ctxOf,curKey,analyse,patternsFor,bname};
 })();
 /* a question added by hand goes into the matching section of a board paper */
