@@ -4227,3 +4227,52 @@ a.ow-file:hover{border-color:var(--accent,#4d6b2f)}
 .ow-empty.sm{padding:24px}.ow-empty p{margin:0;color:var(--mute,#667085)}
 .ow-ill{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:color-mix(in srgb,#16a34a 14%,transparent);color:#15803d}
 @media (max-width:640px){.ow-sum{grid-template-columns:1fr 1fr}.ow-card{padding:14px 14px 14px 18px}.ow-t h3{font-size:16px}.ow-send .btn{width:100%}.ow-steps li span{font-size:11px}}
+
+/* ===== v73 · principal portal: calmer, high-level look (body.prin) ===== */
+body.prin{--pp-shadow:0 1px 2px rgba(38,46,20,.05),0 12px 30px -20px rgba(38,46,20,.45);--pp-r:18px}
+:root[data-theme="dark"] body.prin{--pp-shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -20px rgba(0,0,0,.7)}
+/* header */
+body.prin .topbar{padding:18px 32px;background:color-mix(in srgb,var(--page,var(--bg)) 92%,transparent);backdrop-filter:saturate(1.2) blur(10px);-webkit-backdrop-filter:saturate(1.2) blur(10px)}
+body.prin .topbar h1{font-size:24px;font-weight:700;letter-spacing:-.015em;line-height:1.2;margin:0}
+body.prin .topbar p{font-size:13.5px;color:var(--muted);margin:3px 0 0;max-width:820px}
+/* page */
+body.prin .pad{padding:26px 32px 64px;gap:26px;max-width:1360px}
+body.prin .block>h2{font-size:16px;font-weight:700;letter-spacing:-.005em;margin-bottom:2px}
+body.prin .block>h2 small{font-size:12.5px}
+/* one card style */
+body.prin .card,body.prin .pc-card,body.prin .stat,body.prin .tablewrap,body.prin .hc-kpis>div,body.prin .v62-kpis>div{border-radius:var(--pp-r);box-shadow:var(--pp-shadow),var(--ring)}
+body.prin .card{padding:20px 22px}
+body.prin .stat{padding:16px 18px;border-radius:16px}
+body.prin .stat .v{font-size:26px;letter-spacing:-.02em}
+/* tables */
+body.prin .tablewrap{overflow:hidden}
+body.prin table th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:var(--muted);background:transparent;padding:12px 16px;border-bottom:1px solid var(--line)}
+body.prin table td{padding:13px 16px}
+body.prin .tablewrap tbody tr:last-child td{border-bottom:0}
+@media (min-width:761px){body.prin table.fit-many th,body.prin table.fit-many td{padding:9px 8px}}
+/* buttons and chips */
+body.prin .btn{border-radius:10px}
+body.prin .btn.primary{box-shadow:0 1px 0 rgba(255,255,255,.15) inset,0 6px 14px -8px rgba(55,70,25,.7)}
+body.prin .subtabs{border-radius:14px}
+/* decisions: clean rows, every button together on the right */
+body.prin .sp-dec .pc-card.pc-decide{padding:6px 6px}
+body.prin .sp-dec .pc-dec{padding:16px 18px 16px 22px;border-radius:14px;border-top:1px solid var(--line-soft);gap:18px;transition:background .15s}
+body.prin .sp-dec .pc-dec:hover{background:color-mix(in srgb,var(--accent,#4d6b2f) 5%,transparent)}
+body.prin .sp-dec .pc-dec-m{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+body.prin .pc-type{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--accent,#4d6b2f) 11%,transparent)}
+body.prin .sp-dec .pc-dec-h{font-size:16px;line-height:1.35;margin-top:4px}
+body.prin .sp-dec .pc-dec-d{font-size:13.5px;color:var(--muted)}
+body.prin .sp-dec .pc-dec-s{font-size:12px;color:var(--muted);opacity:.9}
+body.prin .sp-dec .pc-dec-a{display:flex;align-items:center;gap:6px;flex:none;flex-wrap:nowrap;justify-content:flex-end}
+body.prin .sp-dec .pc-dec-a .btn{min-height:38px;padding:0 16px}
+body.prin .sp-dec .pc-dec-a .btn.ghost{background:transparent;box-shadow:none;text-decoration:none;color:var(--muted)}
+body.prin .sp-dec .pc-dec-a .btn.ghost:hover{color:inherit;background:color-mix(in srgb,var(--accent,#4d6b2f) 8%,transparent)}
+body.prin .sp-dec .pc-gbar{width:4px;border-radius:4px;top:16px;bottom:16px}
+@media (max-width:900px){body.prin .sp-dec .pc-dec-a{justify-content:flex-start}}
+/* notes and banners */
+body.prin .note{border-radius:14px}
+body.prin .ar-banner,body.prin .op-jump{border-radius:14px;box-shadow:var(--pp-shadow)}
+/* small screens */
+@media (max-width:760px){body.prin .topbar{padding:12px 16px}body.prin .topbar h1{font-size:20px}body.prin .pad{padding:18px 14px 56px;gap:20px}body.prin .card{padding:16px}}
+body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+@media (max-width:760px){body.prin .sp-dec .pc-dec-a{flex-wrap:wrap}body.prin .sp-dec .pc-dec-a .btn{flex:1 1 auto;white-space:nowrap}body.prin .sp-dec .pc-dec-a .btn.ghost{flex:0 0 auto}}
