@@ -203,6 +203,7 @@ migrateDirector();
 /* v69: free SMS to parents through the school's own phones */
 const SMS=require("./sms.js")({db,q,MEM,save});
 const QPAI=require("./qpai.js");
+const VOICE=require("./voice.js")({db,MEM});
 /* the admin login: one office record with okey "admin" (data entry, data security, corrections) */
 (function migrateAdmin(){
   if(MEM.OFFICE.some(o=>o.okey==="admin"))return;
@@ -274,7 +275,7 @@ function failed(ip){const f=FAILS.get(ip)||{n:0,t:Date.now()};f.n++;FAILS.set(ip
 
 /* ---------------- http helpers ---------------- */
 const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".png":"image/png",".webp":"image/webp",".jpg":"image/jpeg",".svg":"image/svg+xml",".ico":"image/x-icon",".json":"application/json",".mjs":"text/javascript; charset=utf-8"};
-const CSP="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+const CSP="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 function headers(extra){return Object.assign({"X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY","Content-Security-Policy":CSP,"Cache-Control":"no-store"},extra);}
 function json(res,code,obj,extra){const b=JSON.stringify(obj);res.writeHead(code,headers(Object.assign({"Content-Type":"application/json; charset=utf-8"},extra)));res.end(b);}
 function body(req,limit){
@@ -527,6 +528,8 @@ async function api(req,res,url){
     if(want){const have=sess.role==="director"?"director":sess.role+":"+sess.uid+(sess.role==="student"&&sess.parent?":p":"");
       if(want!==have){json(res,409,{error:"This browser is now signed in as someone else.",otherLogin:whoAmI(sess).name||sess.uid});return;}}}
 
+  /* v76: staff voice notes (server/voice.js) */
+  if(route.startsWith("GET /api/voice")||route.startsWith("POST /api/voice")){if(await VOICE.handle(route,req,res,sess,{json,body,headers,hist,ip}))return;}
   if(route==="POST /api/logout"){hist(sess,"login","Login","Logged out",null,ip);q.delSess.run(sess.token);json(res,200,{ok:true},{"Set-Cookie":"vv_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"});return;}
   if(route==="GET /api/me"){json(res,200,{me:whoAmI(sess)});return;}
   if(route==="GET /api/state"){json(res,200,{rev:REVNO,data:stateFor(sess,Object.keys(MEM)),extra:extrasFor(sess),me:whoAmI(sess)});return;}
