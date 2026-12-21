@@ -44,7 +44,9 @@ addEventListener("load",()=>setTimeout(chip,1200));
    reloads at once if nothing is half done, or shows "Update now" when the person is typing, recording or has a window open. */
 (function(){
 const sig=html=>(String(html).match(/\b(?:js|css)\/[\w.-]+\?v=[\w-]+/g)||[]).sort().join("|");
-const mine=sig([...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')].map(e=>e.getAttribute("src")||e.getAttribute("href")).join(" "));
+/* read the page's own files only once the whole page is loaded (scripts after this one are not in the page yet while it runs) */
+let mine="";const readMine=()=>{mine=sig([...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')].map(e=>e.getAttribute("src")||e.getAttribute("href")).join(" "));};
+if(document.readyState==="complete")readMine();else addEventListener("load",readMine);
 let last=0,shown=false;
 const busy=()=>{
   if(typeof S!=="undefined"&&S.overlay)return true;
@@ -68,6 +70,10 @@ async function check(force){
     if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r)r.update().catch(()=>{});}
     const res=await fetch("/index.html?vvcheck="+now,{cache:"no-store",credentials:"same-origin"});if(!res.ok)return;
     const s=sig(await res.text());if(!s||s===mine)return;
+    /* never reload twice in a row for the same new version (a stale copy on the way must not loop) */
+    let tried="";try{tried=sessionStorage.getItem("vv-upd-sig")||"";}catch(e){}
+    if(tried===s){return;}
+    try{sessionStorage.setItem("vv-upd-sig",s);}catch(e){}
     if(busy())offer();else reloadNow();
   }catch(e){}
 }
