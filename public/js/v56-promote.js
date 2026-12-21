@@ -66,7 +66,7 @@ function result(s){const g=gradeOf(s.cls);
 function defDec(s){const r=result(s),g=gradeOf(s.cls);
   if(r.k==="wait")return "wait";if(r.k==="fail")return "repeat";return g==="12"?"out":"promote";}
 const decOf=s=>(PR().dec[s.id]||{}).d||defDec(s);
-const grpOf=s=>(PR().dec[s.id]||{}).grp||s.group||"";
+const grpOf=s=>(PR().dec[s.id]||{}).grp||s.group||(gradeOf(s.cls)==="10"&&result(s).k==="pass"&&GROUPS[boardOfC(s.cls)]?GROUPS[boardOfC(s.cls)][0][0]:"");
 /* where a promoted student goes */
 function target(s){const g=gradeOf(s.cls),n=nextG(g);if(!n)return null;const b=boardOfC(s.cls),V=VP();
   let secs=V.secsOf(n,b);if(!secs.length)secs=V.secsOf(n,b==="CBSE"?"Matric":"CBSE");if(!secs.length)return null;
@@ -85,19 +85,22 @@ function goesTo(s){const d=decOf(s);
 PAGES.promo={name:"Student promotion",icon:"cap",mod:"core",title:"Student promotion",
   sub:"Move every student to the next class after the annual and board exams.",
   view(){
-    const R=PR(),g=S.ui.prG||"10",ed=P(),bed=P()||EXC();
+    const R=PR(),ed=P(),bed=P()||EXC();
+    /* v83: search by name or admission number; opens the class of the first match */
+    const q=String(S.ui.prQ||"").toLowerCase().trim(),hit=s=>(s.name+" "+s.id+" "+s.cls).toLowerCase().includes(q);
+    let g=S.ui.prG||"10";if(q){const m=STUDENTS.filter(hit);if(m.length&&!m.some(s=>gradeOf(s.cls)===g))g=gradeOf(m[0].cls);}
     const all=STUDENTS;
     const cnt=k=>all.filter(s=>decOf(s)===k).length;
     const waiting10=all.filter(s=>["10","12"].includes(gradeOf(s.cls))&&result(s).k==="wait").length;
     const need=all.filter(s=>goesTo(s).bad).length;
-    const chips=`<div class="asc-chips" role="tablist" aria-label="Class">${GRADES.map(x=>{const n=all.filter(s=>gradeOf(s.cls)===x).length,w=all.filter(s=>gradeOf(s.cls)===x&&(goesTo(s).bad||decOf(s)==="wait")).length;
-      return `<button type="button" role="tab" aria-selected="${x===g}" data-ui="prG:${x}">${x}${w?`<i class="pr-dot" aria-label="${w} to check"></i>`:""}<small class="vh"> ${n} students</small></button>`;}).join("")}</div>`;
+    const chips=`<div class="asc-chips" role="tablist" aria-label="Class">${GRADES.map(x=>{const n=all.filter(s=>gradeOf(s.cls)===x).length,qh=q&&all.some(s=>gradeOf(s.cls)===x&&hit(s)),w=all.filter(s=>gradeOf(s.cls)===x&&(goesTo(s).bad||decOf(s)==="wait")).length;
+      return `<button type="button" role="tab" aria-selected="${x===g}" data-ui="prG:${x}"${q&&!qh?' class="pr-dim"':""}>${x}${w?`<i class="pr-dot" aria-label="${w} to check"></i>`:""}<small class="vh"> ${n} students</small></button>`;}).join("")}</div>`;
     const steps=`<ol class="asc-steps" aria-label="How it works">
       <li class="${waiting10?"":"done"}"><b>1</b><span><strong>Board results · Classes 10 and 12</strong><small>${waiting10?waiting10+" still to enter (exam work, principal or admin)":"All entered"}</small></span></li>
       <li class="${need?"":"done"}"><b>2</b><span><strong>Check each class</strong><small>${need?need+" need a choice (group or class)":"Pass → next class · Below 35% → stays · Class 12 pass → completes school"}</small></span></li>
       <li><b>3</b><span><strong>Promote everyone</strong><small>Principal or admin · ${R.year} → ${nextYear(R.year)}</small></span></li></ol>`;
     const sum=`<div class="pr-sum">${[["promote","Move up"],["repeat","Stay in class"],["wait","Waiting"],["out","Complete school"],["leave","Leave (TC)"]].map(([k,l])=>`<div class="pr-s pr-${k}"><b>${cnt(k)}</b><span>${l}</span></div>`).join("")}</div>`;
-    const list=all.filter(s=>gradeOf(s.cls)===g).sort((a,b)=>a.cls.localeCompare(b.cls)||a.roll-b.roll);
+    const list=all.filter(s=>gradeOf(s.cls)===g&&(!q||hit(s))).sort((a,b)=>a.cls.localeCompare(b.cls)||a.roll-b.roll);
     const isB=g==="10"||g==="12",n=nextG(g);
     const decOpts=s=>{const o=[["promote",n?"Move up to "+glabel(n):"—"],["repeat","Stay in "+glabel(g)]];if(g==="12")o.splice(0,1,["out","Completes school"]);
       if(isB)o.push(["wait","Wait for the board result"]);o.push(["leave","Leaves the school (TC)"]);return o;};
@@ -111,10 +114,11 @@ PAGES.promo={name:"Student promotion",icon:"cap",mod:"core",title:"Student promo
         <td class="${go.bad?"pr-bad":""}"><b>${esc(go.t)}</b></td></tr>`;});
     const tbl=list.length?table(["#Roll","Student",isB?"Board exam":"#This year","Result","Decision","Goes to"],rows,860):`<p class="sub">No students in ${glabel(g)}.</p>`;
     const last=R.done.length?R.done[R.done.length-1]:null;
-    return `<div class="asc pr">${steps}${sum}${chips}
-      ${block(glabel(g)+" · "+list.length+" student"+(list.length===1?"":"s"),card(`${isB?note(g==="10"?"Class 10 board exam":"Class 12 board exam",g==="10"?"Enter each student's board total (out of 500) and result. The total is used as the previous-class marks for the Class 11 section. Choose the group each student takes in Class 11.":"Enter each student's board total and result. Students who pass complete school and move to the alumni list.","blue"):""}<div class="pr-tw">${tbl}</div>`))}
+    const search=`<div class="pr-search"><input type="search" id="pr-q" data-set="prQ" value="${esc(S.ui.prQ||"")}" placeholder="Search a student by name or admission no." aria-label="Search students">${q?`<button type="button" class="btn sm" data-ui="prQ:">Clear</button>`:""}</div>`;
+    return `<div class="asc pr">${steps}${sum}${search}${chips}
+      ${block((q?glabel(g)+" · search":glabel(g))+" · "+list.length+" student"+(list.length===1?"":"s"),card(`${isB?note(g==="10"?"Class 10 board exam":"Class 12 board exam",g==="10"?"Upload the result sheet in Board exam results, or enter each student's board total (out of 500) and result here. Pass moves up to Class 11 by itself. The total is used as the previous-class marks for the Class 11 section. Choose the group each student takes in Class 11.":"Enter each student's board total and result. Students who pass complete school and move to the alumni list.","blue"):""}<div class="pr-tw">${tbl}</div>`))}
       ${ed?`<div class="pr-go"><div><b>Ready to promote?</b><span>${need?`<span class="pr-bad">${need} student${need===1?"":"s"} still need a choice. They will stay in their class.</span>`:"Every student has a decision."} Nothing changes until you confirm.</span></div>
-        <button type="button" class="btn primary" data-act="prAsk">Promote everyone…</button></div>`:note("Only the principal promotes",bed?"You can enter the board results here. The principal checks the list and promotes.":"The principal checks the list and promotes the students.","blue")}
+        <button type="button" class="btn primary" data-act="prAsk">Promote everyone…</button></div>`:note("Only the principal or admin promotes",bed?"You can enter the board results here, or upload the result sheet in Board exam results. The principal or admin checks the list and promotes.":"The principal or admin checks the list and promotes the students.","blue")}
       ${last?`<p class="sub">Last promotion: ${esc(last.y)} on ${esc(last.at)} · ${last.up} moved up, ${last.stay} stayed, ${last.out} completed school, ${last.left} left.</p>`:""}
       ${ALUMNI.length?block("Alumni · "+ALUMNI.length,card(table(["Student","Last class","Year","Reason"],ALUMNI.slice(-30).reverse().map(a=>`<tr><td><b>${esc(a.name)}</b><div class="sub mono">${a.id}</div></td><td>${esc(a.cls)}</td><td>${esc((a.left||{}).y||"")}</td><td>${esc((a.left||{}).why||"")}</td></tr>`)))):""}</div>`;
   }};

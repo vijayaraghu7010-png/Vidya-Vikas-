@@ -4434,3 +4434,13 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 @media(max-width:900px){.ad-addgrid{grid-template-columns:1fr}}
 .ad-h{display:block;font-family:var(--display);font-size:16px;margin-bottom:4px}
 .ad-rec{display:flex;flex-direction:column;padding:8px 0;border-top:1px solid var(--line)}.ad-rec:first-of-type{border-top:0}.ad-rec span{font-size:12px;color:var(--muted)}
+/* v83 · board exam results and promotion search */
+.pr-search{display:flex;gap:8px;align-items:center;margin:10px 0}.pr-search input{flex:1 1 auto;max-width:460px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font:inherit}
+.asc-chips .pr-dim{opacity:.35}
+.bd-pick{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.bd-max{display:flex;flex-direction:column;gap:2px;margin:0}.bd-max input{width:96px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit}
+.bd-rev{max-height:52vh;overflow:auto}.bd-miss{margin-top:8px;font-size:13px}
+.bd-card{padding:14px 16px;border-radius:14px;background:var(--bg);box-shadow:var(--ring);margin-bottom:14px;border-left:4px solid var(--green)}.bd-card.bad{border-left-color:var(--red)}
+.bd-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.bd-head b{display:block;font-family:var(--display);font-size:22px}
+.bd-tot{text-align:right}.bd-tot b{font-size:26px}.bd-tot span{font-size:12px;color:var(--muted)}
+.bd-subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:10px 0}.bd-subs div{display:flex;justify-content:space-between;gap:6px;padding:6px 9px;border-radius:8px;background:var(--bg2,rgba(0,0,0,.03));font-size:13px}

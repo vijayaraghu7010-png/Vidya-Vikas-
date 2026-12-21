@@ -110,7 +110,8 @@ function redact(name,v,sess,MEM){
       case "FUNNEL":return [];
       case "HOSTEL":return {rooms:0,beds:0,occupied:0,outpass:[],rollcall:""};
       case "ALUMNI":return [];
-      case "PROMO":return {year:v.year,dec:{},board:{},done:[]};
+      /* v83: a family sees its own child's board exam result once the exam work has sent it */
+      case "PROMO":{const b={};Object.entries(v.board||{}).forEach(([id,x])=>{if(kid(id)&&x&&x.sent)b[id]={...x,email:undefined};});return {year:v.year,dec:{},board:b,done:[]};}
       case "PTM_ATT":return {};
       case "DATAREQ":return [];
       /* parents see only parent meetings for their own children's classes */
@@ -734,7 +735,9 @@ function guard(name,ctx){
       for(const k of Object.keys({...before,...after}))if(k!=="board"&&JSON.stringify(before[k])!==JSON.stringify(after[k]))return "Only the principal decides and promotes. Exam work enters board results.";
       for(const [id,b] of Object.entries(after.board||{})){if(!b||typeof b!=="object")return "A board result is not right.";
         if(b.total!=null&&!(Number.isInteger(b.total)&&b.total>=0&&b.total<=(b.max||600)))return "A board total is not right.";
-        if(b.res!=null&&!["Pass","Fail"].includes(b.res))return "A board result is Pass or Not passed.";}
+        if(b.res!=null&&!["Pass","Fail"].includes(b.res))return "A board result is Pass or Not passed.";
+        if(JSON.stringify(b).length>4000)return "A board result is too long.";
+        if(b.email!=null&&b.email!==""&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(b.email)))return "An email address in the board results is not right.";}
       return null;}
     case "SECTIONS":return sectionsCheck(before,after,MEM);
     case "SECTIONS_OLD":{
@@ -1155,6 +1158,16 @@ function afterWrite({sess,before,MEM,now,changed:names}){
     MEM.EMAILS.unshift({id:"EM-"+seq.GEN,to,toName:nameOf(MEM,to),addr:emailOf(MEM,to),subject,body,at:now(),from:actor,status:MEM.MAIL_SETUP&&MEM.MAIL_SETUP.configured?"Ready to send":"In outbox · mail account not set up"});
     extra.add("EMAILS");extra.add("SEQ");
   };
+  /* v83: board exam results sent by the exam work: an email to the family (when the school has their address) */
+  if(names.includes("PROMO")&&before.PROMO){const was=(before.PROMO&&before.PROMO.board)||{};
+    Object.entries((MEM.PROMO&&MEM.PROMO.board)||{}).forEach(([id,b])=>{if(!b||!b.sent||(was[id]&&was[id].sent))return;
+      const st=(MEM.STUDENTS||[]).find(x=>x.id===id);if(!st)return;const addr=b.email||st.email||"";if(!addr)return;
+      const g=String(st.cls).split("-")[0],subs=Object.entries(b.subs||{}).map(([k,v])=>"  "+k+": "+v).join("\n");
+      const seq=MEM.SEQ;seq.GEN=(seq.GEN||1)+1;
+      MEM.EMAILS.unshift({id:"EM-"+seq.GEN,to:id,toName:"Parent of "+st.name,addr,subject:`Class ${g} board exam result · ${st.name}`,
+        body:`Dear parent,\n\nThe Class ${g} board exam result of ${st.name} (${id}${b.reg?", register no. "+b.reg:""}):\n\n${subs?subs+"\n\n":""}Total: ${b.total!=null?b.total+" / "+(b.max||""):"—"}\nResult: ${b.res==="Pass"?"PASS":"NOT PASSED"}\n\nYou can also see it in the parent login under Results.\n\nVidyaa Vikas Educational Institution`,
+        at:now(),from:actor,status:MEM.MAIL_SETUP&&MEM.MAIL_SETUP.configured?"Ready to send":"In outbox · mail account not set up"});
+      extra.add("EMAILS");extra.add("SEQ");});}
   /* v50: bills over the limit go to the director by themselves */
   ["TBILLS","SBILLS"].forEach(k=>{if(!names.includes(k))return;
     (MEM[k]||[]).forEach(bl=>{if(bl.status!=="pending"||bl.dirOk||!(+bl.amount>DIR_LIMITS.bill))return;
