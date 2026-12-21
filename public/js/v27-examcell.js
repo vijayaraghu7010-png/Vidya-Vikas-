@@ -5,6 +5,7 @@
 (function(){
 const EC=()=>roleKey()==="exam"||S.role==="principal";
 const EXCL=()=>CLASSES.filter(c=>!c.startsWith("UKG"));
+const EXF=(e,c)=>typeof examForCls!=="function"||examForCls(e,c);
 /* exam timetables are made for whole classes: "Class 10" means every section of class 10 */
 const gOf=c=>String(c).split("-")[0];
 const EGRADES=()=>[...new Set(EXCL().map(gOf))];
@@ -31,9 +32,9 @@ PAGES.ecdash={name:"Dashboard",icon:"home",mod:"core",title:"Exam work",sub:()=>
     const up=pub.flatMap(t=>pubRows(t).map(r=>({...r,exam:t.exam,t}))).filter(r=>{const d=daysFrom(r.date);return d!=null&&d>=0&&d<=21;}).sort(byDate);
     const noHall=pub.flatMap(t=>sessionsOf(t).filter(s=>daysFrom(s.date)>=0&&!HALL_ALLOC[allocKey(t,s)]).map(s=>({t,s})));
     const cur=EXAMS.find(e=>e.state==="Marks entry")||EXAMS[0];
-    const all=EXCL().flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s)),locked=all.filter(k=>(LOCK[cur.id]||{})[k]).length;
+    const all=EXCL().filter(c=>EXF(cur,c)).flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s)),locked=all.filter(k=>(LOCK[cur.id]||{})[k]).length;
     const done=all.filter(k=>{const [c,s]=k.split("|");return stuOf(c).every(x=>!takes(x,s)||MARKS[x.id][cur.id][s]!=null);}).length;
-    const readyToPublish=EXAMS.filter(e=>!PUBLISHED[e.id]&&all.every(k=>(LOCK[e.id]||{})[k]));
+    const readyToPublish=EXAMS.filter(e=>!PUBLISHED[e.id]&&EXCL().filter(c=>EXF(e,c)).flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s)).every(k=>(LOCK[e.id]||{})[k]));
     const todo=[
       ...drafts.map(t=>[`${esc(t.exam)} timetable is ${STATUS[t.status][0].toLowerCase()}`,"ectt","Open"]),
       ...(noHall.length?[[`${noHall.length} exam session${noHall.length>1?"s have":" has"} no hall allocation yet`,"echall","Allocate"]]:[]),
@@ -386,7 +387,7 @@ function ticketCard(t,st,rows,seatOf){return `<div class="ec-ticket"><div class=
 PAGES.ecresults={name:"Result publish",icon:"chart",mod:"exams",title:"Result publish",sub:"Check that every mark is entered and locked, then publish the results to parents and students. Unpublished marks never leave the school's server.",
   view(){
     const ex=tab("ecrx",(EXAMS.find(e=>e.state==="Marks entry")||EXAMS[0]).id),E=EXAMS.find(e=>e.id===ex)||EXAMS[0];
-    const cls=EXCL(),L=LOCK[E.id]||{};
+    const cls=EXCL().filter(c=>EXF(E,c)),L=LOCK[E.id]||{};
     const rows=cls.map(c=>{const list=stuOf(c),subs=SUBJECTS[c];
       const done=subs.filter(s=>list.every(x=>!takes(x,s)||MARKS[x.id][E.id][s]!=null)).length,lk=subs.filter(s=>L[c+"|"+s]).length;
       const pp=done===subs.length?pct(list.filter(x=>(examPct(x,E.id)||0)>=33).length,list.length):null;
@@ -410,7 +411,7 @@ ACT.ecChase=d=>{const E=EXAMS.find(e=>e.id===d.ex);const list=stuOf(d.c);const p
   audit(`Reminded teachers of ${d.c} about ${E.name} marks`,"Staff only");toast("Reminder sent for "+pend.join(", "));};
 ACT.ecPublish=d=>{
   if(!EC())return;const E=EXAMS.find(e=>e.id===d.ex);const L=LOCK[E.id]||{};
-  const all=EXCL().flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s));if(!all.every(k=>L[k])){toast("Lock every class-subject first");return;}
+  const all=EXCL().filter(c=>EXF(E,c)).flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s));if(!all.every(k=>L[k])){toast("Lock every class-subject first");return;}
   const tell=document.getElementById("ecTell");const sendIt=!tell||tell.checked;
   PUBLISHED[E.id]=true;
   if(sendIt){const total=circTotal("All parents");NOTICES.unshift({id:newId("N"),title:`${E.name} results are published`,body:`The ${E.name} results are now available in the app under Marks and report card. Please go through them with your child. For any question about a mark, meet the class in-charge.`,tag:"Exam",aud:"All parents",kind:"exam",ch:["App"],date:"Today, "+now(),by:S.user.n,read:0,total});}
@@ -474,7 +475,7 @@ window.famExamTT=function(st){
     const id=me().id,mine=[];
     Object.values(HALL_ALLOC).forEach(a=>{const t=EXAM_TT.find(x=>x.id===a.ett);if(!t||t.status!=="published"||!seatOk(t))return;a.halls.forEach(h=>{if(h.invig===id)mine.push({t,a,h});});});
     mine.sort((x,y)=>byDate({date:x.a.date,session:x.a.session,cls:""},{date:y.a.date,session:y.a.session,cls:""}));
-    return (mine.length?block("Your hall duties",table(["Date","Session","Exam","Hall","#Students"],mine.map(({t,a,h})=>`<tr><td><b>${esc(a.date)}</b></td><td>${a.session}</td><td>${esc(t.exam)}</td><td>${esc(hallName(h.hall))}</td><td class="num">${h.seats.length}</td></tr>`),520),"from Exam work"):"")+base.call(this);
+    return (mine.length?block("Your hall duties",table(["Date","Session","Exam","Hall","#Students"],mine.map(({t,a,h})=>`<tr><td><b>${esc(a.date)}</b></td><td>${a.session}</td><td>${esc(t.exam)}</td><td>${esc(hallName(h.hall))}</td><td class="num">${h.seats.length}</td></tr>`),520),"from Exam work"):note("No exam hall duty yet","When Exam work publishes an exam timetable and gives you a hall to watch, it shows here.","blue"));
   };
 }
 /* ---------- printing: the app page is hidden when printing, so print a clean sheet made for paper ---------- */
@@ -590,9 +591,9 @@ const hasSeats=t=>Object.keys(HALL_ALLOC).some(k=>k.startsWith(t.id+"|"));
 window.seatOk=t=>!!(t&&t.seatSig&&t.seatSig===seatSig(t));
 const seatFacts=t=>{const ks=Object.keys(HALL_ALLOC).filter(k=>k.startsWith(t.id+"|"));const n=ks.reduce((a,k)=>a+HALL_ALLOC[k].halls.reduce((b,h)=>b+h.seats.length,0),0);
   const hs=new Set(ks.flatMap(k=>HALL_ALLOC[k].halls.map(h=>h.hall)));return `${ks.length} of ${sessionsOf(t).length} sessions · ${n} seats · ${hs.size} halls`;};
-const allKeysOf=()=>EXCL().flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s));
-const lockKeys=(E,d)=>d.scope==="g"?allKeysOf().filter(k=>gOf(k.split("|")[0])===d.g)
-  :d.scope==="done"?allKeysOf().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||MARKS[x.id][E.id]&&MARKS[x.id][E.id][s]!=null);}):allKeysOf();
+const allKeysOf=E=>EXCL().filter(c=>!E||EXF(E,c)).flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s));
+const lockKeys=(E,d)=>d.scope==="g"?allKeysOf(E).filter(k=>gOf(k.split("|")[0])===d.g)
+  :d.scope==="done"?allKeysOf(E).filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||MARKS[x.id][E.id]&&MARKS[x.id][E.id][s]!=null);}):allKeysOf(E);
 const exOf=id=>EXAMS.find(e=>e.id===id);
 
 /* what each request does once the principal approves it: check() says why it can't be done now */
@@ -608,7 +609,7 @@ const EC_DO={
     run:d=>{const i=EXAM_TT.findIndex(x=>x.id===d.id),t=EXAM_TT[i];EXAM_TT.splice(i,1);Object.keys(HALL_ALLOC).filter(k=>k.startsWith(t.id+"|")).forEach(k=>delete HALL_ALLOC[k]);if(S.ui.ecEdit===t.id)S.ui.ecEdit=null;audit("Deleted exam timetable "+t.exam,"Staff only");}},
   seat:{check:d=>{const t=TT(d.id);if(!t)return "This timetable was deleted";if(!hasSeats(t))return "No seats are allocated";return seatSig(t)!==d.sig?"Exam work changed the seating after sending it. It has to send it again":null;},
     run:d=>{const t=TT(d.id);t.seatSig=d.sig;if(t.status==="published")message("All faculty, parents and students",`${t.exam}: halls and seats are ready. See them under Exam timetable.`,"App","exam");audit("Approved the seating plan for "+t.exam,"Staff only");}},
-  resPub:{check:d=>{const E=exOf(d.ex);if(!E)return "Unknown exam";if(PUBLISHED[E.id])return "These results are already published";const L=LOCK[E.id]||{};return allKeysOf().every(k=>L[k])?null:"Some class-subjects are not locked";},
+  resPub:{check:d=>{const E=exOf(d.ex);if(!E)return "Unknown exam";if(PUBLISHED[E.id])return "These results are already published";const L=LOCK[E.id]||{};return allKeysOf(E).every(k=>L[k])?null:"Some class-subjects are not locked";},
     run:d=>{const E=exOf(d.ex);PUBLISHED[E.id]=true;
       if(d.tell){const total=circTotal("All parents");NOTICES.unshift({id:newId("N"),title:`${E.name} results are published`,body:`The ${E.name} results are now available in the app under Marks and report card. Please go through them with your child. For any question about a mark, meet the class in-charge.`,tag:"Exam",aud:"All parents",kind:"exam",ch:["App"],date:"Today, "+now(),by:S.user.n,read:0,total});}
       message("All parents and students",E.name+" results are published","App","exam");audit("Published "+E.name+" results"+(d.tell?" and sent a circular to parents":""),"Open");}},
@@ -645,7 +646,11 @@ function ecAsk(kind,key,title,what,data,doneMsg){
     const a=APPROVALS.find(x=>x.id===id);
     if(!a||a.type!=="ecact"||a.status==="done")return old(id,ok);
     const job=EC_DO[a.data.kind];
-    if(ok&&job){const why=job.check&&job.check(a.data);if(why){toast("Can't approve: "+why);return;}}
+    if(ok&&job){const why=job.check&&job.check(a.data);if(why){
+      /* v78: the timetable or exam it is about no longer exists: close the request instead of leaving it stuck */
+      if(/deleted|Unknown exam|no longer/i.test(why)){a.status="done";a.result="Withdrawn";a.doneBy=S.user.n;a.doneAt=new Date().toLocaleString("en-IN");
+        audit("Closed "+a.id+" · "+a.title+" ("+why+")","Staff only");toast("Closed: "+why+". Nothing to approve.");render(true);if(typeof queueFlush==="function")queueFlush();return;}
+      toast("Can't approve: "+why);return;}}
     old(id,ok);
     if(ok&&a.status==="done"&&a.result==="Approved"&&job){try{job.run(a.data,a.by);}catch(e){console.error(e);toast("Approved, but it could not be done: "+e.message);}render(true);}
   };

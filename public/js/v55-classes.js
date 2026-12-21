@@ -275,30 +275,45 @@ window.ruleOptions=()=>{const o=[];GRADES.forEach(g=>["Matric","CBSE"].forEach(b
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const toTxt=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?(+m[3])+" "+MON[+m[2]-1]:"";};
 const toIso=t=>{const m=/^(\d{1,2}) (\w{3})$/.exec(t||"");if(!m)return "";const mi=MON.indexOf(m[2]);if(mi<0)return "";const y=mi>=5?2026:2027;return y+"-"+String(mi+1).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0");};
+/* v78: an exam can be for some classes only (e.grades: ["6","7"]; none = every class) */
+const EXG=()=>GRADES.filter(g=>g!=="UKG"&&g!=="LKG"&&CLASSES.some(c=>c.split("-")[0]===g));
+const gLab=g=>g==="UKG"?"UKG":"Class "+g;
+window.examForCls=(e,c)=>!e||!(e.grades&&e.grades.length)||e.grades.includes(String(c).split("-")[0]);
+const grTxt=e=>!(e.grades&&e.grades.length)?"All classes":e.grades.map(gLab).join(", ").replace(/Class (\d+), (?=Class)/g,"Class $1, ");
+const grPick=(e,pfx)=>`<fieldset class="field full ex-grades"><legend>For classes</legend>
+  <label class="ex-g all"><input type="checkbox" name="g_all" value="1" data-exall${!(e&&e.grades&&e.grades.length)?" checked":""}> <b>All classes</b></label>
+  ${EXG().map(g=>`<label class="ex-g"><input type="checkbox" name="g_${g}" value="1"${e&&e.grades&&e.grades.includes(g)?" checked":""}> ${gLab(g)}</label>`).join("")}
+  <small class="sub">Tick "All classes", or only the classes that write this exam.</small></fieldset>`;
+const grRead=d=>{if(d.g_all)return null;const l=EXG().filter(g=>d["g_"+g]);return l.length?l:null;};
+/* dates: only this academic year, so a year can't get 5 or 6 digits */
+const DMIN="2026-06-01",DMAX="2027-05-31";
+const okDate=v=>!v||(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>=DMIN&&v<=DMAX);
 const markedN=id=>STUDENTS.filter(s=>Object.values(((MARKS[s.id]||{})[id])||{}).some(v=>v!=null)).length;
 PAGES.ecexams={name:"Exams",icon:"cap",mod:"exams",title:"Exams",sub:"Create exams and set their maximum and pass marks. Teachers enter marks out of the maximum set here.",
   view(){const ed=EXC(),E=EXAMS;
     const rows=E.map(e=>{const n=markedN(e.id),pub=(typeof PUBLISHED!=="undefined"&&PUBLISHED[e.id]);
       const acts=ed?`<div class="ex-acts"><button type="button" class="linkbtn" data-act="exEdit" data-id="${e.id}">Edit</button>${!n&&!pub?`<button type="button" class="linkbtn" data-act="exDel" data-id="${e.id}">Delete</button>`:""}</div>`:"";
       return `<tr><td><b>${esc(e.name)}</b><div class="sub mono">${e.id}</div>${acts}</td><td class="num"><b>${e.max}</b></td><td class="num">${e.pass!=null?e.pass:Math.ceil(e.max*.35)}${e.pass==null?` <span class="sub">(35%)</span>`:""}</td>
-        <td>${esc(e.from||"—")}${e.to?" – "+esc(e.to):""}</td><td>${pill(e.state||"Scheduled",e.state==="Locked"?"green":e.state==="Marks entry"?"amber":"blue")}${pub?" "+pill("Published","green"):""}</td>
+        <td>${esc(grTxt(e))}</td><td>${esc(e.from||"—")}${e.to?" – "+esc(e.to):""}</td><td>${pill(e.state||"Scheduled",e.state==="Locked"?"green":e.state==="Marks entry"?"amber":"blue")}${pub?" "+pill("Published","green"):""}</td>
         <td class="num">${n?n:"—"}</td></tr>`;});
     const form=ed?card(`<form data-form="exSave" class="formgrid ex-form"><input type="hidden" name="id" value="">
       <div class="field full"><label for="ex-n">Exam name</label><input id="ex-n" name="name" required maxlength="60" placeholder="e.g. Quarterly exam, Model exam 1"></div>
       <div class="field"><label for="ex-m">Maximum marks</label><input id="ex-m" name="max" type="number" min="5" max="200" step="1" required inputmode="numeric" placeholder="e.g. 100"></div>
       <div class="field"><label for="ex-p">Pass marks</label><input id="ex-p" name="pass" type="number" min="0" max="200" step="1" inputmode="numeric" placeholder="35% if empty"></div>
-      <div class="field"><label for="ex-f">From</label><input id="ex-f" name="from" type="date"></div>
-      <div class="field"><label for="ex-t">To</label><input id="ex-t" name="to" type="date"></div>
+      ${grPick(null)}
+      <div class="field"><label for="ex-f">From</label><input id="ex-f" name="from" type="date" min="${DMIN}" max="${DMAX}"></div>
+      <div class="field"><label for="ex-t">To</label><input id="ex-t" name="to" type="date" min="${DMIN}" max="${DMAX}"></div>
       <p class="sub full">The exam starts as Scheduled. Every student gets an empty mark sheet for it. Open marks entry from Exam settings, as for the other exams.</p>
       <div class="field full"><button class="btn primary">Create the exam</button></div></form>`):"";
-    return `<div class="ex-page"><div>${block("Exams this year",card(`<div class="ex-tw">${table(["Exam","Max","Pass","Dates","State","Marks in"],rows)}</div>`))}</div>
+    return `<div class="ex-page"><div>${block("Exams this year",card(`<div class="ex-tw">${table(["Exam","Max","Pass","Classes","Dates","State","Marks in"],rows)}</div>`))}</div>
       <div>${ed?block("Create an exam",form):""}${note("Maximum marks","The maximum can be changed until the first mark is entered. The pass mark can change any time.","blue")}</div></div>`;}};
 function examForm(e){return `<form data-form="exSave" class="formgrid"><input type="hidden" name="id" value="${e.id}">
   <div class="field full"><label for="exe-n">Exam name</label><input id="exe-n" name="name" required maxlength="60" value="${esc(e.name)}"></div>
   <div class="field"><label for="exe-m">Maximum marks</label><input id="exe-m" name="max" type="number" min="5" max="200" step="1" required value="${e.max}"${markedN(e.id)?" readonly":""}>${markedN(e.id)?`<small class="sub">Marks are entered, so this stays.</small>`:""}</div>
   <div class="field"><label for="exe-p">Pass marks</label><input id="exe-p" name="pass" type="number" min="0" max="200" step="1" value="${e.pass!=null?e.pass:""}" placeholder="35% if empty"></div>
-  <div class="field"><label for="exe-f">From</label><input id="exe-f" name="from" type="date" value="${toIso(e.from)}"></div>
-  <div class="field"><label for="exe-t">To</label><input id="exe-t" name="to" type="date" value="${toIso(e.to)}"></div>
+  ${grPick(e)}
+  <div class="field"><label for="exe-f">From</label><input id="exe-f" name="from" type="date" min="${DMIN}" max="${DMAX}" value="${toIso(e.from)}"></div>
+  <div class="field"><label for="exe-t">To</label><input id="exe-t" name="to" type="date" min="${DMIN}" max="${DMAX}" value="${toIso(e.to)}"></div>
   <div class="field full"><button class="btn primary">Save</button></div></form>`;}
 ACT.exEdit=d=>{const e=EXAMS.find(x=>x.id===d.id);if(e)openModal(()=>modalFrame("Edit "+esc(e.name),examForm(e)));};
 FORM.exSave=d=>{if(!EXC())return;
@@ -306,15 +321,17 @@ FORM.exSave=d=>{if(!EXC())return;
   if(name.length<2){toast("Give the exam a name");return;}
   if(!(max>=5&&max<=200)){toast("Maximum marks must be from 5 to 200");return;}
   if(pass!=null&&!(pass>=0&&pass<=max)){toast("Pass marks must be between 0 and "+max);return;}
+  if(!okDate(d.from)||!okDate(d.to)){toast("Choose dates between 1 Jun 2026 and 31 May 2027");return;}
   if(d.from&&d.to&&d.to<d.from){toast("The exam ends before it starts");return;}
+  const grades=grRead(d);
   if(EXAMS.some(e=>e.id!==d.id&&e.name.toLowerCase()===name.toLowerCase())){toast("There is already an exam called "+name);return;}
   if(d.id){const e=EXAMS.find(x=>x.id===d.id);if(!e)return;if(max!==e.max&&markedN(e.id)){toast("Marks are entered, so the maximum can't change");return;}
-    Object.assign(e,{name,max,from:toTxt(d.from)||e.from,to:toTxt(d.to)||e.to});if(pass==null)delete e.pass;else e.pass=pass;closeModal();
+    Object.assign(e,{name,max,from:toTxt(d.from)||e.from,to:toTxt(d.to)||e.to});if(grades)e.grades=grades;else delete e.grades;if(pass==null)delete e.pass;else e.pass=pass;closeModal();
     audit("Changed the exam "+name+" (max "+max+(pass!=null?", pass "+pass:"")+")","Staff only");toast("Saved");save();return;}
   const id="EX"+Date.now().toString(36).toUpperCase().slice(-6);
-  const e={id,name,max,from:toTxt(d.from),to:toTxt(d.to),state:"Scheduled",by:S.user.id,at:new Date().toISOString()};if(pass!=null)e.pass=pass;
+  const e={id,name,max,from:toTxt(d.from),to:toTxt(d.to),state:"Scheduled",by:S.user.id,at:new Date().toISOString()};if(pass!=null)e.pass=pass;if(grades)e.grades=grades;
   EXAMS.push(e);ensureExams();
-  audit("Created the exam "+name+" · out of "+max,"Staff only");toast(name+" created · out of "+max);save();};
+  audit("Created the exam "+name+" · out of "+max+" · "+grTxt(e),"Staff only");toast(name+" created · "+grTxt(e)+" · out of "+max);save();};
 ACT.exDel=d=>{if(!EXC())return;const e=EXAMS.find(x=>x.id===d.id);if(!e)return;if(markedN(e.id)){toast("Marks are entered, so it can't be deleted");return;}
   openModal(()=>modalFrame("Delete "+esc(e.name)+"?",`<p>The exam and its empty mark sheets go away. This can't be undone.</p><div class="row"><button type="button" class="btn" data-act="closeModal">Keep it</button><button type="button" class="btn danger" data-act="exDelYes" data-id="${e.id}">Delete</button></div>`));};
 ACT.exDelYes=d=>{if(!EXC())return;const i=EXAMS.findIndex(x=>x.id===d.id);if(i<0)return;const e=EXAMS[i];EXAMS.splice(i,1);closeModal();audit("Deleted the exam "+e.name,"Staff only");toast(e.name+" deleted");save();};
@@ -377,3 +394,8 @@ if(typeof SHORT_NAMES!=="undefined")Object.assign(SHORT_NAMES,{acsec:"Sections",
     toast(st.name+" added · "+st.id+" · roll "+st.roll);deriveAll();save();};
 }
 })();
+
+/* v78: "All classes" and single classes untick each other */
+document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.closest||!t.closest(".ex-grades"))return;const fs=t.closest(".ex-grades");
+  if(t.hasAttribute("data-exall")){if(t.checked)fs.querySelectorAll('input:not([data-exall])').forEach(x=>{x.checked=false;});}
+  else{const any=[...fs.querySelectorAll('input:not([data-exall])')].some(x=>x.checked);fs.querySelector("[data-exall]").checked=!any;}});

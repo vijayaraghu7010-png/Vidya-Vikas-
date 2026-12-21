@@ -327,7 +327,7 @@ function obsCard(o){return `<div class="rows">${OBS_AREAS.map(([k,l])=>`<div><sp
 ACT.obsView=d=>{const o=OBSERVATIONS.find(x=>x.id===d.id);openModal(()=>modalFrame("Observation · "+esc(nameOf(o.faculty)),obsCard(o),{sub:`${cl(o.cls)} · period ${o.period} · ${isoLong(o.date)} · observer ${esc(nameOf(o.observer))}`}));};
 
 /* ---------- faculty and staff, view only (director) ---------- */
-const dutyList=t=>[t.ct?"Class in-charge "+t.ct:"",...["tt","et","obs"].filter(k=>(t.duties||{})[k]).map(k=>DUTY_INFO[k][0])].filter(Boolean);
+const dutyList=t=>[t.ct?"Class in-charge "+t.ct:"",...["tt","obs"].filter(k=>(t.duties||{})[k]).map(k=>DUTY_INFO[k][0])].filter(Boolean);
 PAGES.staffview={name:"Faculty and staff",icon:"staff",mod:"staff",title:"Faculty and staff",sub:"Who works here, their subjects and duties. View only.",
   view(){
     return `${block("Faculty",table(["Faculty","Subjects","Duties","Experience","Today"],TEACHERS.map(t=>`<tr><td><b>${esc(t.n)}</b><div class="sub mono">${t.id}</div></td><td>${t.subs.join(", ")}</td><td class="sub">${dutyList(t).join(", ")||"—"}</td><td>${t.exp} yrs</td><td>${STAFF_TODAY[t.id]?pill(STAFF_TODAY[t.id].state,"warn"):pill("Present","ok")}</td></tr>`),820))}
@@ -344,10 +344,10 @@ PAGES.staffview={name:"Faculty and staff",icon:"staff",mod:"staff",title:"Facult
     if(S.role==="principal")h=h.replace(/(<div class="subtabs"[^>]*>[\s\S]*?)(<\/div>)/,`$1<button type="button" role="tab" data-ui="sftab:v21duty" aria-selected="${t==="v21duty"}">Faculty duties</button>$2`);
     if(t!=="v21duty")return h;
     const tabsOnly=(h.match(/^<div class="subtabs"[\s\S]*?<\/div>/)||[""])[0];
-    return tabsOnly+`${note("Duties add screens to a faculty's own login","Class in-charge: attendance, fee reminders, class circular, parent meetings. Timetable in-charge: timetable and substitution. Exam timetable in-charge: exam timetable. Observer: classroom observation.","teal")}
-      ${table(["Faculty","Subjects","Class in-charge of","Timetable in-charge","Exam timetable in-charge","Observer"],TEACHERS.map(t=>`<tr><td><b>${esc(t.n)}</b><div class="sub mono">${t.id}</div></td><td class="sub">${t.subs.join(", ")}</td>
+    return tabsOnly+`${note("Duties add screens to a faculty's own login","Class in-charge: attendance, fee reminders, class circular, parent meetings. Timetable in-charge: timetable and substitution. Observer: classroom observation.","teal")}
+      ${table(["Faculty","Subjects","Class in-charge of","Timetable in-charge","Observer"],TEACHERS.map(t=>`<tr><td><b>${esc(t.n)}</b><div class="sub mono">${t.id}</div></td><td class="sub">${t.subs.join(", ")}</td>
         <td><select aria-label="Class in-charge of" data-chg="dutyCt" data-id="${t.id}">${opts([["","—"],...CLASSES.map(c=>[c,c+(STAFF.find(x=>x.ct===c&&x.id!==t.id)?" (taken)":"")])],t.ct||"")}</select></td>
-        ${["tt","et","obs"].map(k=>`<td><input type="checkbox" aria-label="${DUTY_INFO[k][0]}" data-chg="dutySet" data-id="${t.id}" data-k="${k}"${(t.duties||{})[k]?" checked":""}></td>`).join("")}</tr>`),980)}`;
+        ${["tt","obs"].map(k=>`<td><input type="checkbox" aria-label="${DUTY_INFO[k][0]}" data-chg="dutySet" data-id="${t.id}" data-k="${k}"${(t.duties||{})[k]?" checked":""}></td>`).join("")}</tr>`),980)}`;
   };
 }
 ACT.dutySet=(d,el)=>{const t=TEACHERS.find(x=>x.id===d.id);t.duties={...(t.duties||{}),[d.k]:el.checked};audit(`${el.checked?"Gave":"Removed"} duty ${DUTY_INFO[d.k][0]} ${el.checked?"to":"from"} ${t.n}`,"Staff only");toast(DUTY_INFO[d.k][0]+(el.checked?" given to ":" removed from ")+t.n);render(true);};
@@ -530,7 +530,7 @@ ACT.ettDecide=d=>{
       ["Principal","Dashboard, approvals, academics, staff and duties, accounts, circulars, safety, settings","principal / principal123"],
       ["Faculty","My day, schedule, homework, marks, question paper, syllabus, timetable, exam timetable, observation, other works, circulars, leave","EMP-xxx / teacher123"],
       ["+ Class in-charge","Attendance (FN/AN), my class, class circular, parent meetings","given by the principal"],
-      ["+ Timetable in-charge","Timetable (edit), substitution and work handover","EMP-104"],["+ Exam timetable in-charge","Exam timetable","EMP-109"],["+ Observer","Classroom observation","EMP-181, EMP-118"],
+      ["+ Timetable in-charge","Timetable (edit), substitution and work handover","EMP-104"],["+ Observer","Classroom observation","EMP-181, EMP-118"],
       ["Parent","Home, attendance, homework, results, exam timetable, bus, circulars, meetings, pickup, chat","ST24037 / parent123"],["Student","My day, timetable, exam timetable, homework, results, library, circulars","ST24082 / student123"],
       ["Office","Reception EMP-210, exam coordinator EMP-220, HR EMP-225, transport EMP-235, gate EMP-240, stores EMP-255","office123"]
     ].map(r=>`<tr><td><b>${r[0]}</b></td><td class="wrap">${r[1]}</td><td class="mono">${r[2]}</td></tr>`),900)+note("No vice-principal","Requests and leave go straight to the principal. Duties are added to a faculty's own login, not given as separate logins.","teal");

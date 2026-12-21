@@ -123,7 +123,7 @@ function awayOf(t){
   if(st&&/late/i.test(st.state))return {k:"late",t:"Late",why:st.why||""};
   return null;}
 function nextClass(id,fromI){for(let i=fromI+1;i<PERIODS.length;i++){const p=PERIODS[i][0];if(p==="Break")continue;const x=teachingAt(id,p);if(x)return {p,start:PERIODS[i][1],...x};}return null;}
-const dutyList=t=>{const d=t.duties||{};return [t.ct&&"Class in-charge "+t.ct,d.adm&&"Admission desk",d.ew&&"Exam work",d.tt&&"Timetable in-charge",d.et&&"Exam timetable in-charge",d.obs&&"Observer"].filter(Boolean);};
+const dutyList=t=>{const d=t.duties||{};return [t.ct&&"Class in-charge "+t.ct,d.adm&&"Admission desk",d.ew&&"Exam work",d.tt&&"Timetable in-charge",d.obs&&"Observer"].filter(Boolean);};
 function staffState(t,sel){
   const aw=awayOf(t);if(aw&&aw.k==="away")return {k:"away",head:aw.t,line:aw.why};
   const extraNote=aw?aw.t+(aw.why?" · "+aw.why:""):"";
@@ -181,7 +181,7 @@ function suggestCT(c,taken){
 }
 function autoPlan(){const taken=new Set(),out=[];allCls().filter(c=>!TEACHERS.some(t=>t.ct===c)).forEach(c=>{const s=suggestCT(c,taken);if(s){taken.add(s.t.id);out.push({c,t:s.t,n:s.n});}else out.push({c,t:null});});return out;}
 const reDerive=()=>{try{if(typeof deriveAll==="function")deriveAll();}catch(e){}};
-const DUTY=[["adm","Admission desk"],["ew","Exam work"],["tt","Timetable in-charge"],["et","Exam timetable in-charge"],["obs","Observer"]];
+const DUTY=[["adm","Admission desk"],["ew","Exam work"],["tt","Timetable in-charge"],["obs","Observer"]];
 const OROLE=()=>Object.keys(OFFICE_ROLES).filter(k=>!["admin","principal"].includes(k)&&!(typeof NO_ROLE!=="undefined"&&NO_ROLE.includes(k))&&["front","accounts","hr","transport","gate","stores","warden"].includes(k));
 PAGES.adclass={name:"Class management",icon:"students",mod:"core",title:"Class management",
   sub:"Choose class in-charges, set each class's group and marks, and give staff their roles.",

@@ -67,7 +67,6 @@ function watch(){
   const low=(STOCK||[]).filter(s=>s.qty<s.min);if(low.length)add("warn",`${low.length} store item${low.length>1?"s":""} below the minimum`,low.slice(0,3).map(s=>s.item).join(", "),null);
   const tk=(TICKETS||[]).filter(t=>t.status!=="Closed"&&t.status!=="Resolved");if(tk.length)add("info",`${tk.length} repair or IT request${tk.length>1?"s":""} open`,tk.slice(0,2).map(t=>t.title).join(" · "),null);
   const tc=(TC_REQ||[]).length;if(tc)add("warn",`${tc} student${tc>1?"s":""} asked to leave (TC)`,(TC_REQ||[]).map(r=>r.reason).slice(0,2).join(" · "),"certificates");
-  const tet=TEACHERS.filter(x=>{const n=daysFrom(x.tetTill);return n!=null&&n<=120;});if(tet.length)add("warn",`${tet.length} teacher eligibility certificate${tet.length>1?"s":""} ending soon`,tet.slice(0,3).map(x=>x.n).join(", "),"staff");
   if(MAIL_SETUP&&MAIL_SETUP.configured===false)add("info","School email is not set up","Login details and pay slips can't be mailed until the admin adds it",null);
   const rank={bad:0,warn:1,info:2};return L.sort((a,b)=>rank[a.lvl]-rank[b.lvl]);
 }

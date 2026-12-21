@@ -154,7 +154,6 @@ function teacherMenu(u){
   const d=u.duties||{},m=[["My work",["tday","tsched","thomework","tmarks","tqpaper","tsyllabus","ttimetable","texamtt","tobs","tworks","tcirc","tleave","thelp"]]];
   if(u.ct)m.push(["Class in-charge · "+u.ct,["tattend","tclass","tfees","tccirc","tptm"]]);
   if(d.tt)m.push(["Timetable in-charge",["timetable","substitution"]]);
-  if(d.et)m.push(["Exam timetable in-charge",["examtt"]]);
   if(d.obs)m.push(["Observer",["tobserve"]]);
   return m;
 }
@@ -176,7 +175,7 @@ const duty=k=>S.role==="teacher"&&!!(S.user.duties||{})[k];
 function roleLabel(){
   if(!S.role)return "";
   if(S.role==="director")return "Director";
-  if(S.role==="teacher"){const d=S.user.duties||{},x=[S.user.ct?"Class in-charge":"",d.tt?"Timetable in-charge":"",d.et?"Exam TT in-charge":"",d.obs?"Observer":""].filter(Boolean);return "Faculty"+(x.length?" · "+x.join(", "):"");}
+  if(S.role==="teacher"){const d=S.user.duties||{},x=[S.user.ct?"Class in-charge":"",d.tt?"Timetable in-charge":"",d.obs?"Observer":""].filter(Boolean);return "Faculty"+(x.length?" · "+x.join(", "):"");}
   if(S.role==="office")return OFFICE_ROLES[S.okey].t;
   if(S.role==="student")return S.parent?"Parent":"Student";
   return "Principal";
@@ -218,7 +217,7 @@ const logoImg=(cls="")=>`<img class="logo-img ${cls}" src="${SCHOOL.logo}" alt="
 function gate(){
   if(PORTAL)S.loginTab=PORTAL;else if(["examcell","admin"].includes(S.loginTab))S.loginTab="principal";
   const k=S.loginTab,L=LOGIN[k];
-  const dutyTxt=t=>[t.ct?"class in-charge "+t.ct:"",t.duties&&t.duties.tt?"timetable in-charge":"",t.duties&&t.duties.et?"exam timetable in-charge":"",t.duties&&t.duties.obs?"observer":""].filter(Boolean).join(", ");
+  const dutyTxt=t=>[t.ct?"class in-charge "+t.ct:"",t.duties&&t.duties.tt?"timetable in-charge":"",t.duties&&t.duties.obs?"observer":""].filter(Boolean).join(", ");
   const demo=k==="director"
     ?`<div>Username <code>director</code> · password <code>${PASS.director}</code>. Sees everything and gives the final approval.</div><div class="row"><button type="button" class="btn sm" data-fill="director">Fill in</button></div>`
     :k==="principal"
@@ -444,7 +443,7 @@ PAGES.profile={name:"My profile",icon:"user",title:"My profile",sub:"Your detail
       +block("Parents",card(rows([["Father",u.father],["Mother",u.mother],["Phone",u.phone]])));}
   else{name=u.n;role=roleLabel();idl=u.id;staffContact(u);
     det=block("Contact",card(rows([["Phone",u.phone],["Email",u.email],["Home address",u.addr||"Not added"],["Emergency contact",u.emName?u.emName+(u.emPhone?" · "+u.emPhone:""):"Not added"]])))+block("Work",card(rows([["Employee ID",u.id],["Role",role],["Subjects",u.subs&&u.subs.join(", ")],["Class teacher of",u.ct&&cl(u.ct)],["Experience",u.exp&&u.exp+" years"],["Joined",u.joined]])))
-      +block("Qualifications",card(rows([["Qualification",u.qual],["Teacher eligibility test",u.tet&&u.tet+(u.tetTill?" (valid till "+u.tetTill+")":"")],["Police check",u.police],["Training hours this year",u.train]])));}
+      +block("Qualifications",card(rows([["Qualification",u.qual],["Police check",u.police],["Training hours this year",u.train]])));}
   return `<div class="profhero card">${photoBlock(name)}<div style="min-width:0"><h2>${esc(name)}</h2><p class="sub">${esc(role)} · ${esc(idl)}</p>
       ${canPhoto()?`<div class="row" style="gap:6px;margin-top:8px"><label class="btn sm">${CAM_SVG} ${myPhoto()?"Change photo":"Upload photo"}<input type="file" accept="image/*" data-chg="photoPick" class="vh"></label>${myPhoto()?`<button class="btn sm danger" data-act="photoRemove">Remove</button>`:""}</div>`:""}</div>${kid&&!S.parent?"":`<button class="btn primary profedit" data-act="profEdit">✎ Edit profile</button>`}</div>
     ${kid&&!S.parent?`<p class="sub" style="margin-top:10px">To change these details, ask your parent to log in and edit the family profile.</p>`:""}

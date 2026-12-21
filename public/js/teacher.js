@@ -113,7 +113,7 @@ PAGES.tmarks={name:"Enter marks",icon:"doc",mod:"exams",title:"Enter marks",sub:
     const [c,s]=key.split("|"),ex=tab("tme","UT2"),E=EXAMS.find(e=>e.id===ex),shut=!LOCK[ex][key]&&typeof entryOpen==="function"&&!entryOpen(E),locked=!!LOCK[ex][key]||shut;
     const list=STUDENTS.filter(x=>x.cls===c&&takes(x,s)),vals=list.map(x=>MARKS[x.id][ex][s]);
     const entered=vals.filter(v=>v!=null),mean=entered.length?round1(sum(entered)/entered.length):0;
-    return `<div class="row">${selectUI("tmp","Class and subject",pairs.map(([a,b])=>[a+"|"+b,cl(a)+" · "+b]),key)}${selectUI("tme","Exam",EXAMS.filter(e=>e.id!=="ANN").map(e=>[e.id,e.name+" (out of "+e.max+")"]),"UT2")}
+    return `<div class="row">${selectUI("tmp","Class and subject",pairs.map(([a,b])=>[a+"|"+b,cl(a)+" · "+b]),key)}${selectUI("tme","Exam",EXAMS.filter(e=>e.id!=="ANN"&&(typeof examForCls!=="function"||examForCls(e,c))).map(e=>[e.id,e.name+" (out of "+e.max+")"]),"UT2")}
         ${shut?pill("Entry closed","warn"):locked?pill("Locked","lock"):`<button class="btn primary" data-act="saveMarks" data-k="${key}" data-ex="${ex}">Save marks</button>`}</div>
       <div class="grid g3">${stat("Entered",entered.length+" / "+list.length,shut?"entry closed":locked?"locked by Exam work":"closes "+(E.deadline||"—")+(E.dtime?" "+E.dtime:""),{bar:pct(entered.length,list.length)})}${stat("Class average",entered.length?mean+" / "+E.max:"—",entered.length?pct(mean,E.max)+"%":"")}${stat("Below pass",entered.filter(v=>v<E.max*0.33).length,"33% is the pass line")}</div>
       ${shut?note("Marks entry is closed",`Exam work has closed marks entry for ${esc(E.name)}${E.deadline?" (deadline "+esc(E.deadline)+" "+esc(E.dtime||"17:00")+")":""}. To change a mark, send a change request; Exam work approves it.`,"amber"):locked?note("Marks are locked","To change a mark now, give a reason. The exam coordinator approves it within one working day, and the change is recorded.","purple")
@@ -167,7 +167,7 @@ PAGES.tclass={name:"My class",icon:"students",mod:"core",title:()=>me().ct?"My c
       body=`<div class="row"><div class="field"><label for="ui-tcs">Parent of</label><select id="ui-tcs" data-set="tcs">${opts(list.map(s=>[s.id,s.name+((CHATS[s.id]||[]).length?" · "+(CHATS[s.id]||[]).length+" messages":"")]),sid)}</select></div></div>${chatBox(sid,"teacher")}`;}
     if(t==="feedback"&&typeof fbTeacherHTML==="function")body=fbTeacherHTML(c,list);
     const n=APPROVALS.filter(a=>canAct(a)).length;
-    return `${subtabs("tctab",[["list","Students"],["approve","Approvals"+(n?" ("+n+")":"")],["feedback","Student feedback"],["remarks","Report card remarks"],["chat","Parent messages"]])}${body}`;
+    return `${subtabs("tctab",[["list","Students"],["approve","Approvals"+(n?" ("+n+")":"")],["remarks","Report card remarks"],["chat","Parent messages"]])}${body}`;
   }};
 function chatBox(sid,side){
   const th=CHATS[sid]||[],s=sById(sid),ct=STAFF.find(x=>x.ct===s.cls);

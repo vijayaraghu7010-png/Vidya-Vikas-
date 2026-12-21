@@ -94,7 +94,6 @@ function admPop(){
       <div class="field"><label for="hfa-board">Board</label><select id="hfa-board" name="board">${opts([["both","Both boards"],["CBSE","CBSE"],["Matric","State board"]],"both")}</select></div>
       ${F("exp","Experience (years)","0",' type="number" min="0" max="50"')}
       ${F("joined","Joins (month and year)",""," required placeholder='e.g. Jan 2027'")}
-      ${F("tet","Teacher eligibility (TET)","",' placeholder="e.g. CTET"')}${F("tetTill","Valid till","",' placeholder="e.g. Jun 2030"')}
       <div class="field full ad-sec-h"><b>Personal</b></div>
       <div class="field"><label for="hfa-gender">Gender</label><select id="hfa-gender" name="gender">${opts([["","—"],["F","Female"],["M","Male"]],"")}</select></div>
       ${F("dob","Date of birth","",' type="date"')}

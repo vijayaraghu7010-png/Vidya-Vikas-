@@ -90,7 +90,7 @@ function needsDirector(type,data){
 const forDirector=()=>APPROVALS.filter(a=>a.status!=="done"&&a.chain[a.step]==="director"&&!(window.isMoneyAp&&isMoneyAp(a)));
 function apFacts(a){
   const d=a.data||{},rows=[["Request",esc(a.id)+" · "+(APPROVAL_TYPES[a.type]||a.type)],["Raised by",esc(nameOf(a.by))+" · "+esc(a.raised||"")]];
-  if(a.type==="hire")rows.push(["Name",esc(d.n)],["Post",d.kind==="office"?esc((OFFICE_ROLES[d.okey]||{}).t||"Office"):"Faculty · "+esc((d.subs||[]).join(", "))],["Qualification",esc(d.qual||"—")],["Experience",(+d.exp||0)+" years"],["Monthly basic pay",inr(+d.basic||0)],["Joins",esc(d.joined||"—")],...(d.tet?[["Teacher eligibility",esc(d.tet)+(d.tetTill?" · till "+esc(d.tetTill):"")]]:[]),...(d.reason?[["Why",esc(d.reason)]]:[]));
+  if(a.type==="hire")rows.push(["Name",esc(d.n)],["Post",d.kind==="office"?esc((OFFICE_ROLES[d.okey]||{}).t||"Office"):"Faculty · "+esc((d.subs||[]).join(", "))],["Qualification",esc(d.qual||"—")],["Experience",(+d.exp||0)+" years"],["Monthly basic pay",inr(+d.basic||0)],["Joins",esc(d.joined||"—")],...(d.reason?[["Why",esc(d.reason)]]:[]));
   else if(a.type==="concession")rows.push(["Student",esc(sname(d.sid))+" ("+esc(d.sid)+")"],["Amount",inr(+d.amount||0)],["Reason",esc(d.reason)]);
   else if(a.type==="expense")rows.push(["Head",esc(d.head)],["Vendor",esc(d.vendor||"—")],["Amount",inr(+d.amount||0)],...(d.reason?[["Details",esc(d.reason)]]:[]));
   else if(a.type==="purchase"){const p=PURCHASES.find(x=>x.id===d.pr)||{};rows.push(["Item",esc(p.item||"")],["Quantity",esc(p.qty||"")],["Amount",inr(+p.amount||0)],["Department",esc(p.dept||"")]);}
@@ -265,8 +265,6 @@ ACT.hireOpen=()=>openModal(()=>modalFrame("Add new employee",`<form data-form="h
     <div class="field"><label for="he">Experience (years)</label><input id="he" name="exp" type="number" min="0" max="45" value="0"></div>
     <div class="field"><label for="hb">Monthly basic pay (₹)</label><input id="hb" name="basic" type="number" min="1000" step="500" required></div>
     <div class="field"><label for="hj">Joins (month and year)</label><input id="hj" name="joined" placeholder="e.g. Jan 2027" required></div>
-    <div class="field"><label for="ht">Teacher eligibility</label><select id="ht" name="tet">${opts(["CTET","TNTET","—"],"CTET")}</select></div>
-    <div class="field"><label for="htt">Valid till</label><input id="htt" name="tetTill" placeholder="e.g. Jun 2030"></div>
     <div class="field"><label for="hp">Phone</label><input id="hp" name="phone" inputmode="tel" maxlength="15"></div>
     <div class="field"><label for="hm">Email</label><input id="hm" name="email" type="email" maxlength="80"></div>
     <div class="field full"><label for="hr">Why we need this person</label><textarea id="hr" name="reason" rows="2" required></textarea></div>

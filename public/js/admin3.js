@@ -101,10 +101,10 @@ PAGES.staff={name:"Staff",icon:"staff",mod:"staff",title:"Staff, leave and payro
     let body="";
     if(t==="records"){
       const exp=d=>{const x=new Date("1 "+d),days=Math.round((x-new Date("2026-12-03"))/864e5);return days<0?pill("Expired "+d,"bad"):days<120?pill("Till "+d,"warn"):`<b>Till ${d}</b>`;};
-      body=`<div class="grid g4">${stat("Teaching staff",TEACHERS.length)}${stat("Office and support",OFFICE.length)}${stat("Student–teacher ratio",Math.round(STUDENTS.length/TEACHERS.length)+" : 1","board norm 30 : 1")}${stat("TET / CTET expiring",TEACHERS.filter(x=>new Date("1 "+x.tetTill)-new Date("2026-12-03")<120*864e5).length,"within 4 months",{tone:"amber"})}</div>
+      body=`<div class="grid g4">${stat("Teaching staff",TEACHERS.length)}${stat("Office and support",OFFICE.length)}${stat("Student–teacher ratio",Math.round(STUDENTS.length/TEACHERS.length)+" : 1","board norm 30 : 1")}</div>
         <div class="people">${TEACHERS.map(x=>`<div class="person"><div class="top"><div class="av lg">${ini(x.n)}</div><div style="min-width:0"><b>${esc(x.n)}</b><div class="sub">${x.subs.join(", ")}${x.ct?" · class teacher "+x.ct:""}</div></div></div>
           <div class="kv"><span>Employee ID</span><b class="mono">${x.id}</b></div><div class="kv"><span>Qualification</span><b>${x.qual}</b></div>
-          <div class="kv"><span>${x.tet}</span>${exp(x.tetTill)}</div><div class="kv"><span>Police verification</span><b>${x.police}</b></div>
+          <div class="kv"><span>Police verification</span><b>${x.police}</b></div>
           <div class="kv"><span>Sections</span><b>${x.sec.join(", ")}</b></div><div class="kv"><span>Experience</span><b>${x.exp} yrs · since ${x.joined}</b></div></div>`).join("")}</div>
         ${block("Office and support staff",table(["Name","Role","Qualification","Joined","Police verification"],OFFICE.map(o=>`<tr><td><b>${esc(o.n)}</b> <span class="sub mono">${o.id}</span></td><td>${o.okey==="principal"?"Principal":o.counsellor?"Counsellor":OFFICE_ROLES[o.okey].t}</td><td>${o.qual}</td><td>${o.joined}</td><td>${o.police}</td></tr>`),700))}`;
     }
@@ -223,7 +223,7 @@ function reportData(k){
   if(k==="fee-mode")return[["Mode","Receipts","Amount"],MODES.map(m=>{const l=PAYMENTS.filter(p=>p.mode===m);return[m,l.length,sum(l.map(p=>p.amount))];})];
   if(k==="fee-dues")return[["Class","Students with dues","Overdue","Term 3 due"],CLASSES.map(c=>{const l=STUDENTS.filter(s=>s.cls===c);return[c,l.filter(s=>feeOf(s).bal>0).length,sum(l.map(s=>feeOf(s).overdue)),sum(l.map(s=>feeOf(s).upcoming))];})];
   if(k==="fee-conc")return[["Admission no","Name","Amount","Reason"],Object.entries(CONCESSIONS).map(([id,c])=>[id,sname(id),c.amount,c.reason])];
-  if(k==="staff-list")return[["Employee","Name","Qualification","TET/CTET","Valid till","Police verification"],TEACHERS.map(t=>[t.id,t.n,t.qual,t.tet,t.tetTill,t.police])];
+  if(k==="staff-list")return[["Employee","Name","Qualification","Police verification"],TEACHERS.map(t=>[t.id,t.n,t.qual,t.police])];
   if(k==="staff-leave")return[["Staff","Type","From","To","Days","Status"],LEAVE_HISTORY.map(l=>[tname(l.staff),l.type,l.from,l.to,l.days,l.state])];
   if(k==="udise")return[["Grade","Boys","Girls","Total","RTE"],[...new Set(CLASSES.map(c=>c.split("-")[0]))].map(x=>{const l=STUDENTS.filter(s=>s.cls.split("-")[0]===x);return[x,l.filter(s=>s.gender==="M").length,l.filter(s=>s.gender==="F").length,l.length,l.filter(s=>s.rte).length];})];
   return[["Item","Value"],[["Teaching staff",TEACHERS.length],["Students",STUDENTS.length],["Student-teacher ratio",Math.round(STUDENTS.length/TEACHERS.length)+":1"],["Qualified (B.Ed + TET/CTET)",TEACHERS.length]]];

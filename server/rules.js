@@ -756,6 +756,7 @@ function guard(name,ctx){
         if(name.length<2||name.length>60)return "Give the exam a name.";
         if(!(Number.isInteger(max)&&max>=5&&max<=200))return "Maximum marks must be a whole number from 5 to 200.";
         if(pass!=null&&!(Number.isInteger(pass)&&pass>=0&&pass<=max))return "Pass marks must be between 0 and the maximum.";
+        if(e.grades!=null&&!(Array.isArray(e.grades)&&e.grades.length<=14&&e.grades.every(g=>/^(UKG|LKG|\d{1,2})$/.test(String(g)))))return "Choose the classes for "+name+" again.";
         const b=bm.get(e.id);
         if(!b){if(!/^EX[A-Z0-9]{2,12}$/.test(e.id))return "The exam code is not right.";if(e.state!=="Scheduled")return "A new exam starts as Scheduled.";continue;}
         if(e.state!==b.state||e.deadline!==b.deadline)return "Opening or closing marks entry needs the principal's approval.";

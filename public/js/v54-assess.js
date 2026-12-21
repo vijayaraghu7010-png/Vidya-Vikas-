@@ -159,11 +159,6 @@ function sheet(s,edit){
     ${sec("VIII","Class teacher's remarks",edit?`<div class="asx-grid">${ctIn(s,"remark","Overall remark on the student's progress and conduct",{wide:true,area:true,rows:3})}</div>`
       :`<div class="asx-remark${val(a.remark)?"":" blank"}">${val(a.remark)?esc(a.remark):"&nbsp;"}</div>`)}
 
-    <footer class="asx-sign">
-      <div><span>${esc(ct?ct.n:"")}</span><b>Class teacher</b></div>
-      <div><span></span><b>Principal</b></div>
-      <div><span></span><b>Parent / guardian</b></div>
-    </footer>
     <p class="asx-foot">${a.at?`Last updated ${esc(fmtAt(a.at))}${a.byName?" by "+esc(a.byName):""}. `:""}<span class="asx-key"><i class="asx-by">CT</i> observed by the class teacher</span></p>
   </article>`;
 }
@@ -192,7 +187,7 @@ PAGES.tassess={name:"Assessment record",icon:"doc",mod:"core",
     const p=pctDone(s),miss=NEED.filter(k=>!(k==="height"||k==="weight"||k==="remark"?val(A(s.id)[k]):get(s,k).v));
     const NAMES={emis:"EMIS no.",community:"community",caste:"caste",lang:"mother tongue",fQual:"father's qualification",mQual:"mother's qualification",idm1:"identification mark",height:"height",weight:"weight",remark:"remark"};
     const bar=`<div class="asx-bar">
-      <div class="asx-st"><span class="asx-ring lg" style="--p:${p}"><i>${p}%</i></span><div><b>${p===100?"Record complete":"Record "+p+"% filled"}</b><span>${p===100?"Ready to print and sign.":"Still to fill: "+miss.map(k=>NAMES[k]).join(", ")}</span></div></div>
+      <div class="asx-st"><span class="asx-ring lg" style="--p:${p}"><i>${p}%</i></span><div><b>${p===100?"Record complete":"Record "+p+"% filled"}</b><span>${p===100?"Ready to print.":"Still to fill: "+miss.map(k=>NAMES[k]).join(", ")}</span></div></div>
       <div class="asx-acts">${canEdit()?(edit?`<button type="button" class="btn" data-ui="asxEdit:">Cancel</button><button class="btn primary" form="asx-form">Save record</button>`:`<button type="button" class="btn primary" data-ui="asxEdit:${s.id}">Edit record</button>`):""}<button type="button" class="btn" data-act="asxPrint">Print</button></div></div>`;
     const body=edit?`<form id="asx-form" data-form="asxSave" class="asx-form" autocomplete="off"><input type="hidden" name="sid" value="${s.id}"><p class="asx-editnote">Every detail can be corrected here. It saves to the student's record, so Reception and all other pages see the change. Admission number, class, house, RTE seat and transport are changed by Reception.</p>${sheet(s,true)}</form>`:sheet(s,false);
     return `<div class="asx">${list}<div class="asx-main">${pick}${bar}${body}</div></div>`;

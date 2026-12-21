@@ -197,7 +197,7 @@ ACT.adImpGo=()=>{if(!ADM()||!IMP.rows)return;const ok=IMP.rows.filter(r=>!r.err)
 PAGES.adstaff={name:"Staff and roles",icon:"staff",mod:"core",title:"Staff and roles",sub:"Add staff, give them their role, subjects and duties, and keep their details up to date.",
   view(){
     const qq=String(tab("adsQ","")).toLowerCase().trim(),kind=tab("adsK","all"),miss=!!S.ui.adsMiss;
-    const DU=t=>{const d=t.duties||{};return [d.ew&&"Exam work",d.adm&&"Admission desk",d.tt&&"Timetable",d.et&&"Exam timetable",d.obs&&"Observer"].filter(Boolean);};
+    const DU=t=>{const d=t.duties||{};return [d.ew&&"Exam work",d.adm&&"Admission desk",d.tt&&"Timetable",d.obs&&"Observer"].filter(Boolean);};
     const all=[...TEACHERS.filter(t=>!t.left).map(t=>({...t,_k:"teacher",_r:(t.subs||[]).join(", ")||"Faculty",_ct:t.ct||"",_du:DU(t)})),...OFFICE.map(o=>({...o,_k:"office",_r:o.okey==="principal"?"Principal":o.okey==="exam"?"Old exam cell login (closed)":(OFFICE_ROLES[o.okey]||{t:"Office"}).t,_ct:"",_du:[]}))];
     const cnt={all:all.length,teacher:all.filter(t=>t._k==="teacher").length,office:all.filter(t=>t._k==="office").length},nMiss=all.filter(t=>staffIssues(t).length).length;
     const list=all.filter(t=>(kind==="all"||t._k===kind)&&(!qq||(t.n+" "+t.id+" "+(t.phone||"")+" "+(t.email||"")+" "+t._r+" "+t._du.join(" ")).toLowerCase().includes(qq))&&(!miss||staffIssues(t).length)).sort((a,b)=>a.n.localeCompare(b.n));
@@ -222,7 +222,7 @@ const staffOf=id=>TEACHERS.find(t=>t.id===id)||OFFICE.find(o=>o.id===id);
 const PE="Physical Education";
 const ALL_SUBS=()=>[...new Set([...Object.values(SUBJECTS).flat(),PE])].sort();
 const OFF_ROLES=()=>Object.entries(OFFICE_ROLES).filter(([k])=>k!=="admin"&&k!=="exam").map(([k,v])=>[k,v.t]);
-const DUTIES=[["ew","Exam work","Runs exams: exam list, exam timetable, halls, results and exam circulars"],["tt","Timetable in-charge","Makes the class timetable and substitutions"],["et","Exam timetable in-charge","Prepares exam timetables for the principal"],["obs","Observer","Observes and rates classes"]];
+const DUTIES=[["ew","Exam work","Runs exams: exam list, exam timetable, halls, results and exam circulars"],["tt","Timetable in-charge","Makes the class timetable and substitutions"],["obs","Observer","Observes and rates classes"]];
 function roleFields(t,isT){
   if(!isT){
     if(t.okey==="principal"||t.okey==="admin")return `<div class="field full"><span class="flabel">Role</span><p class="sub" style="margin:0">${t.okey==="principal"?"Principal":"Admin"} · this role is not changed here</p></div>`;
@@ -235,8 +235,7 @@ function roleFields(t,isT){
     <div class="field full"><span class="flabel">Extra duties</span><div class="ad-duties">${DUTIES.map(([k,l,h])=>`<label class="ec-opt"><input type="checkbox" name="duty_${k}"${(t.duties||{})[k]?" checked":""}><span><b>${l}</b><small>${h}</small></span></label>`).join("")}</div></div>`;
 }
 const contactFields=(t,isT)=>`${F("sf-n","Full name",t.n," required")}${F("sf-phone","Phone",t.phone,' inputmode="tel"')}${F("sf-email","Email",t.email,' type="email"')}${F("sf-qual","Qualification",t.qual)}
-    ${F("sf-addr","Address",t.addr)}${F("sf-emName","Emergency contact name",t.emName)}${F("sf-emPhone","Emergency contact phone",t.emPhone,' inputmode="tel"')}${F("sf-police","Police verification (month year)",t.police)}
-    ${isT?F("sf-tet","Teacher eligibility test",t.tet)+F("sf-tetTill","Eligible until",t.tetTill):""}`;
+    ${F("sf-addr","Address",t.addr)}${F("sf-emName","Emergency contact name",t.emName)}${F("sf-emPhone","Emergency contact phone",t.emPhone,' inputmode="tel"')}${F("sf-police","Police verification (month year)",t.police)}`;
 ACT.adsEdit=d=>{const t=staffOf(d.id);if(!t)return;S.ui.adsId=t.id;const T=TEACHERS.includes(t);
   openModal(()=>modalFrame("Edit "+esc(t.n),`<form data-form="adsSave" class="formgrid">
     <div class="field full ad-sec-h"><b>Role</b></div>${roleFields(t,T)}

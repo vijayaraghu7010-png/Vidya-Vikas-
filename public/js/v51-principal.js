@@ -134,7 +134,6 @@ function depts(){
   add("staff","Staff",()=>{const today=Object.values(STAFF_TODAY||{}),away=today.filter(x=>x.state!=="Late").length,late=today.length-away,I=[];
     const all=TEACHERS.length+arr(G("OFFICE")).length;
     const tet=TEACHERS.filter(x=>{const n=safe(()=>daysFrom(x.tetTill),null);return n!=null&&n<=120;});
-    if(tet.length)I.push({lvl:tet.some(x=>daysFrom(x.tetTill)<0)?"bad":"warn",t:`${L(tet.length,"teaching certificate")} (TET/CTET) ending soon`,s:tet.slice(0,3).map(x=>x.n).join(", ")});
     if(away>3)I.push({lvl:"warn",t:`${away} staff away today`,s:"Check class cover"});
     return {head:(all-away)+" of "+all,sub:`in today${late?" · "+late+" late":""}`,issues:I};});
   add("transport","Transport",()=>{const I=[];let bad=0,soon=0;

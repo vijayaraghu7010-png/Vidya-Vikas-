@@ -4376,3 +4376,34 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 .vv-ios-box{background:var(--bg);border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 20px 50px -20px rgba(0,0,0,.5);margin-bottom:env(safe-area-inset-bottom)}
 .vv-ios-box .mhd{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
 .vv-ios-box .x{border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted)}
+/* v78 · create exam: classes */
+.ex-grades{border:1px solid var(--line-soft);border-radius:12px;padding:10px 12px;margin:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.ex-grades legend{font-size:12.5px;font-weight:600;padding:0 4px}
+.ex-g{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.ex-g.all{flex-basis:100%}
+.ex-grades small{flex-basis:100%}
+/* v78 · attendance: a past day */
+.at-past{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;margin-bottom:14px;border-radius:14px;background:var(--bg);box-shadow:var(--ring)}
+.at-past>div{display:flex;flex-direction:column;flex:1;min-width:200px}.at-past>div span{font-size:12.5px;color:var(--muted)}
+.at-past input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit}
+.at-past-sum{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 16px;margin-bottom:12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
+.at-past-sum>div:first-child{display:flex;flex-direction:column;margin-right:auto}.at-past-sum>div:first-child span{color:var(--muted);font-size:12.5px}
+.at-k{display:flex;flex-direction:column;align-items:flex-start}.at-k b{font-size:20px;font-family:var(--display)}.at-k span{font-size:12px;color:var(--muted)}.at-k.bad b{color:var(--red)}
+.at-v.a{color:var(--red);font-weight:600}.at-v.l{color:var(--amber);font-weight:600}
+/* v78 · principal dashboard: live cards */
+.pc .pc-hstats button,.pc .pc-quick button,.pc .pc-dept,.pc .pc-cell,.pc .pc-wl button,.pc-live{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease}
+.pc .pc-hstats button:hover,.pc .pc-quick button:hover,.pc .pc-dept:hover{transform:translateY(-2px)}
+.pc .pc-hstats button:active,.pc .pc-quick button:active,.pc .pc-dept:active{transform:translateY(0) scale(.98)}
+.pc-live:hover{box-shadow:0 0 0 1px var(--line),0 14px 30px -22px rgba(60,70,40,.55)}
+.pc-live header{display:flex;align-items:center;gap:8px}.pc-open{margin-left:auto}
+.pc-bump{animation:pcbump .7s ease}
+@keyframes pcbump{0%{box-shadow:0 0 0 0 rgba(207,233,123,.9)}100%{box-shadow:0 0 0 12px rgba(207,233,123,0)}}
+.pc-livedot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#CFE97B;margin-right:6px;vertical-align:1px;animation:pclive 2s infinite}
+@keyframes pclive{0%{box-shadow:0 0 0 0 rgba(207,233,123,.8)}70%{box-shadow:0 0 0 7px rgba(207,233,123,0)}100%{box-shadow:0 0 0 0 rgba(207,233,123,0)}}
+@media (prefers-reduced-motion:reduce){.pc-bump,.pc-livedot{animation:none}.pc .pc-hstats button:hover,.pc .pc-quick button:hover,.pc .pc-dept:hover{transform:none}}
+.formgrid .ex-grades{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.formgrid .ex-grades label.ex-g{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;width:auto;margin:0;padding:6px 8px;border:1px solid var(--line-soft);border-radius:9px;font-weight:500;text-align:left;cursor:pointer}
+.formgrid .ex-grades label.ex-g.all{grid-column:1/-1}
+.formgrid .ex-grades label.ex-g input{width:auto;height:auto;margin:0;flex:none;accent-color:var(--accent)}
+.formgrid .ex-grades label.ex-g:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.formgrid .ex-grades small{grid-column:1/-1}
