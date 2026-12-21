@@ -37,3 +37,44 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;chip();
 addEventListener("appinstalled",()=>{deferred=null;chip();document.documentElement.classList.add("in-app");});
 addEventListener("load",()=>setTimeout(chip,1200));
 })();
+
+/* v79 · the app updates itself (21 Dec 2026, user: "why app not update automatically")
+   An installed app stays open in the background for days, so it never loaded a new version by itself.
+   Now it checks the server's page every 2 minutes and whenever it is opened again; when the files changed it
+   reloads at once if nothing is half done, or shows "Update now" when the person is typing, recording or has a window open. */
+(function(){
+const sig=html=>(String(html).match(/\b(?:js|css)\/[\w.-]+\?v=[\w-]+/g)||[]).sort().join("|");
+const mine=sig([...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')].map(e=>e.getAttribute("src")||e.getAttribute("href")).join(" "));
+let last=0,shown=false;
+const busy=()=>{
+  if(typeof S!=="undefined"&&S.overlay)return true;
+  const a=document.activeElement;if(a&&a.matches&&a.matches("input,textarea,select")&&a.type!=="checkbox"&&a.type!=="radio")return true;
+  if(window.VN&&(VN.rec||VN.draft||VN.sending))return true;
+  try{if(typeof SYNC!=="undefined"&&(SYNC.busy||(typeof dirtyNames==="function"&&dirtyNames().length)))return true;}catch(e){}
+  return false;};
+function reloadNow(){try{sessionStorage.setItem("vv-updated","1");}catch(e){}location.reload();}
+function offer(){
+  if(shown)return;shown=true;
+  const d=document.createElement("div");d.className="vv-update";d.setAttribute("role","status");
+  d.innerHTML=`<span><b>New version ready</b><small>Finish what you are doing, then update.</small></span><button type="button" class="btn primary sm">Update now</button>`;
+  d.querySelector("button").onclick=()=>{try{if(typeof queueFlush==="function")queueFlush();}catch(e){}setTimeout(reloadNow,400);};
+  document.body.appendChild(d);
+  /* update by itself as soon as nothing is half done */
+  const t=setInterval(()=>{if(!busy()){clearInterval(t);reloadNow();}},5000);
+}
+async function check(force){
+  if(!mine||document.hidden)return;const now=Date.now();if(!force&&now-last<110000)return;last=now;
+  try{
+    if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r)r.update().catch(()=>{});}
+    const res=await fetch("/index.html?vvcheck="+now,{cache:"no-store",credentials:"same-origin"});if(!res.ok)return;
+    const s=sig(await res.text());if(!s||s===mine)return;
+    if(busy())offer();else reloadNow();
+  }catch(e){}
+}
+setInterval(()=>check(false),120000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)check(true);});
+addEventListener("focus",()=>check(false));
+addEventListener("online",()=>check(true));
+addEventListener("load",()=>setTimeout(()=>check(true),4000));
+try{if(sessionStorage.getItem("vv-updated")){sessionStorage.removeItem("vv-updated");addEventListener("load",()=>setTimeout(()=>{if(typeof toast==="function")toast("Updated to the newest version");},1500));}}catch(e){}
+})();

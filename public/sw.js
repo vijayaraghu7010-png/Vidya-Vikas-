@@ -1,13 +1,13 @@
 /* v77 · Vidyaa Vikas app: service worker (21 Dec 2026)
    Makes the ERP installable and opens quickly. School data (/api) is never cached: it always comes from the server.
    Pages, styles, scripts and pictures: the newest copy from the server, or the saved copy when there is no connection. */
-const CACHE="vv-app-v2";
+const CACHE="vv-app-v3";
 const SHELL=["/","/index.html","/manifest.webmanifest","/img/logo.png","/img/app-192.png","/img/favicon.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",e=>{
   const r=e.request,u=new URL(r.url);
-  if(r.method!=="GET"||u.origin!==location.origin||u.pathname.startsWith("/api/"))return;
+  if(r.method!=="GET"||u.origin!==location.origin||u.pathname.startsWith("/api/")||u.searchParams.has("vvcheck"))return;
   const nav=r.mode==="navigate",key=nav?"/index.html":r;
   const net=fetch(r).then(res=>{
     if(res.ok&&res.type==="basic"){const cp=res.clone();caches.open(CACHE).then(c=>c.put(key,cp)).catch(()=>{});}
