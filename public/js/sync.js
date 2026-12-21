@@ -14,8 +14,12 @@ async function apiCall(method,url,body){
   /* say which login this tab belongs to: one browser keeps only one login, so another tab may have replaced it */
   const who=S.role?(S.role==="director"?"director":S.role+":"+((S.user&&S.user.id)||"")+(S.role==="student"&&S.parent?":p":"")):"";
   const hd={"Content-Type":"application/json","X-Requested-With":"vv"};if(who&&!/^\/api\/(login|logout|me)$/.test(url))hd["X-VV-Who"]=who;
-  try{r=await fetch(url,{method,headers:hd,body:body?JSON.stringify(body):undefined,credentials:"same-origin",cache:"no-store"});}
-  catch(e){throw Object.assign(new Error("No connection to the school server."),{status:0});}
+  /* v78: never wait forever on a weak signal: give up after a time limit and treat it as "no connection" (it is tried again) */
+  const big=/^\/api\/(upload|voice$|ai\/)/.test(url)&&method!=="GET",ac=typeof AbortController==="function"?new AbortController():null;
+  const tm=ac?setTimeout(()=>ac.abort(),big?120000:method==="GET"?20000:45000):null;
+  try{r=await fetch(url,{method,headers:hd,body:body?JSON.stringify(body):undefined,credentials:"same-origin",cache:"no-store",signal:ac?ac.signal:undefined});}
+  catch(e){clearTimeout(tm);throw Object.assign(new Error(e&&e.name==="AbortError"?"The school server is taking too long. Check the internet and try again.":"No connection to the school server."),{status:0});}
+  clearTimeout(tm);
   let j={};try{j=await r.json();}catch(e){}
   if(r.status===401&&url!=="/api/login"&&S.role){sessionLost();}
   if(r.status===409&&j.otherLogin){otherLogin(j.otherLogin);throw Object.assign(new Error("Signed in as "+j.otherLogin+" in another tab."),{status:409});}
@@ -131,7 +135,8 @@ function softRender(){
 }
 document.addEventListener("focusout",()=>{if(SYNC.pendingRender){SYNC.pendingRender=false;setTimeout(()=>{const a=document.activeElement;if(!(a&&a.matches&&a.matches("input,textarea,select")))render(true);},50);}});
 async function pollOnce(){
-  if(!S.role||SYNC.busy||document.hidden)return;
+  if(!S.role||SYNC.busy||SYNC.polling||document.hidden)return;
+  SYNC.polling=true;
   try{
     const r=await apiCall("GET","/api/changes?since="+SYNC.rev);
     if(SYNC.offline){SYNC.offline=false;queueFlush();render(true);}
@@ -146,7 +151,13 @@ async function pollOnce(){
     }
     if(!dirty.size)SYNC.rev=r.rev;
   }catch(e){if(e.status===0&&!SYNC.offline){SYNC.offline=true;render(true);}}
+  finally{SYNC.polling=false;}
 }
+/* v78: back online, or the app/tab is opened again: reconnect at once instead of waiting for the timer */
+function reconnectNow(){if(S.role&&!document.hidden){pollOnce();syncFlush();}}
+addEventListener("online",reconnectNow);
+document.addEventListener("visibilitychange",reconnectNow);
+addEventListener("offline",()=>{if(S.role&&!SYNC.offline){SYNC.offline=true;render(true);}});
 function startPolling(){stopPolling();SYNC.poll=setInterval(()=>{pollOnce();syncFlush();},4000);}
 function stopPolling(){if(SYNC.poll)clearInterval(SYNC.poll);SYNC.poll=null;}
 
