@@ -274,7 +274,7 @@ function tooMany(ip){const f=FAILS.get(ip);if(!f)return false;if(Date.now()-f.t>
 function failed(ip){const f=FAILS.get(ip)||{n:0,t:Date.now()};f.n++;FAILS.set(ip,f);}
 
 /* ---------------- http helpers ---------------- */
-const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".png":"image/png",".webp":"image/webp",".jpg":"image/jpeg",".svg":"image/svg+xml",".ico":"image/x-icon",".json":"application/json",".mjs":"text/javascript; charset=utf-8"};
+const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".png":"image/png",".webp":"image/webp",".jpg":"image/jpeg",".svg":"image/svg+xml",".ico":"image/x-icon",".json":"application/json",".webmanifest":"application/manifest+json",".mjs":"text/javascript; charset=utf-8"};
 const CSP="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 function headers(extra){return Object.assign({"X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY","Content-Security-Policy":CSP,"Cache-Control":"no-store"},extra);}
 function json(res,code,obj,extra){const b=JSON.stringify(obj);res.writeHead(code,headers(Object.assign({"Content-Type":"application/json; charset=utf-8"},extra)));res.end(b);}

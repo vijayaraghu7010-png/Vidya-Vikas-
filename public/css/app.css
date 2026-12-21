@@ -4359,3 +4359,20 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
   .vn-back{display:inline-flex}
   .vn-m{max-width:94%}
 }
+/* v77 · installable app */
+.vv-install{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;border-radius:16px;background:var(--bg);box-shadow:0 0 0 1px var(--line),0 18px 40px -18px rgba(40,50,30,.55);max-width:calc(100vw - 24px)}
+.vv-install img{border-radius:9px;flex:none}
+.vv-install div{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.vv-install b{font-size:13.5px;white-space:nowrap}.vv-install small{font-size:12px;color:var(--muted);white-space:nowrap}
+.vv-install-x{border:0;background:none;color:var(--muted);cursor:pointer;padding:6px;font-size:13px}
+.app ~ .vv-install,body:has(.mtabs) .vv-install{bottom:calc(84px + env(safe-area-inset-bottom))}
+@media (min-width:761px){body:has(.mtabs) .vv-install{bottom:18px}}
+.vv-ios{margin:4px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+/* inside the installed app: room for the phone's notch and home bar */
+.in-app .mtabs{padding-bottom:env(safe-area-inset-bottom)}
+.in-app .rail{padding-top:env(safe-area-inset-top)}
+@media (max-width:760px){.in-app .work{padding-top:env(safe-area-inset-top)}}
+.vv-ios-scrim{position:fixed;inset:0;z-index:80;background:rgba(30,36,20,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.vv-ios-box{background:var(--bg);border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 20px 50px -20px rgba(0,0,0,.5);margin-bottom:env(safe-area-inset-bottom)}
+.vv-ios-box .mhd{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
+.vv-ios-box .x{border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted)}
