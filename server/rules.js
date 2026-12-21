@@ -270,6 +270,10 @@ function adminGuard(name,{ops,before,after,MEM,next}){
     case "AUDIT":case "MSG_LOG":return onlyAppends(ops)?null:"Logs can only be added to.";
     case "SEQ":Object.keys(before).forEach(k=>{if(!(after[k]>=before[k]))after[k]=before[k];});return null;
     case "BOARDS":return null;
+    /* v82: the admin decides who moves up (the promotion itself is checked as the principal's, see server.js) */
+    case "PROMO":{if(!after||typeof after!=="object")return "The promotion record is not right.";
+      if(JSON.stringify(before.done||[])!==JSON.stringify(after.done||[]))return "Promote from the Student promotion page.";
+      if(JSON.stringify(after.dec||{}).length>200000||JSON.stringify(after.board||{}).length>200000)return "The promotion record is too big.";return null;}
     case "MARKS":return ops.every(o=>o.p.length===1&&before[o.p[0]]===undefined)?null:"Marks are entered by the teachers. The admin only makes the empty sheet for a new student.";
     case "STUDENTS":{
       const ids=new Set();for(const s of after){if(!s||!/^ST\d+$/.test(String(s.id)))return "Every student needs an admission number like ST24001.";if(ids.has(s.id))return "Two students have the admission number "+s.id+".";ids.add(s.id);if(!String(s.name||"").trim())return "Every student needs a name.";}

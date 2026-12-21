@@ -7,7 +7,7 @@
      student's history and the mark sheets start fresh. */
 (function(){
 const save=()=>{render(true);if(typeof queueFlush==="function")queueFlush();};
-const P=()=>roleKey()==="principal",EXC=()=>roleKey()==="exam",FR=()=>["front","hr"].includes(roleKey());
+const P=()=>roleKey()==="principal"||roleKey()==="admin",EXC=()=>roleKey()==="exam",FR=()=>["front","hr"].includes(roleKey());
 const VP=()=>window.vvPlace||{};
 const nrm=x=>String(x||"").toLowerCase().replace(/\s+/g," ").trim();
 const gName=k=>((Object.values(GROUPS).flat().find(x=>x[0]===k))||[k,k])[1];
@@ -82,7 +82,7 @@ function goesTo(s){const d=decOf(s);
   if(d==="out")return {t:"Completes school"};
   return {t:"Leaves the school (TC)"};}
 
-PAGES.promo={name:"Year-end promotion",icon:"cap",mod:"core",title:"Year-end promotion",
+PAGES.promo={name:"Student promotion",icon:"cap",mod:"core",title:"Student promotion",
   sub:"Move every student to the next class after the annual and board exams.",
   view(){
     const R=PR(),g=S.ui.prG||"10",ed=P(),bed=P()||EXC();
@@ -93,9 +93,9 @@ PAGES.promo={name:"Year-end promotion",icon:"cap",mod:"core",title:"Year-end pro
     const chips=`<div class="asc-chips" role="tablist" aria-label="Class">${GRADES.map(x=>{const n=all.filter(s=>gradeOf(s.cls)===x).length,w=all.filter(s=>gradeOf(s.cls)===x&&(goesTo(s).bad||decOf(s)==="wait")).length;
       return `<button type="button" role="tab" aria-selected="${x===g}" data-ui="prG:${x}">${x}${w?`<i class="pr-dot" aria-label="${w} to check"></i>`:""}<small class="vh"> ${n} students</small></button>`;}).join("")}</div>`;
     const steps=`<ol class="asc-steps" aria-label="How it works">
-      <li class="${waiting10?"":"done"}"><b>1</b><span><strong>Board results · Classes 10 and 12</strong><small>${waiting10?waiting10+" still to enter (exam work or principal)":"All entered"}</small></span></li>
+      <li class="${waiting10?"":"done"}"><b>1</b><span><strong>Board results · Classes 10 and 12</strong><small>${waiting10?waiting10+" still to enter (exam work, principal or admin)":"All entered"}</small></span></li>
       <li class="${need?"":"done"}"><b>2</b><span><strong>Check each class</strong><small>${need?need+" need a choice (group or class)":"Pass → next class · Below 35% → stays · Class 12 pass → completes school"}</small></span></li>
-      <li><b>3</b><span><strong>Promote everyone</strong><small>Principal · ${R.year} → ${nextYear(R.year)}</small></span></li></ol>`;
+      <li><b>3</b><span><strong>Promote everyone</strong><small>Principal or admin · ${R.year} → ${nextYear(R.year)}</small></span></li></ol>`;
     const sum=`<div class="pr-sum">${[["promote","Move up"],["repeat","Stay in class"],["wait","Waiting"],["out","Complete school"],["leave","Leave (TC)"]].map(([k,l])=>`<div class="pr-s pr-${k}"><b>${cnt(k)}</b><span>${l}</span></div>`).join("")}</div>`;
     const list=all.filter(s=>gradeOf(s.cls)===g).sort((a,b)=>a.cls.localeCompare(b.cls)||a.roll-b.roll);
     const isB=g==="10"||g==="12",n=nextG(g);
@@ -159,7 +159,10 @@ FORM.prDo=d=>{if(!P())return;const R=PR(),yr=R.year,at=typeof isoShort==="functi
 
 /* menus */
 const addMenu=(okey,after,id)=>{const R=OFFICE_ROLES[okey];if(!R)return;const g=R.menu.find(([,i])=>i.includes(after))||R.menu[0];if(!g[1].includes(id))g[1].splice(g[1].indexOf(after)+1,0,id);};
-addMenu("exam","ecexams","promo");addMenu("front","acsec","promo");
+addMenu("exam","ecexams","promo");
+/* v82: the admin panel has Add students and Student promotion (user's request) */
+if(OFFICE_ROLES.admin){const g=OFFICE_ROLES.admin.menu[0][1];["adstu","promo"].forEach((id,i)=>{if(!g.includes(id)){const at=g.indexOf("adup");g.splice(at<0?1:at+1+i,0,id);}});}
+if(PAGES.adstu){PAGES.adstu.name="Add students";PAGES.adstu.title="Add students";PAGES.adstu.sub="Add a new student, or import many at once from a file. The admission number and logins are made automatically.";}addMenu("front","acsec","promo");
 if(typeof MENUS==="object"&&MENUS.principal){const g=MENUS.principal.find(([,i])=>i.includes("acsec"));if(g&&!g[1].includes("promo"))g[1].splice(g[1].indexOf("acsec")+1,0,"promo");}
 if(typeof SHORT_NAMES==="object")SHORT_NAMES.promo="Promote";
 })();

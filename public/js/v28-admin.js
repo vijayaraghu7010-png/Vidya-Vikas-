@@ -58,21 +58,24 @@ ACT.adImport=()=>{S.ui.adtab="import";go("adstu");};
 /* ---------- students ---------- */
 PAGES.adstu={name:"Students",icon:"cap",mod:"core",title:"Student records",sub:"Add students, correct their details, move them between classes, and import many at once.",
   view(){
-    const t=tab("adtab","list");
-    const tabs=subtabs("adtab",[["list","Students"],["classes","Classes and boards"],["import","Import from a file"]]);
-    if(t==="classes")return page(tabs+classesView());
+    /* v82: admin "Add students": add one, import many, and see the list (21 Dec 2026, user's request) */
+    const t0=tab("adtab","add"),t=["add","import","list"].includes(t0)?t0:"add";
+    const tabs=subtabs("adtab",[["add","Add a student"],["import","Import from a file"],["list","Student list"]]);
     if(t==="import")return page(tabs+importView());
+    if(t==="add"){const rec=STUDENTS.slice().sort((a,b)=>String(b.id).localeCompare(String(a.id),undefined,{numeric:true})).slice(0,8);
+      return page(tabs+`<div class="ad-addgrid">${card(`<b class="ad-h">New student</b><p class="sub">The admission number is given automatically. The parent and student logins are shown after saving.</p>${stuForm({cls:S.ui.adLastCls||"1-A"},true)}`,"")}
+        ${card(`<b class="ad-h">Last added</b>${rec.map(s=>`<div class="ad-rec"><b>${esc(s.name)}</b><span>${s.id} · ${esc(s.cls)} · roll ${s.roll}</span></div>`).join("")||`<p class="sub">No students yet.</p>`}`,"")}</div>`);}
     const c=tab("adCls","all"),qq=String(tab("adQ","")).toLowerCase().trim(),miss=!!S.ui.adMiss;
     let list=STUDENTS.filter(s=>(c==="all"||s.cls===c)&&(!qq||(s.name+" "+s.id+" "+(s.phone||"")+" "+(s.father||"")+" "+(s.mother||"")).toLowerCase().includes(qq))&&(!miss||studentIssues(s).length));
     list=list.slice().sort((a,b)=>clsSort(a.cls,b.cls)||a.roll-b.roll);
     const lim=+(S.ui.adLim||60),shown=list.slice(0,lim);
-    const row=s=>{const iss=studentIssues(s);return `<tr><td class="mono">${s.id}</td><td><b>${esc(s.name)}</b>${iss.length?`<div class="sub" style="color:var(--red)">Missing: ${iss.join(", ")}</div>`:""}</td><td>${esc(s.cls)} <span class="sub">· roll ${s.roll}</span></td><td>${esc(s.father||"—")}</td><td class="nowrap">${esc(s.phone||"—")}</td><td><button class="btn sm" data-act="adEdit" data-id="${s.id}">Edit</button></td></tr>`;};
-    const mrow=s=>{const iss=studentIssues(s);return `<div class="ec-mrow"><div><b>${esc(s.name)}</b><span>${s.id} · ${esc(s.cls)} · roll ${s.roll}</span><span>${esc(s.father||"—")} · ${esc(s.phone||"—")}</span>${iss.length?`<span style="color:var(--red)">Missing: ${iss.join(", ")}</span>`:""}</div><button class="btn sm" data-act="adEdit" data-id="${s.id}">Edit</button></div>`;};
+    const row=s=>{const iss=studentIssues(s);return `<tr><td class="mono">${s.id}</td><td><b>${esc(s.name)}</b>${iss.length?`<div class="sub" style="color:var(--red)">Missing: ${iss.join(", ")}</div>`:""}</td><td>${esc(s.cls)} <span class="sub">· roll ${s.roll}</span></td><td>${esc(s.father||"—")}</td><td class="nowrap">${esc(s.phone||"—")}</td><td></td></tr>`;};
+    const mrow=s=>{const iss=studentIssues(s);return `<div class="ec-mrow"><div><b>${esc(s.name)}</b><span>${s.id} · ${esc(s.cls)} · roll ${s.roll}</span><span>${esc(s.father||"—")} · ${esc(s.phone||"—")}</span>${iss.length?`<span style="color:var(--red)">Missing: ${iss.join(", ")}</span>`:""}</div></div>`;};
     return page(tabs+`<div class="ad-bar">
         <div class="field"><label for="ui-adQ">Search</label><input id="ui-adQ" type="search" data-set="adQ" value="${esc(tab("adQ",""))}" placeholder="Name, admission no., parent or phone"></div>
         ${selectUI("adCls","Class",[["all","All classes"],...CLASSES.slice().sort(clsSort).map(x=>[x,x+" · "+BNAME(x)])],"all")}
         <label class="ec-opt ec-opt-in ad-miss"><input type="checkbox" data-act="adMissT"${miss?" checked":""}><span><b>Only missing details</b></span></label>
-        <div class="row ad-btns"><button class="btn primary" data-act="adAdd">Add student</button><button class="btn" data-act="adCsv">Download CSV</button></div></div>
+        <div class="row ad-btns"><button class="btn primary" data-ui="adtab:add">Add student</button><button class="btn" data-act="adCsv">Download CSV</button></div></div>
       <p class="sub">${list.length} student${list.length===1?"":"s"}${list.length>shown.length?` · showing ${shown.length}`:""}</p>
       ${list.length?mob(`<div class="ec-mlist">${shown.map(mrow).join("")}</div>`)+desk(table(["Adm. no.","Name","Class","Father","Phone",""],shown.map(row),760)):note("No students found","Try another class or search.","blue")}
       ${list.length>shown.length?`<button class="btn" data-act="adMore">Show ${Math.min(60,list.length-shown.length)} more</button>`:""}`);
@@ -138,7 +141,7 @@ function newStudent(v){
 FORM.adAddSave=d=>{if(!ADM())return;const v=readForm(d,{});if(typeof v==="string"){toast(v);return;}
   const dup=STUDENTS.find(s=>s.name.toLowerCase()===v.name.toLowerCase()&&s.cls===v.cls);
   if(dup&&S.ui.adDupOk!==v.name+v.cls){S.ui.adDupOk=v.name+v.cls;toast(`${dup.id} ${dup.name} is already in ${v.cls}. Press Add again if this is a different child`);return;}
-  const st=newStudent(v);closeModal();audit(`Added student ${st.id} ${st.name} to ${st.cls}`,"Staff only");
+  const st=newStudent(v);S.ui.adLastCls=v.cls;closeModal();audit(`Added student ${st.id} ${st.name} to ${st.cls}`,"Staff only");
   openModal(()=>modalFrame("Student added",`<p><b>${esc(st.name)}</b> is in ${esc(st.cls)} with roll ${st.roll}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Parent login</span><b>${st.id} · parent123</b></div><div><span>Student login</span><b>${st.id} · student123</b></div></div><p class="sub">Give these to the family and ask them to change the password after the first login.</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adAdd">Add another</button>`}));save();};
 
 

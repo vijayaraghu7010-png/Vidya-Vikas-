@@ -743,6 +743,13 @@ async function api(req,res,url){
     const b=await body(req,3*1024*1024);
     const changes=b.changes||{},touched=[],rejected={};
     const tokens=roleTokens(sess,MEM);
+    /* v82: the admin runs the year-end promotion too. In the save that records a new promotion, the lists the
+       promotion moves (students, alumni, marks, exams, registers) are checked as the principal's would be */
+    const PROMO_SET=new Set(["STUDENTS","ALUMNI","MARKS","PROMO","EXAMS","LOCK","PUBLISHED","REMARKS","TODAY_REG","TODAY_REG_AN"]);
+    let promoRun=false;
+    if(tokens.has("admin")&&Array.isArray(changes.PROMO))try{const a=sapply(JSON.parse(JSON.stringify(MEM.PROMO||{})),changes.PROMO);
+      promoRun=a&&Array.isArray(a.done)&&a.done.length===((MEM.PROMO&&MEM.PROMO.done)||[]).length+1;}catch(e){}
+    const promoTokens=promoRun?new Set([...tokens].filter(t=>t!=="admin").concat(["principal","staff"])):null;
     const before={};
     /* first apply everything to copies and check it, then save in one go */
     const next={};
@@ -754,10 +761,12 @@ async function api(req,res,url){
       if(!Array.isArray(ops)||!ops.length)continue;
       const cur=JSON.parse(JSON.stringify(MEM[name]));
       const nv=sapply(JSON.parse(JSON.stringify(cur)),ops);
-      const why=guard(name,{sess,tokens,ops,before:cur,after:nv,MEM,next});
+      const why=guard(name,{sess,tokens:promoRun&&PROMO_SET.has(name)?promoTokens:tokens,ops,before:cur,after:nv,MEM,next});
       if(why){rejected[name]=why;continue;}
       before[name]=cur;next[name]=nv;
     }
+    if(promoRun&&Object.keys(rejected).some(n=>PROMO_SET.has(n))){json(res,409,{error:"The promotion could not be saved: "+Object.values(rejected)[0]});return;}
+    if(promoRun)hist(sess,"change","Promotion","The admin ran the year-end promotion",null,ip);
     const names=Object.keys(next);
     if(names.length){
       names.forEach(n=>{toBin(sess,n,before[n],next[n]);MEM[n]=next[n];});
