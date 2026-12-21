@@ -115,7 +115,7 @@ function analyse(b,g,s,chapters){
   return {ps,n,ch,none,byM:Object.values(byM).sort((a,b2)=>a.m-b2.m),reps,totalMarks};
 }
 
-function tabsHTML(cur){return `<div class="subtabs" role="tablist">${[["make","Make paper"],["prev","Previous papers"],["ana","Analysis"]].map(([k,t])=>`<button type="button" role="tab" data-ui="qbt:${k}" aria-selected="${cur===k}">${t}</button>`).join("")}</div>`;}
+function tabsHTML(cur){return `<div class="subtabs" role="tablist">${[["make","Make paper"],["prev","Previous papers"]].map(([k,t])=>`<button type="button" role="tab" data-ui="qbt:${k}" aria-selected="${cur===k}">${t}</button>`).join("")}</div>`;}
 function pairSelect(k){return `<div class="row">${selectUI("qpk","Class and subject",myPairs().map(([c2,s2])=>[c2+"|"+s2,cl(c2)+" · "+s2+" · "+bname(boardOf(c2))]),k)}</div>`;}
 
 function prevView(){
@@ -126,7 +126,7 @@ function prevView(){
       <div class="mimp-bt"><label class="btn primary">Upload paper<input type="file" class="vh" accept=".pdf,.docx,.txt,.xlsx,.xls,.csv" data-chg="qbFile"></label><button class="btn" data-act="qbPaste">Paste text</button></div></div>`,"sheet")}
     ${ps.length?table(["Year","Exam","#Questions","#Marks","Uploaded by",""],ps.slice().reverse().map(p=>`<tr><td><b>${p.year}</b></td><td>${esc(p.exam)} ${p.demo?pill("Demo","mute"):""}</td><td class="num">${p.qs.length}</td><td class="num">${p.qs.reduce((a,q)=>a+q.marks,0)}</td><td>${esc(p.demo?"Demo data":nameOf(p.by))}</td>
         <td><button class="btn sm" data-act="qbOpen" data-id="${p.id}">View</button>${(p.by===me().id&&!p.demo)?` <button class="btn sm" data-act="qbDel" data-id="${p.id}">Remove</button>`:""}</td></tr>`),640)
-      :note("No previous papers yet","Upload the last 3 to 5 years' papers. The more papers, the better the analysis and the generated paper.","amber")}`;
+      :note("No previous papers yet","Upload the last 3 to 5 years' papers. The more papers, the better the generated paper.","amber")}`;
 }
 function anaView(){
   const k=curKey(),x=ctxOf(k),A=analyse(x.b,x.g,x.s,x.i.chapters);
@@ -180,7 +180,7 @@ FORM.qbSave=d=>{
   const id="PP-"+Date.now().toString(36).toUpperCase();
   PREV_PAPERS[id]={id,board:x.b,grade:x.g,sub:x.s,year:parseInt(d.year,10)||DRAFT.year,exam:d.exam||"Board / public exam",file:DRAFT.name,by:me().id,at:"Today "+now(),qs};
   audit(`Uploaded previous paper ${x.s} ${bname(x.b)} Class ${x.g} ${PREV_PAPERS[id].year} (${qs.length} questions)`,"Staff only");
-  closeModal();S.ui.qbt="ana";toast("Saved · "+qs.length+" questions added. Here is the analysis");render(true);
+  closeModal();S.ui.qbt="prev";toast("Saved · "+qs.length+" questions added");render(true);
 };
 ACT.qbFile=(d,el)=>{const f=el.files&&el.files[0];el.value="";readUpload(f);};
 ACT.qbPaste=()=>openModal(()=>modalFrame("Paste a question paper",`<form data-form="qbPasteGo" class="formgrid"><div class="field full"><label for="qbTxt">Paste the whole paper. Questions should start with 1. 2. 3. … and marks can be written as (2) or [2 marks].</label><textarea id="qbTxt" name="text" rows="14" required placeholder="SECTION A&#10;1. The HCF of 96 and 404 is (a) 4 (b) 12 (c) 16 (d) 8 [1]&#10;2. …"></textarea></div><div class="field full row" style="gap:8px"><button class="btn primary">Find the questions</button><button type="button" class="btn" data-act="closeModal">Cancel</button></div></form>`));
@@ -234,12 +234,11 @@ function generate(k,pat,opt){
 
 /* ---------- the Question paper page ---------- */
 const baseView=PAGES.tqpaper.view;
-PAGES.tqpaper.sub="Analyse previous years' papers and make a new one in the CBSE or State Board pattern, then check every question and download.";
+PAGES.tqpaper.sub="Make a new paper in the CBSE or State Board pattern, then check every question and download.";
 PAGES.tqpaper.view=function(){
   if(!myPairs().length)return baseView.call(this);
   const t=tab("qbt","make");
   if(t==="prev")return tabsHTML(t)+prevView();
-  if(t==="ana")return tabsHTML(t)+anaView();
   const k=curKey(),x=ctxOf(k),A=analyse(x.b,x.g,x.s,x.i.chapters),pats=patternsFor(x,A);
   const mode=pats.some(p=>p[0]===S.ui.qbm)||S.ui.qbm==="school"?S.ui.qbm:(pats.length?pats[0][0]:"school");
   let html=baseView.call(this);

@@ -32,7 +32,7 @@ Reply with JSON only: {"questions":[{"section":0,"type":"mcq","marks":1,"kind":"
 /* any LaTeX that slips through becomes plain symbols */
 const clean=t=>String(t).replace(/\\sqrt\{([^}]*)\}/g,"√($1)").replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g,"$1/$2").replace(/\^\{?2\}?/g,"²").replace(/\^\{?3\}?/g,"³").replace(/\\pi/g,"π").replace(/\\times/g,"×").replace(/\\div/g,"÷").replace(/\\le(q)?/g,"≤").replace(/\\ge(q)?/g,"≥").replace(/\\neq/g,"≠").replace(/\$+/g,"").replace(/\\[a-zA-Z]+/g,"").replace(/[{}]/g,"");
 const S=(v,n)=>String(v==null?"":v).replace(/\s+/g," ").trim().slice(0,n);
-async function write(b){
+async function write(b,book){
   const t0=Date.now(),deadline=t0+BUDGET;
   const cls=S(b.cls,20),sub=S(b.sub,60),grade=S(b.grade,10)||cls.split("-")[0],board=BOARD[b.board]||BOARD.Matric;
   const chapters=(Array.isArray(b.chapters)?b.chapters:[]).map(x=>S(x,120)).filter(Boolean).slice(0,40);
@@ -42,7 +42,9 @@ async function write(b){
   if(want>80)return {err:"That is too many questions for one paper."};
   const bd=b.board==="CBSE"?"CBSE":"Matric",dk=["Easy","Hard","Mixed"].includes(b.diff)?b.diff:"Mixed",D=DIFF[bd][dk];
   const head=[`Class: ${grade==="UKG"?"UKG":"Class "+grade} (section ${cls})`,`Subject: ${sub}`,`Board: ${board}`,`Exam: ${S(b.exam,60)||"Unit test"}`,`Difficulty rule: ${D.say}\nLabel each question's "kind" as one of: ${D.kinds.join(", ")}.`,
-    `Chapters to cover:\n${chapters.map((c,i)=>(i+1)+". "+c).join("\n")}`].join("\n\n");
+    `Chapters to cover:\n${chapters.map((c,i)=>(i+1)+". "+c).join("\n")}`,
+    ...(b.term&&b.term!=="all"?[`Term: Term ${S(b.term,3)} only.`]:[]),
+    ...(book&&book.text?[`The school's own book for this subject (use it as the source: questions must come from this text, in its words and facts):\n"""\n${book.text}\n"""`]:[])].join("\n\n");
   const tail=[LANG[sub]||"",b.note?`Teacher's note: ${S(b.note,400)}`:""].filter(Boolean).join("\n\n");
   /* small batches of about 6 questions, all written at the same time: each comes back in a few seconds.
      Batches of one section look at different chapters so they don't repeat each other. */

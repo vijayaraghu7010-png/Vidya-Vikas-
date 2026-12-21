@@ -205,6 +205,7 @@ const SMS=require("./sms.js")({db,q,MEM,save});
 const QPAI=require("./qpai.js");
 const BRAIN=require("./aibrain.js");BRAIN.use({get:k=>(q.meta.get(k)||{}).v,set:(k,v)=>q.setMeta.run(k,v)});
 const VOICE=require("./voice.js")({db,MEM});
+const BOOKS=require("./qpbooks.js")({db});
 /* the admin login: one office record with okey "admin" (data entry, data security, corrections) */
 (function migrateAdmin(){
   if(MEM.OFFICE.some(o=>o.okey==="admin"))return;
@@ -530,6 +531,7 @@ async function api(req,res,url){
       if(want!==have){json(res,409,{error:"This browser is now signed in as someone else.",otherLogin:whoAmI(sess).name||sess.uid});return;}}}
 
   /* v76: staff voice notes (server/voice.js) */
+  if(route.startsWith("GET /api/qpbooks")||route.startsWith("POST /api/qpbooks")){if(sess.role==="student"){json(res,403,{error:"Not for this login."});return;}if(await BOOKS.handle(route,req,res,sess,{json,body,hist,ip}))return;}
   if(route.startsWith("GET /api/voice")||route.startsWith("POST /api/voice")){if(await VOICE.handle(route,req,res,sess,{json,body,headers,hist,ip}))return;}
   if(route==="POST /api/logout"){hist(sess,"login","Login","Logged out",null,ip);q.delSess.run(sess.token);json(res,200,{ok:true},{"Set-Cookie":"vv_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"});return;}
   if(route==="GET /api/me"){json(res,200,{me:whoAmI(sess)});return;}
@@ -582,10 +584,11 @@ async function api(req,res,url){
     const me=(MEM.TEACHERS||[]).find(t=>t.id===sess.uid)||{},as=(MEM.ASSIGN||{})[cls+"|"+sub];
     const mine=sess.role==="principal"||(sess.role==="teacher"&&(as?as===sess.uid:((me.subs||[]).includes(sub)&&(me.sec||[]).includes(cls))));
     if(!mine){json(res,403,{error:"You can make papers only for the classes and subjects you teach."});return;}
-    const r=await QPAI.write(b);
+    const bk=BOOKS.material(b.board==="CBSE"?"CBSE":"Matric",String(b.grade||cls.split("-")[0]),sub,String(b.term||"all"),Array.isArray(b.chapters)?b.chapters:[],9000);
+    const r=await QPAI.write(b,bk);
     if(r.err){json(res,r.err.startsWith("Paper writing is not set up")?503:400,{error:r.err});return;}
     hist(sess,"change","Question paper","Generated "+r.questions.length+" questions for "+cls+" "+sub+" ("+(b.diff||"Mixed")+")",null,ip);
-    json(res,200,{questions:r.questions,asked:r.asked,short:r.short});return;
+    json(res,200,{questions:r.questions,asked:r.asked,short:r.short,book:bk?bk.names:null});return;
   }
   /* v80: the admin sees and sets the paper-writing services (keys are never sent back) */
   if(route==="GET /api/admin/writers"||route==="POST /api/admin/writers"){

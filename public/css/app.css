@@ -4423,3 +4423,9 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 .wr-msg{font-size:12.5px;margin:0}.wr-msg.ok{color:var(--green)}.wr-msg.bad{color:var(--red)}
 .wr-form{display:flex;gap:8px;flex-wrap:wrap}.wr-form input{flex:1 1 180px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit}
 .wr-st.bad{color:var(--red)}
+/* v81 · terms and question paper books */
+.qt-terms{margin-top:2px}.qt-note{margin:6px 0 0;font-size:12.5px}
+.bk-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;align-items:end}
+.bk-form .bk-file{grid-column:span 2}.bk-form .bk-go{display:flex}
+.bk-form input[type=file]{width:100%;padding:7px;border:1px dashed var(--line);border-radius:10px;font:inherit;font-size:13px}
+@media(max-width:560px){.bk-form .bk-file{grid-column:auto}}

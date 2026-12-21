@@ -66,7 +66,8 @@ ACT.qgGen=async()=>{
   QP_BUSY[k]="ai";render(true);
   try{
     /* v80: the server answers within its time limit; what is still missing is asked for again (up to 2 more times) */
-    const body={cls:p.x.c,sub:p.x.s,grade:p.x.g,board:p.x.b,exam,diff,chapters:p.chapters,sections:p.sections,note:S.ui.qpnote};
+    const term=(S.ui.qpterm&&S.ui.qpterm[k])||"all";
+    const body={cls:p.x.c,sub:p.x.s,grade:p.x.g,board:p.x.b,exam,diff,term,chapters:p.chapters,sections:p.sections,note:S.ui.qpnote};
     const r=await apiCall("POST","/api/ai/qpaper",body);
     for(let round=0;round<2&&r.short&&r.short.length;round++){
       const want=r.short.filter(x=>x.n>0);if(!want.length)break;
@@ -85,8 +86,8 @@ ACT.qgGen=async()=>{
         used.add(z.q);filled++;qs.push({...z,type:t,marks:s.m,sec:p.pat?si:undefined,chName:p.chapters[n%p.chapters.length]||"",ai:1,src:"Sample question · press ↻ for a new one"});}
     });
     if(p.pat&&p.pat.secs.some(s=>s.either))p.pat.secs.forEach((s,si)=>{if(s.either)qs.filter(q=>q.sec===si).forEach((q,ix)=>{if(ix%2===0)q.orNext=true;});});
-    const P=p.pat?{c:p.x.c,s:p.x.s,exam,diff,topics:p.chapters,counts:{},note:S.ui.qpnote,qs,sections:p.sections.map(s=>({t:s.t,d:s.d,m:s.m,ask:s.ask,either:s.either})),total:p.pat.total,time:p.pat.time,inst:p.pat.inst,patName:p.pat.name+" · "+V.bname(p.x.b),made:now()}
-      :{c:p.x.c,s:p.x.s,exam,diff,topics:p.chapters,counts:Object.fromEntries(p.sections.map(s=>[s.type,s.n])),note:S.ui.qpnote,qs,made:now()};
+    const P=p.pat?{c:p.x.c,s:p.x.s,exam,diff,term,topics:p.chapters,counts:{},note:S.ui.qpnote,qs,sections:p.sections.map(s=>({t:s.t,d:s.d,m:s.m,ask:s.ask,either:s.either})),total:p.pat.total,time:p.pat.time,inst:p.pat.inst,patName:p.pat.name+" · "+V.bname(p.x.b),made:now()}
+      :{c:p.x.c,s:p.x.s,exam,diff,term,topics:p.chapters,counts:Object.fromEntries(p.sections.map(s=>[s.type,s.n])),note:S.ui.qpnote,qs,made:now()};
     QP[k]=P;delete QP_BUSY[k];
     audit(`Generated a ${exam.toLowerCase()} paper for ${p.x.c} ${p.x.s} (${diff}, ${qs.length} questions)`,"Staff only");
     if(S.page==="tqpaper")render(true);
@@ -101,7 +102,7 @@ ACT.qpRe=async function(d,el,e){
   if(!q||!q.ai)return baseRe.call(this,d,el,e);
   const st=QPAPERS[k];if(st&&st.status==="forwarded"){toast("This paper is with the HR office. Take it back first to change it.");return;}
   const x=V.ctxOf(k);toast("Writing another question…");
-  try{const r=await apiCall("POST","/api/ai/qpaper",{cls:x.c,sub:x.s,grade:x.g,board:x.b,exam:P.exam,diff:["Easy","Mixed","Hard"].includes(P.diff)?P.diff:"Mixed",chapters:q.chName?[q.chName]:P.topics,
+  try{const r=await apiCall("POST","/api/ai/qpaper",{cls:x.c,sub:x.s,grade:x.g,board:x.b,exam:P.exam,term:P.term||"all",diff:["Easy","Mixed","Hard"].includes(P.diff)?P.diff:"Mixed",chapters:q.chName?[q.chName]:P.topics,
       sections:[{t:"One question",n:1,m:q.marks,type:q.opts?"mcq":q.type}],note:"Write a different question from: "+q.q.slice(0,300)});
     const z=r.questions[0];if(!z){toast("No new question came back; please try again");return;}
     P.qs[+d.i]={...q,kind:z.kind||q.kind,src:srcOf(z.kind||q.kind),q:z.q,opts:q.opts?(z.opts||q.opts):undefined,a:z.a||"—",chName:z.chName||q.chName};render(true);toast("Question replaced");}
