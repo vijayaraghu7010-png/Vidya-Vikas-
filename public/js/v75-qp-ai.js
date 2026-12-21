@@ -65,7 +65,17 @@ ACT.qgGen=async()=>{
   const exam=tab("qpx","Unit test"),diff=diffNow();
   QP_BUSY[k]="ai";render(true);
   try{
-    const r=await apiCall("POST","/api/ai/qpaper",{cls:p.x.c,sub:p.x.s,grade:p.x.g,board:p.x.b,exam,diff,chapters:p.chapters,sections:p.sections,note:S.ui.qpnote});
+    /* v80: the server answers within its time limit; what is still missing is asked for again (up to 2 more times) */
+    const body={cls:p.x.c,sub:p.x.s,grade:p.x.g,board:p.x.b,exam,diff,chapters:p.chapters,sections:p.sections,note:S.ui.qpnote};
+    const r=await apiCall("POST","/api/ai/qpaper",body);
+    for(let round=0;round<2&&r.short&&r.short.length;round++){
+      const want=r.short.filter(x=>x.n>0);if(!want.length)break;
+      const secs=want.map(x=>({...p.sections[x.i],n:x.n}));
+      let more;try{more=await apiCall("POST","/api/ai/qpaper",{...body,sections:secs,note:(S.ui.qpnote?S.ui.qpnote+" ":"")+"Do not repeat: "+r.questions.slice(-12).map(q=>q.q.slice(0,60)).join(" | ")});}catch(e){break;}
+      const have=new Set(r.questions.map(q=>q.q.toLowerCase()));
+      (more.questions||[]).forEach(q=>{const real=want[q.sec];if(!real)return;if(have.has(q.q.toLowerCase()))return;have.add(q.q.toLowerCase());r.questions.push({...q,sec:real.i});});
+      r.short=p.sections.map((s,i)=>({i,n:s.n-r.questions.filter(q=>q.sec===i).length})).filter(x=>x.n>0);
+    }
     const qs=[],used=new Set();let filled=0;
     p.sections.forEach((s,si)=>{
       const got=r.questions.filter(q=>q.sec===si);

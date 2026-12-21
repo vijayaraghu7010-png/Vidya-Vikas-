@@ -203,6 +203,7 @@ migrateDirector();
 /* v69: free SMS to parents through the school's own phones */
 const SMS=require("./sms.js")({db,q,MEM,save});
 const QPAI=require("./qpai.js");
+const BRAIN=require("./aibrain.js");BRAIN.use({get:k=>(q.meta.get(k)||{}).v,set:(k,v)=>q.setMeta.run(k,v)});
 const VOICE=require("./voice.js")({db,MEM});
 /* the admin login: one office record with okey "admin" (data entry, data security, corrections) */
 (function migrateAdmin(){
@@ -584,7 +585,18 @@ async function api(req,res,url){
     const r=await QPAI.write(b);
     if(r.err){json(res,r.err.startsWith("Paper writing is not set up")?503:400,{error:r.err});return;}
     hist(sess,"change","Question paper","Generated "+r.questions.length+" questions for "+cls+" "+sub+" ("+(b.diff||"Mixed")+")",null,ip);
-    json(res,200,{questions:r.questions,asked:r.asked});return;
+    json(res,200,{questions:r.questions,asked:r.asked,short:r.short});return;
+  }
+  /* v80: the admin sees and sets the paper-writing services (keys are never sent back) */
+  if(route==="GET /api/admin/writers"||route==="POST /api/admin/writers"){
+    if(!(sess.role==="office"&&sess.okey==="admin")){json(res,403,{error:"Only the admin can change this."});return;}
+    if(req.method==="POST"){const b=await body(req,4096),id=String(b.id||"");
+      if(!BRAIN.SERVICES.some(x=>x.id===id)){json(res,400,{error:"Unknown service."});return;}
+      if(b.test){json(res,200,{test:await BRAIN.test(id),list:BRAIN.status()});return;}
+      const key=String(b.key||"").trim();if(key&&(key.length<10||/\s/.test(key))){json(res,400,{error:"That key does not look right. Copy it again."});return;}
+      BRAIN.setKey(id,key);hist(sess,"change","Paper writing",(key?"Added a key for ":"Removed the key for ")+id,null,ip);
+      json(res,200,{list:BRAIN.status(),test:key?await BRAIN.test(id):null});return;}
+    json(res,200,{list:BRAIN.status(),services:BRAIN.SERVICES,host:process.env.VERCEL?"vercel":"school"});return;
   }
   /* v69: a teacher sends today's homework SMS for a class now (otherwise it goes at the set time) */
   if(route==="POST /api/sms/homework"){

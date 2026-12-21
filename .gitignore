@@ -22,3 +22,6 @@ gemini.key
 
 # internal notes (local only)
 docs/
+
+# keys for the paper-writing services (never in git)
+*.key
