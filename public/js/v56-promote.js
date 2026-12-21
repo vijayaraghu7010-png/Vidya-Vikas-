@@ -163,7 +163,7 @@ FORM.prDo=d=>{if(!P())return;const R=PR(),yr=R.year,at=typeof isoShort==="functi
 
 /* menus */
 const addMenu=(okey,after,id)=>{const R=OFFICE_ROLES[okey];if(!R)return;const g=R.menu.find(([,i])=>i.includes(after))||R.menu[0];if(!g[1].includes(id))g[1].splice(g[1].indexOf(after)+1,0,id);};
-addMenu("exam","ecexams","promo");
+/* v84: Student promotion is not in Exam work (user's request); board results come from Exam work → Board exam results */
 /* v82: the admin panel has Add students and Student promotion (user's request) */
 if(OFFICE_ROLES.admin){const g=OFFICE_ROLES.admin.menu[0][1];["adstu","promo"].forEach((id,i)=>{if(!g.includes(id)){const at=g.indexOf("adup");g.splice(at<0?1:at+1+i,0,id);}});}
 if(PAGES.adstu){PAGES.adstu.name="Add students";PAGES.adstu.title="Add students";PAGES.adstu.sub="Add a new student, or import many at once from a file. The admission number and logins are made automatically.";}addMenu("front","acsec","promo");

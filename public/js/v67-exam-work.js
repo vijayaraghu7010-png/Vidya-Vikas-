@@ -12,7 +12,7 @@ const EW=()=>S.role==="teacher"&&!!(((S.user||{}).duties)||{}).ew;
 const IDS=(OFFICE_ROLES.exam?OFFICE_ROLES.exam.menu[0][1]:["ecdash","ecexams","ectt","echall","ecresults","eccirc","ecset"]).slice();
 const PG=new Set(IDS);
 /* exam pages also reached from inside the exam screens */
-["promo"].forEach(id=>{if(PAGES[id])PG.add(id);});
+/* v84: Student promotion is no longer an exam work screen */
 
 /* on an exam page, a teacher with the duty works as the exam cell did */
 {const rk=roleKey;roleKey=function(){if(EW()&&PG.has(S.page))return "exam";return rk.apply(this,arguments);};}

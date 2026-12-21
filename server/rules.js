@@ -265,6 +265,8 @@ function hrStaffCheck(before,after){
   }
   return null;
 }
+/* v84: two papers for one class on one date (rows without a date are skipped) */
+function ttClash(rows){const seen=new Set();for(const r of rows||[]){if(!r||!r.date||!r.cls)continue;const k=r.cls+"|"+r.date;if(seen.has(k))return clsName(r.cls)+" has two papers on "+r.date+". One paper per class per day.";seen.add(k);}return null;}
 function adminGuard(name,{ops,before,after,MEM,next}){
   switch(name){
     case "SECTIONS":return sectionsCheck(before,after,MEM);
@@ -786,7 +788,8 @@ function guard(name,ctx){
           if(((b&&b.status)==="published")!==(a.status==="published"))return "Publishing or withdrawing a timetable needs the principal's approval.";
           if(b&&b.pub?!same(a.pub,b.pub):(a.pub&&!same(a.pub.rows,(b||{}).rows)))return "What families see changes only after the principal approves.";
           if(!same(a.seatSig,(b||{}).seatSig))return "The seating plan is approved by the principal.";
-          if(a&&["sent","published"].includes(a.status)){const seen=new Set();for(const r of a.rows||[]){const k=r.cls+"|"+r.date;if(seen.has(k))return clsName(r.cls)+" has two papers on "+r.date+". One paper per class per day.";seen.add(k);}}
+          /* v84: only when the papers change, and only papers that have a date (undated rows are not clashes) */
+          if(a&&["sent","published"].includes(a.status)&&!(b&&same(a.rows,b.rows))){const why=ttClash(a.rows);if(why)return why;}
           continue;
         }
         if(!a){if(P)continue;return "Exam timetables can't be deleted.";}
@@ -799,7 +802,7 @@ function guard(name,ctx){
         if(!tokens.has("et"))return "Only the exam timetable in-charge prepares exam timetables.";
         if(b&&!["draft","returned"].includes(b.status))return "This timetable is with the principal or already published.";
         if(!["draft","sent"].includes(a.status))return "Only the principal approves or publishes.";
-        if(a.status==="sent"){const seen=new Set();for(const r of a.rows||[]){const k=r.cls+"|"+r.date;if(seen.has(k))return clsName(r.cls)+" has two papers on "+r.date+". One paper per class per day.";seen.add(k);}}
+        if(a.status==="sent"&&!(b&&same(a.rows,b.rows))){const why=ttClash(a.rows);if(why)return why;}
       }
       return null;
     }

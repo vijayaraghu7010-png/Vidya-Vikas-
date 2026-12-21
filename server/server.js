@@ -49,6 +49,7 @@ const q={
   meta:db.prepare("SELECT v FROM meta WHERE k=?"),
   setMeta:db.prepare("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v"),
   pw:db.prepare("SELECT salt,hash FROM passwords WHERE uid=?"),
+  allPw:db.prepare("SELECT uid,salt,hash,changed FROM passwords"),
   setPw:db.prepare("INSERT INTO passwords(uid,salt,hash,changed) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET salt=excluded.salt,hash=excluded.hash,changed=excluded.changed"),
   sess:db.prepare("SELECT * FROM sessions WHERE token=?"),
   newSess:db.prepare("INSERT INTO sessions(token,uid,role,okey,parent,created,seen) VALUES(?,?,?,?,?,?,?)"),
@@ -64,6 +65,7 @@ const q={
 /* the whole store is small (about 250 KB), so it is also kept in memory */
 const MEM={},REV={};
 let REVNO=0;
+let SHARED=null;   /* v84: shared data for the online version (shared.js) */
 function seed(){
   const code=["data.js","data2.js","store.js"].map(f=>fs.readFileSync(path.join(PUB,"js",f),"utf8")).join("\n;\n")+"\n;globalThis.__dump=storeDump();";
   const ctx=vm.createContext({console});vm.runInContext(code,ctx,{filename:"seed.js"});
@@ -106,6 +108,7 @@ function migrateDirector(){
   console.log("Director approvals set up.");
 }
 function save(names){
+  if(SHARED)SHARED.mark(names);
   db.exec("BEGIN");
   try{REVNO++;names.forEach(n=>{REV[n]=REVNO;q.put.run(n,JSON.stringify(MEM[n]),REVNO);});q.setMeta.run("rev",String(REVNO));db.exec("COMMIT");}
   catch(e){db.exec("ROLLBACK");throw e;}
@@ -144,7 +147,7 @@ function checkPw(uid,kind,pw){
   const def=DEFAULT_PW[kind]||"";
   return pw.length===def.length&&crypto.timingSafeEqual(Buffer.from(pw),Buffer.from(def));
 }
-function setPw(uid,pw){const salt=crypto.randomBytes(16).toString("hex");q.setPw.run(uid,salt,hashPw(pw,salt),new Date().toISOString());}
+function setPw(uid,pw){const salt=crypto.randomBytes(16).toString("hex"),h=hashPw(pw,salt),at=new Date().toISOString();q.setPw.run(uid,salt,h,at);if(SHARED)SHARED.markPw(uid,salt,h,at);}
 const IDLE=24*3600e3; /* longest allowed; the real limit comes from System settings */
 const SYSV=()=>MEM.SYS||{};
 const famSess=s=>s.role==="student";
@@ -203,7 +206,9 @@ migrateDirector();
 /* v69: free SMS to parents through the school's own phones */
 const SMS=require("./sms.js")({db,q,MEM,save});
 const QPAI=require("./qpai.js");
-const BRAIN=require("./aibrain.js");BRAIN.use({get:k=>(q.meta.get(k)||{}).v,set:(k,v)=>q.setMeta.run(k,v)});
+SHARED=require("./shared.js")({MEM,REV,getRevno:()=>REVNO,setRevno:v=>{REVNO=v;},q});
+if(SHARED)console.log("Shared data store: on");
+const BRAIN=require("./aibrain.js");BRAIN.use({get:k=>(q.meta.get(k)||{}).v,set:(k,v)=>{q.setMeta.run(k,v);if(SHARED)SHARED.markMeta(k,v);}});
 const VOICE=require("./voice.js")({db,MEM});
 const BOOKS=require("./qpbooks.js")({db});
 /* the admin login: one office record with okey "admin" (data entry, data security, corrections) */
@@ -896,7 +901,7 @@ async function api(req,res,url){
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,"http://localhost");
   try{
-    if(url.pathname.startsWith("/api/"))await api(req,res,url);
+    if(url.pathname.startsWith("/api/")){if(SHARED){SHARED.hold(res);await SHARED.pull();}await api(req,res,url);}
     else if(req.method==="GET"||req.method==="HEAD")serveStatic(req,res,url);
     else{res.writeHead(405,headers());res.end();}
   }catch(e){

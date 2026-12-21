@@ -18,7 +18,7 @@ const byBoard=list=>{const m={};list.forEach(c=>{const b=boardOf(c)==="CBSE"?"CB
 const newId=p=>p+"-"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*36).toString(36).toUpperCase();
 const byDate=(a,b)=>(toDate(a.date)-toDate(b.date))||(a.session==="FN"?-1:1)-(b.session==="FN"?-1:1)||a.cls.localeCompare(b.cls,undefined,{numeric:true});
 const sessLabel=s=>s==="FN"?"Forenoon (FN)":"Afternoon (AN)";
-const clashes=rows=>{const seen={},bad=[];(rows||[]).forEach(r=>{const k=r.cls+"|"+r.date;if(seen[k])bad.push(cl(r.cls)+" on "+r.date);seen[k]=1;});return bad;};
+const clashes=rows=>{const seen={},bad=[];(rows||[]).forEach(r=>{if(!r||!r.date)return;const k=r.cls+"|"+r.date;if(seen[k])bad.push(cl(r.cls)+" on "+r.date);seen[k]=1;});return bad;};
 const sessionsOf=t=>[...new Map((t.rows||[]).slice().sort(byDate).map(r=>[r.date+"|"+r.session,{date:r.date,session:r.session}])).values()];
 const allocKey=(t,s)=>t.id+"|"+s.date+"|"+s.session;
 const stuOf=c=>STUDENTS.filter(s=>s.cls===c).sort((a,b)=>a.roll-b.roll);
