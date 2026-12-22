@@ -1,5 +1,5 @@
 // Salary autopilot (v49), start to finish. First: node tests/salary-prep.cjs <emptyDir> 1  then start a test server on that folder:
-//   node server/server.js --port=8093 --data=<emptyDir>   and run: node tests/salary.cjs http://localhost:8093
+//   java -jar backend/target/vidyaa-vikas-erp.jar --port=8093 --data=<emptyDir>   and run: node tests/salary.cjs http://localhost:8093
 const puppeteer=require("C:/Users/Raghu/Desktop/school/web/node_modules/puppeteer-core");const w=ms=>new Promise(r=>setTimeout(r,ms));
 const B=process.argv[2]||"http://localhost:8093";let fails=0;const ok=(c,m,x)=>{console.log((c?"PASS ":"FAIL ")+m+(x!==undefined?" · "+JSON.stringify(x).slice(0,240):""));if(!c)fails++;};
 (async()=>{const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:"new"});const errs=[];

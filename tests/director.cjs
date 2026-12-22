@@ -1,5 +1,5 @@
 // Director as the highest authority: approvals that end with the director, and the server history.
-// Run against a test server:  node server/server.js --port=8091 --data=<empty folder>
+// Run against a test server:  java -jar backend/target/vidyaa-vikas-erp.jar --port=8091 --data=<empty folder>
 //                             node tests/director.cjs http://localhost:8091
 const path=require("path");
 const puppeteer=require(path.join("C:/Users/Raghu/Desktop/school/web/node_modules/puppeteer-core"));

@@ -1,13 +1,13 @@
 {
   "name": "vidyaa-vikas-erp",
-  "version": "2.2.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Vidyaa Vikas school ERP. Plain Node.js, no packages to install.",
-  "engines": { "node": ">=22.5" },
+  "description": "Vidyaa Vikas school ERP. Spring Boot backend (backend/), plain browser app (public/).",
   "scripts": {
-    "dev": "node server/server.js",
-    "start": "node server/server.js",
-    "lan": "node server/server.js --lan",
-    "reset": "node server/server.js --reset"
+    "build": "cd backend && mvnw.cmd -q package -DskipTests",
+    "dev": "java -jar backend/target/vidyaa-vikas-erp.jar",
+    "start": "java -jar backend/target/vidyaa-vikas-erp.jar",
+    "lan": "java -jar backend/target/vidyaa-vikas-erp.jar --lan",
+    "reset": "java -jar backend/target/vidyaa-vikas-erp.jar --reset"
   }
 }

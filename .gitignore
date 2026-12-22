@@ -25,3 +25,6 @@ docs/
 
 # keys for the paper-writing services (never in git)
 *.key
+
+# Spring Boot build output
+backend/target/
