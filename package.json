@@ -1,13 +1,16 @@
 {
   "name": "vidyaa-vikas-erp",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
-  "description": "Vidyaa Vikas school ERP. Spring Boot backend (backend/), plain browser app (public/).",
+  "description": "Vidyaa Vikas school ERP. Node.js server; online on Vercel with the data in Upstash, or on a computer with the data in data/kv.db.",
+  "engines": { "node": ">=22.5" },
   "scripts": {
-    "build": "cd backend && mvnw.cmd -q package -DskipTests",
-    "dev": "java -jar backend/target/vidyaa-vikas-erp.jar",
-    "start": "java -jar backend/target/vidyaa-vikas-erp.jar",
-    "lan": "java -jar backend/target/vidyaa-vikas-erp.jar --lan",
-    "reset": "java -jar backend/target/vidyaa-vikas-erp.jar --reset"
+    "start": "node server/server.js",
+    "lan": "node server/server.js --lan",
+    "import": "node server/import-db.js"
+  },
+  "dependencies": {
+    "@vercel/functions": "^2.2.0",
+    "web-push": "^3.6.7"
   }
 }

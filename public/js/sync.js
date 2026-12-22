@@ -173,7 +173,12 @@ function uploadFile(file){
   return new Promise((ok,no)=>{
     if(file.size>5*1024*1024){no(new Error("Choose a file up to 5 MB."));return;}
     const fr=new FileReader();
-    fr.onload=async()=>{try{const b64=String(fr.result).split(",")[1]||"";ok(await apiCall("POST","/api/upload",{name:file.name,type:file.type,data:b64}));}catch(e){no(e);}};
+    /* v89: the online server takes at most about 4 MB in one request, so a bigger file goes in parts of 3 MB */
+    fr.onload=async()=>{try{const b64=String(fr.result).split(",")[1]||"",CH=3000000;
+      if(b64.length<=CH){ok(await apiCall("POST","/api/upload",{name:file.name,type:file.type,data:b64}));return;}
+      const up=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,"0")).join(""),parts=Math.ceil(b64.length/CH);
+      let r=null;for(let i=0;i<parts;i++)r=await apiCall("POST","/api/upload",{name:file.name,type:file.type,up,part:i,parts,data:b64.slice(i*CH,(i+1)*CH)});
+      ok(r);}catch(e){no(e);}};
     fr.onerror=()=>no(new Error("Couldn't read the file."));
     fr.readAsDataURL(file);
   });

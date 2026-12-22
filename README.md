@@ -1,27 +1,26 @@
 # Vidya Vikas School ERP
 
-A school ERP for Vidyaa Vikas: one shared record for the director, principal, faculty, office staff, parents and students. The server is Spring Boot (Java 21) with a SQLite file; the app itself is plain browser scripts.
+A school ERP for Vidyaa Vikas: one shared record for the director, principal, faculty, office staff, parents and students. The server is Node.js; online it runs on Vercel with the data in Upstash Redis, on a computer it keeps the data in one SQLite file. The app itself is plain browser scripts.
 
-Live demo: https://vidyaa-vikas-erp.onrender.com (Render free plan: the first visit after 15 idle minutes takes about a minute to wake up). https://vidyaa-vikas-vercel-demo.vercel.app serves the same pages from Vercel and forwards every `/api` request to the Render server (a rewrite in the Vercel project's `vercel.json`), so both addresses use one Java server.
+Live: https://vidyaa-vikas-vercel-demo.vercel.app (the pages and the `/api` server both on Vercel; every record, login, setting, upload, history line and phone registration is in the Upstash store).
 
 ## Run it
 
-Needs Java 21 (Eclipse Temurin). Maven comes with the project (`backend/mvnw`).
+Needs Node.js 22.5 or newer.
 
 ```
-npm run build                       # once, and after every server change (makes backend/target/vidyaa-vikas-erp.jar)
-npm run dev                         # http://localhost:8090
-npm run dev -- --lan --port=8092    # also reachable from phones on the same Wi-Fi
-npm run dev -- --data=my-data       # keep the data file in another folder
+npm install --omit=dev
+npm start                                   # http://localhost:8090, data in data/kv.db
+npm run lan -- --port=8092                  # also reachable from phones on the same Wi-Fi
+npm start -- --data=my-data                 # keep the data in another folder
+npm run import -- data/erp.db --data=data   # once: copy an old erp.db (Java or old Node server) into data/kv.db
 ```
 
-Without npm: `cd backend && mvnw.cmd package -DskipTests`, then `java -jar backend/target/vidyaa-vikas-erp.jar` from the project folder.
+On Windows you can also double-click `Start Vidyaa Vikas ERP.bat` (it installs what is needed and copies `data/erp.db` the first time).
 
-On Windows you can also double-click `Start Vidyaa Vikas ERP.bat` (it builds the server the first time).
+If `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set, the computer uses that Upstash store instead of `data/kv.db` (set `VV_LOCAL=1` to stop that). The import refuses to write online unless `VV_IMPORT_ONLINE=1`.
 
-The data file is the same `data/erp.db` the old Node server used, so an existing school's data carries on as it is.
-
-The first start creates a fresh data file with demo records in `data/`. The data folder is never committed.
+The first start with no data creates demo records. The data folder is never committed.
 
 ## Portals
 
@@ -45,8 +44,12 @@ Demo logins are shown on the login page.
 
 ## How it is built
 
-- `backend/`: the Spring Boot server (`com.vidyaavikas.erp`): the JSON API, logins and sessions, SQLite storage, history, the bin, backups, hourly housekeeping, email outbox, SMS phones, voice notes, question-paper writing
-- `server/rules.js`: what each login may see and change. Every save is checked again here, so a browser cannot skip a rule. It is shared with the browser, so it stays JavaScript and runs inside the Java server on GraalJS (`server/bridge.js` connects the two)
+- `server/app.js`: the JSON API, logins and sessions, history, the bin, backups, housekeeping, email outbox, SMS phones, voice notes, question-paper writing, profile photos, maintenance mode
+- `server/kv.js` + `server/db.js`: where everything is kept (Upstash online, `data/kv.db` on a computer); a save is refused if someone else changed the same record at that moment, so no change is lost
+- `server/push.js`: phone notifications (web-push)
+- `server/rules.js`: what each login may see and change. Every save is checked again here, so a browser cannot skip a rule
+- `api/index.js`: the Vercel function; `server/server.js`: the same server on a computer
+- `backend/`: the earlier Spring Boot server (no longer used)
 - `public/`: the app (plain browser scripts, no build step). Later `v*.js` files extend the earlier ones
 - `tests/`: browser checks with puppeteer-core (all logins, phone layouts, readability)
 
@@ -57,8 +60,9 @@ Demo logins are shown on the login page.
 
 ## Hosting online
 
-Vercel runs only JavaScript, so the Java server goes on a host that runs Docker, e.g. Render (free web service). The current Render service is linked to the public repository without a GitHub connection, so it does not deploy by itself: after each push use **Manual Deploy → Deploy latest commit** in the Render dashboard. To set one up: connect the GitHub repository, choose Docker (the `Dockerfile` is in the project folder) and set:
+Vercel (project `vidyaa-vikas-vercel-demo`): the pages from `public/`, every `/api` request to `api/index.js`. The deploy folder holds `public/` (without the principal's signature image), `server/`, `api/`, `package.json`, `package-lock.json` and `vercel.json`. Settings (environment variables):
 
-- `VV_SECRET`: a long random value, so login sessions are signed with a private key
-- `VV_MULTI=1` with `KV_REST_API_URL` and `KV_REST_API_TOKEN` (Upstash Redis, free plan): keeps the data in Redis, so nothing is lost when a free server restarts and several copies share one set of records
+- `KV_REST_API_URL`, `KV_REST_API_TOKEN`: the Upstash Redis store (all data lives here, under keys starting `vv:`)
+- `CRON_SECRET` (recommended): Vercel Cron sends it to `/api/cron`, the daily timed jobs (backup, bin, old history); between those, ordinary requests run them when due
+- `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` (optional): not needed, the app sends files over 3 MB in parts
 - the paper-writing keys if wanted: `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`

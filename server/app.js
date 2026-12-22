@@ -1,0 +1,854 @@
+"use strict";
+/* school time everywhere (Vercel runs in UTC): dates, "Today hh:mm" stamps, the salary month */
+if(!process.env.TZ)process.env.TZ="Asia/Kolkata";
+/* =====================================================================
+   Vidyaa Vikas ERP · backend (v89: Node.js again, on Vercel; 22 Dec 2026)
+   One handler for every /api/... request. It runs
+     on Vercel        as the function api/index.js (data in the shared Upstash store, see server/kv.js)
+     on a computer    through server/server.js (data in DATA/kv.db), for the school's own PC and the tests
+   The permission rules (server/rules.js) and the sync engine (public/js/store.js) are shared with the browser.
+   Nothing is kept only in this copy's memory or disk: every copy reads and writes the shared store.
+   ===================================================================== */
+const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
+const ROOT=path.resolve(__dirname,".."),PUB=path.join(ROOT,"public");
+const {sapply}=require(path.join(PUB,"js","store.js"));
+const {redact,guard,afterWrite,roleTokens,changed,needsDirector,winForFamily}=require("./rules.js");
+const {sendMail,okAddr}=require("./mail.js");
+const grammar=require("./grammar.js");
+const kv=require("./kv.js");
+const PAYX=require("../public/js/payroll.js");
+
+module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
+  kv.open(dataDir||path.join(ROOT,"data"));
+  const D=require("./db.js")({PUB});
+  const MEM=D.MEM,P=D.P;
+  /* work that goes on after the answer (notifications, emails, SMS); on Vercel it is kept alive with waitUntil */
+  const bg=p=>{const q=Promise.resolve(p).catch(e=>log.error("[background] "+(e&&e.message||e)));if(bgIn)bgIn(q);return q;};
+  /* one request at a time in this copy (other copies are kept in step by the shared store) */
+  let LOCK=Promise.resolve();
+  /* one change at a time in this copy; a holder that takes over 20 s is reported (it would hold up every request) */
+  let HOLD=null;
+  const locked=(fn,what)=>{const run=async()=>{HOLD={what:what||(new Error().stack.split("\n")[3]||"").trim(),at:Date.now()};try{return await fn();}finally{HOLD=null;}};
+    const p=LOCK.then(run,run);LOCK=p.then(()=>{},()=>{});return p;};
+  if(process.env.VV_DEBUG_LOCK)setInterval(()=>{if(HOLD&&Date.now()-HOLD.at>20000)log.error("[lock] held "+Math.round((Date.now()-HOLD.at)/1000)+"s by "+HOLD.what);},10000).unref();
+  const save=names=>D.save(names);
+  const push=require("./push.js")({D,bg,log:m=>log.log(m)});
+  const SMS=require("./sms.js")({D,MEM,save});
+  const QPAI=require("./qpai.js");
+  const BRAIN=require("./aibrain.js");BRAIN.use({get:k=>D.metaGet(k),set:(k,v)=>D.setMeta(k,v)});
+  const VOICE=require("./voice.js")({D,MEM,push});
+  const BOOKS=require("./qpbooks.js")({D});
+  const SYSV=()=>MEM.SYS||{};
+
+  /* ---------------- one-time changes to the data (run once per store, marked in the shared settings) ---------------- */
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  async function migrate(){
+    if(await kv.one(["SET",P+"job:mig","1","NX","EX","60"])!=="OK")return;
+    try{
+      /* version 2.2: the director gives the final approval on big requests */
+      if(!D.metaGet("mig_director")){
+        const was=JSON.stringify(MEM.APPROVALS),wasSeq=JSON.stringify(MEM.SEQ);
+        MEM.APPROVALS.forEach(a=>{if(a.status!=="done"&&needsDirector(a,MEM)&&!a.chain.includes("director"))a.chain.push("director");});
+        const Pr=MEM.OFFICE.find(o=>o.okey==="principal");
+        if(!MEM.APPROVALS.some(a=>a.type==="hire"))
+          MEM.APPROVALS.unshift({id:"AP-"+(MEM.SEQ.AP++),type:"hire",title:"New faculty: R. Karthik (Physics)",by:Pr.id,chain:["principal","director"],step:1,sla:"3 working days",raised:"Today 09:30",
+            data:{kind:"teacher",n:"R. Karthik",subs:["Physics"],qual:"M.Sc, B.Ed",exp:6,basic:46000,joined:"Jan 2027",tet:"CTET",tetTill:"Jun 2030",phone:"",email:"",reason:"Physics load for Classes 9 to 12 is above 32 periods a week"}});
+        if(!MEM.APPROVALS.some(a=>a.type==="expense"))
+          MEM.APPROVALS.unshift({id:"AP-"+(MEM.SEQ.AP++),type:"expense",title:"Smart boards for 4 classrooms · ₹1,20,000",by:(MEM.OFFICE.find(o=>o.okey==="accounts")||Pr).id,chain:["accounts","principal","director"],step:2,sla:"3 working days",raised:"Yesterday 15:20",
+            data:{head:"Smart boards, 4 classrooms",vendor:"EduTech Systems",amount:120000,reason:"Classes 9-A, 10-A, 10-B and 12-A"}});
+        const ch=[JSON.stringify(MEM.APPROVALS)!==was&&"APPROVALS",JSON.stringify(MEM.SEQ)!==wasSeq&&"SEQ"].filter(Boolean);
+        if(ch.length)await save(ch);
+        D.setMeta("mig_director",new Date().toISOString());
+      }
+      /* v67's one-time "give the Exam work duty to someone" step is gone (22 Dec 2026): roles change only when the admin changes them. */
+      /* the admin login: one office record with okey "admin" (data entry, data security, corrections) */
+      if(!MEM.OFFICE.some(o=>o.okey==="admin")){
+        const ids=new Set([...MEM.TEACHERS,...MEM.OFFICE].map(x=>x.id));let id="EMP-200";for(let n=200;ids.has(id);n++)id="EMP-"+String(n+1).padStart(3,"0");
+        MEM.OFFICE.push({id,n:"Vijay Kumar",okey:"admin",qual:"B.Sc Computer Science",joined:"Jun 2021",basic:32000,police:"Jun 2021",phone:"+91 98450 10200",email:"admin@school.edu.in"});
+        await save(["OFFICE"]);log.log("Admin login added: "+id);
+      }
+      /* hostel: a warden login, rooms in a boys' and a girls' block, and some students from classes 6 to 12 who stay there */
+      if(MEM.HSTL){const H=MEM.HSTL,ch=[];
+        if(!MEM.OFFICE.some(o=>o.okey==="warden")){
+          const ids=new Set([...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[])].map(x=>x.id));let n=260;while(ids.has("EMP-"+n))n++;
+          MEM.OFFICE.push({id:"EMP-"+n,n:"Kavitha Raman",okey:"warden",qual:"M.A, B.Ed",joined:"Jun 2019",basic:30000,police:"Jun 2023",phone:"+91 98450 10260",email:"warden@school.edu.in"});
+          if(MEM.LEAVE_BAL){MEM.LEAVE_BAL["EMP-"+n]={CL:12,SL:12,EL:0};ch.push("LEAVE_BAL");}ch.push("OFFICE");
+        }
+        if(!H.rooms.length){
+          ["B","G"].forEach(b=>{for(let i=1;i<=8;i++)H.rooms.push({id:b+"-"+(100+i),block:b,beds:4});});
+          const pick=MEM.STUDENTS.filter(s=>{const g=parseInt(s.cls,10);return g>=6&&!s.rte;}).filter((s,i)=>i%6===0).slice(0,40);
+          const free={B:H.rooms.filter(r=>r.block==="B").flatMap(r=>[...Array(r.beds)].map((_,b)=>[r.id,b])),G:H.rooms.filter(r=>r.block==="G").flatMap(r=>[...Array(r.beds)].map((_,b)=>[r.id,b]))};
+          pick.forEach((s,i)=>{s.hostel=true;s.route=null;s.stop=null;if(i%9===8)return;
+            const spot=free[s.gender==="F"?"G":"B"].shift();if(spot)H.stay[s.id]={room:spot[0],bed:spot[1],since:"Jun 2026"};});
+          const w=MEM.OFFICE.find(o=>o.okey==="warden");H.phone=w?w.phone:"";
+          ch.push("HSTL","STUDENTS");
+        }
+        if(MEM.FEE_PLAN&&MEM.FEE_PLAN.hostel==null){MEM.FEE_PLAN.hostel=24000;ch.push("FEE_PLAN");}
+        if(ch.length){await save([...new Set(ch)]);log.log("Hostel set up.");}
+      }
+      /* the principal's signature: start with the one the school gave (public/img/principal-sign.png, never put online) */
+      if(MEM.SIGNS&&!MEM.SIGNS.principal){const f=path.join(PUB,"img","principal-sign.png");
+        if(fs.existsSync(f)){MEM.SIGNS.principal="data:image/png;base64,"+fs.readFileSync(f).toString("base64");MEM.SIGNS.at=new Date().toISOString();MEM.SIGNS.by="School";await save(["SIGNS"]);}}
+      /* P.E.T: two physical education teachers who take the Games periods */
+      const PE="Physical Education";
+      if(!MEM.TEACHERS.some(t=>(t.subs||[]).includes(PE))){
+        const nums=[...MEM.TEACHERS,...MEM.OFFICE].map(x=>+String(x.id).split("-")[1]||0).filter(x=>x<400);let n=Math.max(0,...nums);
+        const mk=(name,qual,exp,phone)=>({id:"EMP-"+String(++n).padStart(3,"0"),n:name,subs:[PE],ct:null,exp,qual,tet:"—",tetTill:"—",joined:"Jun 2018",basic:36000,police:"Jun 2024",train:20,kind:"teacher",sec:[],duties:{tt:false,et:false,obs:false},phone,email:"",addr:"",emName:"",emPhone:""});
+        const pets=[mk("K. Murugan","B.P.Ed",9,"+91 98450 10301"),mk("Revathi Shankar","M.P.Ed",6,"+91 98450 10302")];
+        MEM.TEACHERS.push(...pets);pets.forEach(t=>{MEM.LEAVE_BAL[t.id]={CL:12,SL:12,EL:0};});
+        const G=MEM.GRID,cls=Object.keys(G).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+        const younger=c=>c.startsWith("UKG")||parseInt(c,10)<=6;
+        const busy=(t,d,p)=>cls.some(o=>G[o][d]&&G[o][d][p]&&G[o][d][p].t===t);
+        cls.forEach(c=>{const mine=younger(c)?pets[0]:pets[1],other=younger(c)?pets[1]:pets[0];MEM.ASSIGN[c+"|"+PE]=mine.id;
+          Object.entries(G[c]).forEach(([d,day])=>Object.entries(day).forEach(([p,cell])=>{if(cell&&cell.sub==="Games"){cell.t=!busy(mine.id,d,p)?mine.id:!busy(other.id,d,p)?other.id:null;}}));});
+        pets.forEach(t=>{t.sec=cls.filter(c=>MEM.ASSIGN[c+"|"+PE]===t.id);});
+        await save(["TEACHERS","LEAVE_BAL","ASSIGN","GRID"]);log.log("P.E.T added: "+pets.map(t=>t.id+" "+t.n).join(", "));
+      }
+      await D.flush();
+    }catch(e){log.error("migration: "+e.message);await D.reload(Object.keys(MEM));}
+  }
+  let STARTED=null;
+  const start=()=>STARTED||(STARTED=(async()=>{await D.ready();await locked(migrate);bg(push.versionCheck(PUB));})().catch(e=>{STARTED=null;throw e;}));
+
+  /* ---------------- deleted items (the bin): vv:binx (id → details), vv:bini (id → the item) ---------------- */
+  /* anything removed from a record is kept here for SYS.binDays days (30 by default), so the admin can put it back */
+  const BINADD=kv.script(`local last=0 for i=1,#ARGV,2 do last=redis.call('INCR',KEYS[1]) redis.call('HSET',KEYS[2],last,'{"id":'..last..','..string.sub(ARGV[i],2)) redis.call('HSET',KEYS[3],last,ARGV[i+1]) end return last`,
+    (C,K,A)=>{let last=0;for(let i=0;i<A.length;i+=2){last=C.INCR(K[0]);C.HSET(K[1],String(last),'{"id":'+last+","+A[i].slice(1));C.HSET(K[2],String(last),A[i+1]);}return last;});
+  const NO_BIN=new Set(["SEQ","READ_BY","CERT_SEQ","AUDIT","MSG_LOG","EMAILS","SATT","TODAY_REG","TODAY_REG_AN","STAFF_TODAY","SUBS","SYS","CONSENT","HOMEWORK_DONE"]);
+  const labelOf=(x,k)=>{if(x&&typeof x==="object"&&!Array.isArray(x)){const nm=x.name||x.n||x.title||x.subject||x.sub||x.note||x.text||"";const id=x.id||x.rc||x.acc||"";return String([id,nm].filter(Boolean).join(" · ")||k||"item").slice(0,160);}return String(k!=null?k+": ":"")+String(JSON.stringify(x)).slice(0,120);};
+  function toBin(sess,name,a,b,out){
+    if(NO_BIN.has(name)||a==null)return;
+    const t=Date.now(),who=sess?whoAmI(sess).name:"server",uid=sess?sess.uid:"";
+    const put=(k,x)=>{try{const item=JSON.stringify(x);out.push(JSON.stringify({at:t,coll:name,k:k==null?null:String(k),label:labelOf(x,k),uid,name:who,size:item.length}),item);}catch(e){}};
+    if(Array.isArray(a)&&Array.isArray(b)){
+      const key=x=>x&&typeof x==="object"?(x.id!=null?"id:"+x.id:x.rc!=null?"rc:"+x.rc:x.acc!=null?"acc:"+x.acc:null):null;
+      const keyed=a.some(x=>key(x));
+      if(keyed){const have=new Set(b.map(key));a.forEach(x=>{const k=key(x);if(k&&!have.has(k))put(null,x);});return;}
+      if(b.length>=a.length)return;
+      const left=new Map();b.forEach(x=>{const j=JSON.stringify(x);left.set(j,(left.get(j)||0)+1);});
+      let n=a.length-b.length;for(const x of a){if(!n)break;const j=JSON.stringify(x);if(left.get(j)){left.set(j,left.get(j)-1);continue;}put(null,x);n--;}
+      return;
+    }
+    if(a&&typeof a==="object"&&b&&typeof b==="object"&&!Array.isArray(a))
+      Object.keys(a).forEach(k=>{if(k in b)return;const x=a[k];if(x==null||x===""||(typeof x==="object"&&!Object.keys(x).length))return;put(k,x);});
+  }
+  async function binList(){const h=kv.hash(await kv.one(["HGETALL",P+"binx"]));return Object.values(h).map(v=>{try{return JSON.parse(v);}catch(e){return null;}}).filter(Boolean).sort((a,b)=>b.id-a.id);}
+
+  /* ---------------- passwords and logins ---------------- */
+  const DEFAULT_PW={director:"director123",principal:"principal123",teacher:"teacher123",office:"office123",parent:"parent123",student:"student123"};
+  const hashPw=(pw,salt)=>crypto.scryptSync(String(pw),salt,32).toString("hex");
+  function checkPw(uid,kind,pw){
+    const row=D.PW.get(uid);
+    if(row){const h=hashPw(pw,row.salt);return crypto.timingSafeEqual(Buffer.from(h,"hex"),Buffer.from(row.hash,"hex"));}
+    const def=DEFAULT_PW[kind]||"";
+    return pw.length===def.length&&crypto.timingSafeEqual(Buffer.from(pw),Buffer.from(def));
+  }
+  async function setPw(uid,pw){const salt=crypto.randomBytes(16).toString("hex"),h=hashPw(pw,salt),at=new Date().toISOString();await D.setPw(uid,salt,h,at);}
+  const IDLE=24*3600e3; /* longest allowed; the real limit comes from System settings */
+  const famSess=s=>s.role==="student";
+  const idleOf=s=>Math.min(IDLE,Math.max(5,+(famSess(s)?SYSV().famMins:SYSV().staffMins)||60)*60e3);
+  /* who may still use the ERP while the admin has it closed for maintenance */
+  const maintOk=s=>s.role==="principal"||s.role==="director"||(s.role==="office"&&s.okey==="admin");
+  const NO_PORTAL=["librarian","nurse","accounts"]; /* portals removed: these staff stay on record but have no login */
+  function findUser(tab,user){
+    const u=String(user||"").trim().toUpperCase();
+    if(tab==="director")return u==="DIRECTOR"?{role:"director",uid:"director",kind:"director"}:null;
+    if(tab==="principal"){const p=MEM.OFFICE.find(o=>o.okey==="principal");return (u==="PRINCIPAL"||u===p.id)?{role:"principal",uid:p.id,kind:"principal"}:null;}
+    if(tab==="teacher"){const t=MEM.TEACHERS.find(x=>x.id===u);return t?{role:"teacher",uid:t.id,kind:"teacher"}:null;}
+    if(tab==="admin"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey==="admin");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
+    /* v67: the exam cell login is closed; exam work is a faculty duty now */
+    if(tab==="examcell")return MEM.OFFICE.some(x=>x.id===u&&x.okey==="exam")?{noPortal:true}:null;
+    if(tab==="office"&&MEM.OFFICE.some(x=>x.id===u&&(NO_PORTAL.includes(x.okey)||x.okey==="exam")))return {noPortal:true};
+    if(tab==="office"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey!=="principal"&&x.okey!=="exam"&&x.okey!=="admin");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
+    if(tab==="family"){const s=MEM.STUDENTS.find(x=>x.id===u);return s?{role:"student",uid:s.id,kind:"family"}:null;}
+    return null;
+  }
+  const MULTI=!!(process.env.VERCEL||process.env.VV_MULTI);
+  const lockKeyOf=s=>s.role==="student"?s.uid+(s.parent?":parent":":student"):s.uid;
+  async function sessionOf(req){
+    const m=/(?:^|;\s*)vv_sid=([a-f0-9]{64})/.exec(req.headers.cookie||"");
+    if(!m)return null;
+    let s=await D.sessGet(m[1]);
+    if(!s)return null;
+    const t=Date.now();
+    if(t-s.seen>idleOf(s)){
+      /* another server copy may have seen this login more recently: ask the store before signing out */
+      const v=await kv.one(["HGET",P+"sess",m[1]]);s=v?JSON.parse(v):null;
+      if(!s||t-s.seen>idleOf(s)){await D.sessDel([m[1]]);return null;}
+    }
+    if(SYSV().maint&&!maintOk(s)){await D.sessDel([m[1]]);return null;}
+    if(s.role==="office"&&NO_PORTAL.includes(s.okey)){await D.sessDel([m[1]]);return null;}
+    if(t-s.seen>Math.max(60e3,Math.min(5*60e3,idleOf(s)/4))){s={...s,seen:t};D.sessTouch(m[1],s);}
+    return {token:m[1],uid:s.uid,role:s.role,okey:s.okey||null,parent:!!s.parent};
+  }
+  /* sign out every device of a login */
+  async function dropAll(uid,parent,family){
+    const all=await D.sessAll();
+    const mine=all.filter(r=>r.uid===uid&&(family===false?true:(r.role!=="student"||!!r.parent===!!parent)));
+    return D.sessDel(mine.map(r=>r.token));
+  }
+  /* account locks: a shared setting */
+  const LOCKS=()=>{try{return new Set(JSON.parse(D.metaGet("locks")||"[]"));}catch(e){return new Set();}};
+  const saveLocks=L=>D.setMeta("locks",JSON.stringify([...L]));
+  async function accounts(){
+    const pwRows=new Map([...D.PW].map(([u,r])=>[u,r.changed]));
+    const live=new Map();(await D.sessAll()).forEach(r=>{const k=r.role==="student"?r.uid+(r.parent?":parent":":student"):r.uid;const x=live.get(k)||{n:0,seen:0};x.n++;x.seen=Math.max(x.seen,r.seen);live.set(k,x);});
+    const L=LOCKS();
+    const row=(key,uid,name,kind,who,extra)=>({key,uid,name,kind,who,pw:pwRows.has(key)?"changed "+String(pwRows.get(key)||"").slice(0,10):"demo password",locked:L.has(key),sessions:(live.get(key)||{}).n||0,seen:(live.get(key)||{}).seen||0,...extra});
+    const out=[];
+    out.push(row("director","director","Director","director","Director",{protect:true}));
+    MEM.OFFICE.filter(o=>!NO_PORTAL.includes(o.okey)).forEach(o=>out.push(row(o.id,o.id,o.n,o.okey==="principal"?"principal":"office",o.okey==="principal"?"Principal":(OFFICE_TITLE[o.okey]||"Office"),{protect:o.okey==="admin"})));
+    MEM.TEACHERS.forEach(t=>out.push(row(t.id,t.id,t.n,"teacher","Faculty",{})));
+    MEM.STUDENTS.forEach(st=>{out.push(row(st.id+":parent",st.id,st.father||st.name+"'s parent","parent","Parent of "+st.name+" · "+st.cls,{}));out.push(row(st.id+":student",st.id,st.name,"student","Student · "+st.cls,{}));});
+    return out;
+  }
+  /* wrong tries: counted per address AND tab+login name (behind a proxy many people share one address); 8 in 10 minutes */
+  const failKeyOf=k=>P+"fail:"+crypto.createHash("sha1").update(k).digest("hex");
+  const tooMany=async k=>+(await kv.one(["GET",failKeyOf(k)])||0)>=8;
+  const failed=k=>kv.pipe([["SET",failKeyOf(k),"0","NX","EX","600"],["INCR",failKeyOf(k)]]);
+  const clearFails=k=>kv.one(["DEL",failKeyOf(k)]);
+  /* the visitor's address; in the cloud (behind the proxy) the last X-Forwarded-For entry, which the proxy itself adds */
+  function ipOf(req){
+    if(MULTI){const f=String(req.headers["x-forwarded-for"]||"");if(f.trim()){const p=f.split(",");const last=p[p.length-1].trim();if(last)return last.slice(0,64);}}
+    return (req.socket&&req.socket.remoteAddress)||"?";
+  }
+
+  /* ---------------- http helpers ---------------- */
+  const CSP="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+  function headers(extra){return Object.assign({"X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY","Content-Security-Policy":CSP,"Cache-Control":"no-store"},extra);}
+  function json(res,code,obj,extra){const b=JSON.stringify(obj);res.writeHead(code,headers(Object.assign({"Content-Type":"application/json; charset=utf-8"},extra)));res.end(b);}
+  function body(req,limit){
+    if(req.body!==undefined&&!(req.body&&typeof req.body.pipe==="function")){ /* a host that already read the body */
+      const raw=Buffer.isBuffer(req.body)?req.body.toString("utf8"):typeof req.body==="string"?req.body:JSON.stringify(req.body||{});
+      if(Buffer.byteLength(raw)>limit)return Promise.reject(Object.assign(new Error("Too large"),{code:413}));
+      try{return Promise.resolve(raw?JSON.parse(raw):{});}catch(e){return Promise.reject(Object.assign(new Error("Bad JSON"),{code:400}));}
+    }
+    return new Promise((ok,no)=>{let n=0;const parts=[];
+      req.on("data",c=>{n+=c.length;if(n>limit){no(Object.assign(new Error("Too large"),{code:413}));req.destroy();return;}parts.push(c);});
+      req.on("end",()=>{try{ok(n?JSON.parse(Buffer.concat(parts).toString("utf8")):{});}catch(e){no(Object.assign(new Error("Bad JSON"),{code:400}));}});
+      req.on("error",no);});
+  }
+  const nowText=()=>{const d=new Date();return d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
+
+  /* state for one session: every record, cut down to what this login may see */
+  function stateFor(sess,names){const out={};for(const n of names)out[n]=redact(n,MEM[n],sess,MEM);return out;}
+  function extrasFor(sess){
+    if(sess.role!=="student")return {};
+    /* class rank is worked out here, so a family never receives other children's marks */
+    const me=MEM.STUDENTS.find(s=>s.id===sess.uid);if(!me)return {};
+    const fam=MEM.STUDENTS.filter(s=>s.fam===me.fam),ranks={},sizes={};
+    const t1=s=>{const subs=Object.keys((MEM.MARKS[s.id]||{}).UT1||{});if(!subs.length)return 0;return subs.reduce((a,x)=>a+((MEM.MARKS[s.id].UT1[x]||0)+(MEM.MARKS[s.id].HY[x]||0)),0)/subs.length;};
+    fam.forEach(k=>{const cls=MEM.STUDENTS.filter(s=>s.cls===k.cls).sort((a,b)=>t1(b)-t1(a));ranks[k.id]=cls.findIndex(s=>s.id===k.id)+1;sizes[k.id]=cls.length;});
+    return {ranks,sizes};
+  }
+  function whoAmI(sess){
+    let user=null;
+    if(sess.role==="director")user={id:"director",n:"Director",okey:"director"};
+    else if(sess.role==="principal"||sess.role==="office")user=MEM.OFFICE.find(o=>o.id===sess.uid);
+    else if(sess.role==="teacher")user=MEM.TEACHERS.find(t=>t.id===sess.uid);
+    else user=MEM.STUDENTS.find(s=>s.id===sess.uid);
+    return {role:sess.role,uid:sess.uid,okey:sess.okey||null,parent:!!sess.parent,name:user?(user.n||user.name):sess.uid};
+  }
+
+  /* ---------------- history: who did what, and when (written by the server only) ---------------- */
+  const OFFICE_TITLE={front:"Reception",accounts:"Accountant",exam:"Exam coordinator",hr:"HR",librarian:"Librarian",transport:"Transport head",gate:"Gate security",nurse:"Nurse",stores:"Stores",warden:"Hostel warden",admin:"Admin"};
+  function roleOf(sess){if(!sess)return "";if(sess.role==="director")return "Director";if(sess.role==="principal")return "Principal";if(sess.role==="office")return OFFICE_TITLE[sess.okey]||"Office";if(sess.role==="teacher")return "Faculty";return sess.parent?"Parent":"Student";}
+  const AREA={TEACHERS:"Staff",OFFICE:"Staff",STUDENTS:"Students",BOARDS:"Boards",GRID:"Timetable",ASSIGN:"Subject allotment",SUBS:"Substitution",SUBS_AUTO:"Substitution",STAFF_TODAY:"Staff attendance",
+    TODAY_REG:"Attendance FN",TODAY_REG_AN:"Attendance AN",HOMEWORK:"Homework",DIARY:"Class diary",SYLLABUS:"Syllabus",EXAMS:"Exams",MARKS:"Marks",LOCK:"Marks lock",REMARKS:"Report card remarks",PUBLISHED:"Results",
+    CONCESSIONS:"Fee concessions",PAYMENTS:"Fee payments",PREV_DUES:"Arrears",REMINDERS:"Fee reminders",AUTOPAY:"Autopay",EXPENSES:"Expenses",FUNNEL:"Admissions",SEATS:"Admissions",ENQUIRIES:"Enquiries",APPLICATIONS:"Applications",
+    CERTS:"Certificates",WINS:"Victory posts",ACHIEVE:"Sports achievements",FEEDBACK:"Student feedback",ASSESS:"Student records",SECTIONS:"Classes and sections",PROMO:"Year-end promotion",PTM_ATT:"Parent meeting attendance",ALUMNI:"Alumni",OD_FORMS:"On-duty forms",TC_REQ:"Transfer certificates",NOTICES:"Circulars",AUTO_RULES:"Auto messages",EVENTS:"Events",CONSENT:"Consent forms",PTM:"Parent meetings",PTM_MEET:"Parent meetings",CHATS:"Parent chat",
+    ROUTES:"Transport",BOARDED:"Bus boarding",VISITORS:"Gate visitors",EARLY:"Early leave",HANDOVERS:"Child pickup",HEALTH:"Health",INCIDENTS:"Incidents",COUNSEL:"Counselling",LEAVE_BAL:"Leave",LEAVE_HISTORY:"Leave",
+    ROSTER:"Duty roster",BOOKS:"Library",ISSUES:"Library",STOCK:"Stores",PURCHASES:"Purchases",TICKETS:"Help desk",BOOKINGS:"Room booking",HOSTEL:"Hostel",APPROVALS:"Approvals",MODULES:"Settings",CHECKLIST:"Checklist",
+    ASSEMBLY:"Assembly",CAL:"Calendar",QP:"Question papers",QPAPERS:"Question papers",QEXAMS:"Exam names",MEETINGS:"Meetings",DATAREQ:"Data requests",EXAM_TT:"Exam timetable",WORK_HANDOVERS:"Work handover",OTHER_WORKS:"Other works",OBSERVATIONS:"Observation",
+    WORKERS:"Support staff",SATT:"Staff attendance",SATT_MONTH:"Staff attendance",PAYRUNS:"Salary",PAYPLAN:"Salary plan",DIR_TASKS:"Director tasks",TBILLS:"Transport bills",FEE_PLAN:"Fee structure",SYS:"System settings",OLDDATA:"Old records",HSTL:"Hostel",GATELOG:"Gate register",GATE_REPORTS:"Gate register",TEAMS:"Teams",SPORT_ITEMS:"Sports items",SIGNS:"Principal's signature",SBILLS:"Sports bills",
+    BUS_PAPERS:"Bus papers",VOUCHERS:"Transport vouchers",MESS:"Mess",FEE_REMIND_LOG:"Fee reminders",MAIL_SETUP:"Settings",MSG_LOG:"Messages",EMAILS:"Email"};
+  const QUIET=new Set(["SEQ","READ_BY","CERT_SEQ","AUDIT","MSG_LOG","EMAILS"]);
+  function hist(sess,kind,area,text,detail,ip,nameOverride){
+    D.hist({at:Date.now(),uid:sess?sess.uid:"",name:nameOverride||(sess?whoAmI(sess).name:""),role:roleOf(sess),kind,area:area||"",text:String(text||"").slice(0,600),detail:detail?(JSON.stringify(detail).length<=4000?detail:JSON.stringify(detail).slice(0,4000)):null,ip:ip||""});
+  }
+  function describe(name,b,a){
+    const area=AREA[name]||name.toLowerCase().replace(/_/g," ");
+    let add=0,chg=0,del=0;
+    if(Array.isArray(b)&&Array.isArray(a)&&!(a.concat(b).some(x=>x&&typeof x==="object"&&"id" in x))){
+      const bs=new Map();b.forEach(x=>{const k=JSON.stringify(x);bs.set(k,(bs.get(k)||0)+1);});
+      a.forEach(x=>{const k=JSON.stringify(x);if(bs.get(k))bs.set(k,bs.get(k)-1);else add++;});
+      del=[...bs.values()].reduce((s,n)=>s+n,0);
+    }else changed(b,a).forEach(c=>{if(!c.b)add++;else if(!c.a)del++;else chg++;});
+    const bits=[add?add+" added":"",chg?chg+" changed":"",del?del+" removed":""].filter(Boolean);
+    return {area,text:area+(bits.length?": "+bits.join(", "):" updated")};
+  }
+
+  /* ---------------- email: the school's mail account (a shared setting, never sent to browsers) ---------------- */
+  const mailCfg=()=>{try{return JSON.parse(D.metaGet("smtp")||"null");}catch(e){return null;}};
+  const mailReady=()=>{const c=mailCfg();return !!(c&&c.host&&c.from&&(c.pass||!c.user));};
+  const stamp=()=>"Sent "+nowText();
+  let OUTBOX_BUSY=false;
+  /* oldest first, up to 300 in one go: pick under the lock, send without it, write the results under the lock */
+  async function flushOutbox(){
+    if(OUTBOX_BUSY||!mailReady())return;
+    OUTBOX_BUSY=true;
+    try{
+      for(let round=0;round<15;round++){
+        const todo=await locked(async()=>{await D.pull(true);return (MEM.EMAILS||[]).filter(e=>e.status==="Ready to send").reverse().slice(0,20).map(e=>({...e}));});
+        if(!todo.length)break;
+        const cfg=mailCfg(),done=new Map();
+        for(const e of todo){
+          try{if(!okAddr(String(e.addr||"")))throw new Error("no email address on record");await sendMail(cfg,{to:e.addr,toName:e.toName,subject:e.subject,text:e.body});done.set(e.id,stamp());}
+          catch(err){done.set(e.id,"Not sent: "+String(err.message||err).slice(0,140));}
+        }
+        await locked(async()=>{for(let i=0;i<4;i++){await D.pull(true);(MEM.EMAILS||[]).forEach(e=>{if(done.has(e.id)&&e.status==="Ready to send")e.status=done.get(e.id);});
+          if(await D.commit(["EMAILS"])!=null)break;await D.reload(["EMAILS"]);}await D.flush();});
+      }
+    }finally{OUTBOX_BUSY=false;}
+  }
+  /* ---------------- backups: a copy of every record and password, kept in the shared store (gzip) ---------------- */
+  const BAK_RE=/^erp-[\d-]+\.json$/;
+  async function bakList(){const h=kv.hash(await kv.one(["HGETALL",P+"baks"]));return Object.entries(h).map(([file,v])=>{try{return {file,...JSON.parse(v)};}catch(e){return null;}}).filter(Boolean).sort((a,b)=>b.at-a.at);}
+  async function makeBackup(){
+    const d=new Date(),pad=n=>String(n).padStart(2,"0");
+    const f="erp-"+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"-"+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+".json";
+    const snap={made:d.toISOString(),rev:D.REVNO,records:MEM,passwords:Object.fromEntries(D.PW)};
+    const raw=JSON.stringify(snap),gz=require("node:zlib").gzipSync(raw).toString("base64");
+    await kv.pipe([["SET",P+"bak:"+f,gz],["HSET",P+"baks",f,JSON.stringify({size:raw.length,at:Date.now()})]]);
+    return f;
+  }
+  /* ---------------- gate register: a month's register is kept and sent to HR, then entries older than 30 days are deleted ---------------- */
+  const GR_COLS=[["date","Date"],["kind","Type"],["name","Visitor"],["count","People"],["meet","To meet"],["vno","Vehicle no."],["vtype","Vehicle type"],["driver","Driver"],["phone","Phone"],["purpose","Purpose"],["kids","Students on bus"],["in","In"],["out","Out"],["by","Entered by"],["outBy","Out by"]];
+  const KIND_T={visitor:"Visitor",vehicle:"Vehicle",bus:"School bus"};
+  const monthName=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});};
+  const ymOf=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0");};
+  async function gateArchive(now=Date.now()){
+    const L=MEM.GATELOG||[];if(!MEM.GATE_REPORTS)return;const cur=ymOf(now),ch=new Set();
+    const kept=new Set(await kv.one(["HKEYS",P+"gate"]));
+    const months=[...new Set(L.map(x=>String(x.date||"").slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)&&m<cur))];
+    for(const m of months){
+      if(kept.has(m))continue;
+      const rows=L.filter(x=>String(x.date).startsWith(m)).sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in));
+      const made=new Date(now).toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+      await kv.one(["HSET",P+"gate",m,JSON.stringify({made,count:rows.length,rows})]);kept.add(m);
+      MEM.GATE_REPORTS=MEM.GATE_REPORTS.filter(r=>r.month!==m);MEM.GATE_REPORTS.push({month:m,name:monthName(m),count:rows.length,made,visitors:rows.filter(x=>x.kind==="visitor").length,vehicles:rows.filter(x=>x.kind==="vehicle").length,buses:rows.filter(x=>x.kind==="bus").length});
+      MEM.GATE_REPORTS.sort((a,b)=>b.month.localeCompare(a.month));ch.add("GATE_REPORTS");
+      const seq=MEM.SEQ;[...MEM.OFFICE.filter(o=>o.okey==="hr"),MEM.OFFICE.find(o=>o.okey==="principal")].filter(Boolean).forEach(o=>{seq.GEN=(seq.GEN||1)+1;
+        MEM.EMAILS.unshift({id:"EM-"+seq.GEN,to:o.id,toName:o.n,addr:o.email||"",subject:"Gate register for "+monthName(m)+" is ready",body:`The gate register for ${monthName(m)} (${rows.length} entries) is ready. Open Gate registers in the ERP to download or print it.`,at:made,from:"ERP",status:mailReady()&&o.email?"Ready to send":"In outbox"});});
+      ch.add("EMAILS");ch.add("SEQ");
+      hist(null,"security","Gate register","Kept the gate register for "+monthName(m)+" ("+rows.length+" entries) and sent it to HR",null,"server","Server");
+    }
+    const cut=new Date(now-30*864e5).toISOString().slice(0,10);
+    const old=L.filter(x=>String(x.date)<cut&&kept.has(String(x.date).slice(0,7)));
+    if(old.length){MEM.GATELOG=L.filter(x=>!old.includes(x));ch.add("GATELOG");hist(null,"security","Gate register","Deleted "+old.length+" gate entries older than 30 days (kept in the monthly register)",null,"server","Server");}
+    if(ch.size)await save([...ch]);
+    return {kept:months.length,deleted:old.length};
+  }
+  function grCsv(rows){const q=v=>{const s=String(v==null?"":v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+    return "\ufeff"+[GR_COLS.map(c=>c[1]).join(","),...rows.map(r=>GR_COLS.map(([k])=>q(k==="kind"?KIND_T[r.kind]||r.kind:r[k])).join(","))].join("\r\n");}
+  /* ---------------- housekeeping (hourly, any copy, one at a time): gate register, bin, backups, old logins, voice notes, SMS ---------------- */
+  async function housekeep(){
+    const out={};
+    await locked(async()=>{
+      await D.pull(true);
+      try{out.gate=await gateArchive();}catch(e){log.error("gate register: "+e.message);if(e.code===409)await D.pull(true);}
+      const S=SYSV(),day=864e5,now=Date.now();
+      try{const cut=now-Math.max(1,+S.binDays||30)*day,old=(await binList()).filter(r=>r.at<cut).map(r=>String(r.id));
+        if(old.length){await kv.pipe([["HDEL",P+"binx",...old],["HDEL",P+"bini",...old]]);hist(null,"security","Deleted items","Emptied "+old.length+" item(s) older than "+(+S.binDays||30)+" days from the bin",null,"server","Server");}
+        out.bin=old.length;}catch(e){log.error("bin: "+e.message);}
+      let files=[];try{files=await bakList();}catch(e){}
+      if(S.autoBak!==false&&(!files.length||now-files[0].at>day)){try{const f=await makeBackup();files.unshift({file:f,at:now});out.backup=f;hist(null,"security","Backup","Made the daily backup "+f,null,"server","Server");}catch(e){log.error("backup: "+e.message);}}
+      const old=files.slice(3).filter(x=>now-x.at>Math.max(1,+S.bakDays||30)*day);
+      if(old.length){await kv.pipe([["HDEL",P+"baks",...old.map(x=>x.file)],["DEL",...old.map(x=>P+"bak:"+x.file)]]);hist(null,"security","Backup","Deleted "+old.length+" backup(s) older than "+(+S.bakDays||30)+" days (the newest 3 are always kept)",null,"server","Server");}
+      try{const gone=(await D.sessAll()).filter(r=>now-r.seen>IDLE).map(r=>r.token);if(gone.length)await D.sessDel(gone);out.sessions=gone.length;}catch(e){}
+      try{await kv.one(["ZREMRANGEBYRANK",P+"hist","0","-60001"]);}catch(e){}
+      await D.flush();
+    });
+    try{out.voice=await VOICE.clean();}catch(e){}
+    try{out.sms=await SMS.clean();}catch(e){}
+    return out;
+  }
+  /* timed jobs: run by Vercel Cron (vercel.json) and, between those, by ordinary requests (at most once per period, one copy) */
+  /* "is it due?" is asked of the shared store only when this copy's own timer says it may be (to spend few store commands) */
+  const LAST={};const every=(k,ms)=>{if(Date.now()-(LAST[k]||0)<ms)return false;LAST[k]=Date.now();return true;};
+  async function due(name,secs){return await kv.one(["SET",P+"job:"+name,"1","NX","EX",String(secs)])==="OK";}
+  async function jobs(force){
+    const did={};
+    if((force||every("hk",10*60e3))&&(force||await due("hk",3600)))did.housekeeping=await housekeep();
+    if(force||every("attsum",3*60e3))did.attsum=await locked(()=>push.attendanceSummary(false));
+    if((MEM.EMAILS||[]).some(e=>e.status==="Ready to send")&&mailReady()&&(force||every("mail",30e3))&&(force||await due("mail",30))){await flushOutbox();did.mail=true;}
+    if(SMS.ready()&&(force||every("sms",15e3))&&(force||await due("sms",15))){await locked(async()=>{await D.pull(true);await SMS.daily();await D.flush();});await SMS.pump();did.sms=true;}
+    if(SMS.ready()&&(force||every("smstrack",120e3))&&(force||await due("smstrack",120)))await SMS.track();
+    return did;
+  }
+
+  const loginWhere=s=>{
+    if(MEM.TEACHERS.some(t=>t.id===s.id))return {page:"/",tab:"Faculty"};
+    if(s.okey==="exam")return {page:"/examcell",tab:"Exam work"};
+    if(s.okey==="admin")return {page:"/admin",tab:"Admin"};
+    if(s.okey==="principal")return {page:"/",tab:"Principal"};
+    return {page:"/",tab:"Office staff"};
+  };
+  const newPassword=()=>{const abc="abcdefghjkmnpqrstuvwxyz",dig="23456789";let pw="";for(let i=0;i<5;i++)pw+=abc[crypto.randomInt(abc.length)];for(let i=0;i<3;i++)pw+=dig[crypto.randomInt(dig.length)];return pw;};
+  /* bigger answers go out in 1 MB pieces (streamed) */
+  function sendBuf(res,code,hdrs,buf){res.writeHead(code,headers({...hdrs,"Content-Length":buf.length}));if(buf.length<=1048576){res.end(buf);return;}
+    for(let i=0;i<buf.length;i+=1048576){const c=buf.subarray(i,i+1048576);if(i+1048576>=buf.length)res.end(c);else res.write(c);}}
+  const getFile=async id=>{const v=await kv.one(["GET",P+"up:"+id]);return v?JSON.parse(v):null;};
+
+  /* ---------------- API ---------------- */
+  async function api(req,res,url){
+    const ip=ipOf(req);
+    const route=req.method+" "+url.pathname;
+    /* open to everyone: is the ERP closed for maintenance? (the login page shows only the maintenance screen then) */
+    if(route==="GET /api/status"){json(res,200,{maint:!!SYSV().maint,msg:String(SYSV().maintMsg||"")});return;}
+    /* /api/cron is answered in handle(), outside the lock: its jobs take the lock themselves */
+    if(req.method==="POST"&&req.headers["x-requested-with"]!=="vv"){json(res,403,{error:"Missing request header."});return;}
+
+    if(route==="POST /api/login"){
+      const b=await body(req,4096);
+      const failKey=ip+"|"+String(b.tab||"")+":"+String(b.user||"").trim().toLowerCase().slice(0,40);
+      if(await tooMany(failKey)){json(res,429,{error:"Too many wrong tries. Wait 10 minutes and try again."});return;}
+      const u=findUser(b.tab,b.user),pw=String(b.password||"");
+      if(u&&u.noPortal){json(res,403,{error:"This portal has been removed. Ask the admin."});return;}
+      let ok=false,parent=false;
+      if(u){
+        if(u.kind==="family"){
+          if(checkPw(u.uid+":parent","parent",pw)){ok=true;parent=true;}
+          else if(checkPw(u.uid+":student","student",pw))ok=true;
+        }else ok=checkPw(u.uid,u.kind,pw);
+      }
+      const lockKey=u?(u.kind==="family"?u.uid+(parent?":parent":":student"):u.uid):"";
+      if(ok&&SYSV().maint&&!maintOk(u)){json(res,503,{error:SYSV().maintMsg||"The ERP is closed for maintenance for a short while. Please try again later."});return;}
+      if(ok&&u.kind==="family"&&(parent?SYSV().parentLogin===false:SYSV().studentLogin===false)){json(res,403,{error:(parent?"Parent":"Student")+" logins are switched off by the school for now."});return;}
+      if(ok&&LOCKS().has(lockKey)){hist(null,"blocked","Login","Login refused: account is locked ("+lockKey+")",null,ip,String(b.user||"?").slice(0,40));json(res,403,{error:"This login is locked. Ask the school office."});return;}
+      if(!ok){await failed(failKey);hist(null,"failed","Login","Wrong ID or password for "+String(b.user||"").slice(0,40)+" ("+String(b.tab||"")+" tab)",null,ip,String(b.user||"?").slice(0,40));json(res,401,{error:"wrong"});return;}
+      await clearFails(failKey);
+      const token=crypto.randomBytes(32).toString("hex"),t=Date.now();
+      await D.sessPut(token,{uid:u.uid,role:u.role,okey:u.okey||null,parent,created:t,seen:t});
+      const sess={token,uid:u.uid,role:u.role,okey:u.okey||null,parent};
+      hist(sess,"login","Login","Logged in",null,ip);
+      json(res,200,{me:whoAmI(sess)},{"Set-Cookie":`vv_sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${IDLE/1000}${MULTI?"; Secure":""}`});
+      return;
+    }
+    const sess=await sessionOf(req);
+    if(!sess&&route==="GET /api/me"){json(res,200,{me:null});return;}
+    if(!sess){json(res,401,{error:"Please log in again."});return;}
+    /* a tab that belongs to a different login than the one this browser now holds (logged in again in another tab) */
+    {const want=String(req.headers["x-vv-who"]||"");
+      if(want){const have=sess.role==="director"?"director":sess.role+":"+sess.uid+(sess.role==="student"&&sess.parent?":p":"");
+        if(want!==have){json(res,409,{error:"This browser is now signed in as someone else.",otherLogin:whoAmI(sess).name||sess.uid});return;}}}
+
+    if(route.startsWith("GET /api/qpbooks")||route.startsWith("POST /api/qpbooks")){if(sess.role==="student"){json(res,403,{error:"Not for this login."});return;}if(await BOOKS.handle(route,req,res,sess,{json,body,hist,ip}))return;}
+    if(route.startsWith("GET /api/voice")||route.startsWith("POST /api/voice")){if(await VOICE.handle(route,req,res,sess,{json,body,headers,hist,ip}))return;}
+    if(await push.handle(route,req,res,sess,{json,body,hist,ip}))return;
+    /* v88: each login's own profile photo, in the shared store so it shows on every device */
+    if(route==="GET /api/avatar"){const v=await kv.one(["HGET",P+"avatars",lockKeyOf(sess)]);let j=null;try{j=v?JSON.parse(v):null;}catch(e){}json(res,200,j&&typeof j==="object"&&!Array.isArray(j)?j:{data:null});return;}
+    if(route==="POST /api/avatar"){const b=await body(req,256*1024),data=String(b.data||"");
+      if(!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data)||data.length>120000){json(res,400,{error:"Choose a photo (JPG or PNG)."});return;}
+      const o={data,at:new Date().toISOString()};await kv.one(["HSET",P+"avatars",lockKeyOf(sess),JSON.stringify(o)]);
+      hist(sess,"change","Profile","Changed own profile photo",null,ip);json(res,200,o);return;}
+    if(route==="POST /api/avatar/remove"){await kv.one(["HDEL",P+"avatars",lockKeyOf(sess)]);hist(sess,"change","Profile","Removed own profile photo",null,ip);json(res,200,{data:null});return;}
+    if(route==="POST /api/logout"){hist(sess,"login","Login","Logged out",null,ip);await D.sessDel([sess.token]);json(res,200,{ok:true},{"Set-Cookie":"vv_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"});return;}
+    if(route==="GET /api/me"){json(res,200,{me:whoAmI(sess)});return;}
+    if(route==="GET /api/state"){json(res,200,{rev:D.REVNO,data:stateFor(sess,Object.keys(MEM)),extra:extrasFor(sess),me:whoAmI(sess)});return;}
+    if(route==="GET /api/changes"){
+      const since=+(url.searchParams.get("since")||0);
+      const names=Object.keys(D.REV).filter(n=>D.REV[n]>since);
+      json(res,200,{rev:D.REVNO,data:stateFor(sess,names),extra:names.includes("MARKS")||names.includes("STUDENTS")?extrasFor(sess):undefined});return;
+    }
+    if(route==="POST /api/password"){
+      const b=await body(req,4096),nw=String(b.next||"");
+      const uid=lockKeyOf(sess),kind=sess.role==="student"?(sess.parent?"parent":"student"):sess.role;
+      if(!checkPw(uid,kind,String(b.current||""))){json(res,400,{error:"Your current password is not right."});return;}
+      if(nw.length<8){json(res,400,{error:"Use at least 8 characters for the new password."});return;}
+      await setPw(uid,nw);hist(sess,"login","Password","Changed own password",null,ip);json(res,200,{ok:true});return;
+    }
+    if(route==="GET /api/history"){
+      if(sess.role!=="director"&&sess.okey!=="admin"){json(res,403,{error:"History is for the director's and admin's logins."});return;}
+      await D.flush();
+      const before=+(url.searchParams.get("before")||0)||Number.MAX_SAFE_INTEGER,limit=Math.min(2000,Math.max(1,+(url.searchParams.get("limit")||800)));
+      const rows=await D.histPage(before,limit);
+      json(res,200,{rows:rows.slice(0,limit),more:rows.length>limit});return;
+    }
+    if(url.pathname.startsWith("/api/mail/")){
+      if(!(sess.role==="principal"||(sess.role==="office"&&sess.okey==="admin"))){json(res,403,{error:"Only the principal and the admin set up the school's email."});return;}
+      if(route==="GET /api/mail/setup"){const c=mailCfg()||{};json(res,200,{host:c.host||"",port:c.port||587,user:c.user||"",from:c.from||"",fromName:c.fromName||"",hasPass:!!c.pass,ready:mailReady()});return;}
+      if(route==="POST /api/mail/setup"){
+        const b=await body(req,8192),old=mailCfg()||{};
+        const c={host:String(b.host||"").trim().slice(0,120),port:Math.max(1,Math.min(65535,+b.port||587)),user:String(b.user||"").trim().slice(0,120),from:String(b.from||"").trim().slice(0,120),fromName:String(b.fromName||"").trim().slice(0,80),pass:b.pass?String(b.pass).replace(/\s+/g,"").slice(0,200):(b.clearPass?"":old.pass||"")};
+        if(c.from&&!okAddr(c.from)){json(res,400,{error:"The school email address doesn't look right."});return;}
+        D.setMeta("smtp",JSON.stringify(c));
+        Object.assign(MEM.MAIL_SETUP,{configured:mailReady(),from:c.from,host:c.host,port:c.port,user:c.user,note:mailReady()?"Emails are sent from "+c.from+".":"Emails are kept in this outbox until the school's mail account is set up."});
+        await save(["MAIL_SETUP","EMAILS"]);hist(sess,"security","Email","Set up the school's mail account ("+(c.from||"none")+")",null,ip);
+        bg(Promise.resolve().then(flushOutbox));
+        json(res,200,{ok:true,ready:mailReady(),data:stateFor(sess,["MAIL_SETUP","EMAILS"])});return;}
+      if(route==="POST /api/mail/test"){
+        const b=await body(req,4096),to=String(b.to||"").trim();
+        if(!mailReady()){json(res,400,{error:"Save the mail account (with its password) first."});return;}
+        try{await sendMail(mailCfg(),{to,subject:"Test email from the school ERP",text:"This is a test email from the Vidyaa Vikas ERP. If you can read it, the school's mail account works."});
+          hist(sess,"change","Email","Sent a test email to "+to,null,ip);json(res,200,{ok:true});}
+        catch(e){json(res,400,{error:e.message});}
+        return;}
+      json(res,404,{error:"Unknown email request."});return;
+    }
+    /* v75: a question paper for the teacher's own class and subject */
+    if(route==="GET /api/ai/qpaper"){json(res,200,{ready:QPAI.ready()});return;}
+    if(route==="POST /api/ai/qpaper"){
+      const b=await body(req,32768),cls=String(b.cls||""),sub=String(b.sub||"");
+      const me=(MEM.TEACHERS||[]).find(t=>t.id===sess.uid)||{},as=(MEM.ASSIGN||{})[cls+"|"+sub];
+      const mine=sess.role==="principal"||(sess.role==="teacher"&&(as?as===sess.uid:((me.subs||[]).includes(sub)&&(me.sec||[]).includes(cls))));
+      if(!mine){json(res,403,{error:"You can make papers only for the classes and subjects you teach."});return;}
+      const bk=await BOOKS.material(b.board==="CBSE"?"CBSE":"Matric",String(b.grade||cls.split("-")[0]),sub,String(b.term||"all"),Array.isArray(b.chapters)?b.chapters:[],9000);
+      const r=await QPAI.write(b,bk);
+      if(r.err){json(res,r.err.startsWith("Paper writing is not set up")?503:400,{error:r.err});return;}
+      hist(sess,"change","Question paper","Generated "+r.questions.length+" questions for "+cls+" "+sub+" ("+(b.diff||"Mixed")+")",null,ip);
+      json(res,200,{questions:r.questions,asked:r.asked,short:r.short,book:bk?bk.names:null});return;
+    }
+    /* v80: the admin sees and sets the paper-writing services (keys are never sent back) */
+    if(route==="GET /api/admin/writers"||route==="POST /api/admin/writers"){
+      if(!(sess.role==="office"&&sess.okey==="admin")){json(res,403,{error:"Only the admin can change this."});return;}
+      if(req.method==="POST"){const b=await body(req,4096),id=String(b.id||"");
+        if(!BRAIN.SERVICES.some(x=>x.id===id)){json(res,400,{error:"Unknown service."});return;}
+        if(b.test){json(res,200,{test:await BRAIN.test(id),list:BRAIN.status()});return;}
+        const key=String(b.key||"").trim();if(key&&(key.length<10||/\s/.test(key))){json(res,400,{error:"That key does not look right. Copy it again."});return;}
+        BRAIN.setKey(id,key);hist(sess,"change","Paper writing",(key?"Added a key for ":"Removed the key for ")+id,null,ip);
+        json(res,200,{list:BRAIN.status(),test:key?await BRAIN.test(id):null});return;}
+      json(res,200,{list:BRAIN.status(),services:BRAIN.SERVICES,host:process.env.VERCEL?"vercel":"school"});return;
+    }
+    /* v69: a teacher sends today's homework SMS for a class now (otherwise it goes at the set time) */
+    if(route==="POST /api/sms/homework"){
+      const b=await body(req,2048),cls=String(b.cls||"");
+      const me=(MEM.TEACHERS||[]).find(t=>t.id===sess.uid)||{};
+      const teaches=me.ct===cls||Object.entries(MEM.ASSIGN||{}).some(([k,t])=>t===sess.uid&&k.split("|")[0]===cls)||(MEM.HOMEWORK||[]).some(h=>h.cls===cls&&h.by===sess.uid);
+      if(!(sess.role==="principal"||(sess.role==="teacher"&&teaches))){json(res,403,{error:"You can send homework SMS only for your own classes."});return;}
+      const r=await SMS.sendHomework(cls,SMS.dayOf(),sess.uid);
+      if(!r.n&&r.why){json(res,400,{error:r.why});return;}
+      hist(sess,"change","Homework","Sent today's homework SMS for "+cls+" to "+r.n+" parents",null,ip);
+      bg(SMS.pump());
+      json(res,200,{ok:true,n:r.n,ready:SMS.ready(),data:stateFor(sess,["HOMEWORK"])});return;
+    }
+    if(url.pathname.startsWith("/api/admin/")){
+      if(sess.role!=="office"||sess.okey!=="admin"){json(res,403,{error:"Only the admin login can do this."});return;}
+      if(route==="GET /api/admin/accounts"){json(res,200,{rows:await accounts()});return;}
+      if(route==="POST /api/admin/reset"||route==="POST /api/admin/lock"||route==="POST /api/admin/signout"){
+        const b=await body(req,4096),a=(await accounts()).find(x=>x.key===String(b.key||""));
+        if(!a){json(res,404,{error:"No such login."});return;}
+        if(a.protect){json(res,403,{error:a.kind==="director"?"The director's login is changed only by the director.":"The admin's own login is changed from My account."});return;}
+        if(route==="POST /api/admin/reset"){
+          const pw=newPassword();
+          await setPw(a.key,pw);await dropAll(a.uid,a.kind==="parent");
+          hist(sess,"security","Security","Reset the password of "+a.name+" ("+a.key+")",null,ip);json(res,200,{ok:true,password:pw});return;}
+        if(route==="POST /api/admin/lock"){
+          const on=!!b.on,L=LOCKS();if(on){L.add(a.key);await dropAll(a.uid,a.kind==="parent");}else L.delete(a.key);saveLocks(L);
+          hist(sess,"security","Security",(on?"Locked":"Unlocked")+" the login of "+a.name+" ("+a.key+")",null,ip);json(res,200,{ok:true});return;}
+        const n=await dropAll(a.uid,a.kind==="parent");
+        hist(sess,"security","Security","Signed out "+a.name+" ("+a.key+") on "+n+" device(s)",null,ip);json(res,200,{ok:true,n});return;
+      }
+      /* new staff: make a login password for each and email it with their username */
+      if(route==="POST /api/admin/welcome"){
+        const b=await body(req,65536),ids=[...new Set((Array.isArray(b.ids)?b.ids:[]).map(String))].slice(0,500);
+        const origin=(String(req.headers["x-forwarded-proto"]||"").split(",")[0]||"http")+"://"+String(req.headers.host||"localhost").replace(/[^\w.:-]/g,"");
+        const ready=mailReady(),cfg=mailCfg(),out=[];
+        for(const id of ids){
+          const s=[...MEM.TEACHERS,...MEM.OFFICE].find(x=>x.id===id);
+          if(!s){out.push({id,ok:false,why:"Not a staff login (support staff don't log in)."});continue;}
+          if(s.okey==="admin"&&s.id===sess.uid){out.push({id,n:s.n,ok:false,why:"Your own login is changed from My account."});continue;}
+          const pw=newPassword(),w=loginWhere(s);
+          await setPw(s.id,pw);await dropAll(s.id,false,false);
+          const text=`Dear ${s.n},\n\nYour login for the ${"Vidyaa Vikas"} school ERP is ready.\n\nWebsite: ${origin}${w.page}\nLogin tab: ${w.tab}\nUsername (staff ID): ${s.id}\nPassword: ${pw}\n\nPlease change the password after you log in (My profile → Password). Do not share it with anyone.\n\nSchool office`;
+          let sent=false,why="";
+          if(!s.email||!okAddr(s.email))why="No email address on record.";
+          else if(!ready)why="The school's mail account is not set up yet.";
+          else{try{await sendMail(cfg,{to:s.email,toName:s.n,subject:"Your school ERP login",text});sent=true;}catch(e){why=e.message;}}
+          const seq=MEM.SEQ;seq.GEN=(seq.GEN||1)+1;
+          MEM.EMAILS.unshift({id:"EM-"+seq.GEN,to:s.id,toName:s.n,addr:s.email||"",subject:"Your school ERP login",body:text.replace(pw,"•••••••• (not kept)"),at:nowText(),from:whoAmI(sess).name,secret:true,status:sent?stamp():"Not sent: "+why});
+          out.push({id:s.id,n:s.n,email:s.email||"",login:w.tab+" · "+origin+w.page,ok:true,sent,why,password:sent?undefined:pw});
+        }
+        await save(["EMAILS","SEQ"]);
+        hist(sess,"security","Security","Made new logins for "+out.filter(x=>x.ok).length+" staff ("+out.filter(x=>x.sent).length+" emailed)",null,ip);
+        json(res,200,{rows:out,ready,data:stateFor(sess,["EMAILS"])});return;}
+      if(route==="GET /api/admin/bin"){json(res,200,{rows:(await binList()).slice(0,1000).map(r=>({...r,area:AREA[r.coll]||r.coll.toLowerCase().replace(/_/g," ")})),days:+SYSV().binDays||30});return;}
+      if(route==="POST /api/admin/bin/restore"||route==="POST /api/admin/bin/forget"){
+        const b=await body(req,4096),id=String(+b.id||0);
+        const [mv,item]=await kv.pipe([["HGET",P+"binx",id],["HGET",P+"bini",id]]);
+        if(!mv){json(res,404,{error:"That item is no longer in the bin."});return;}
+        const row=JSON.parse(mv);
+        if(route==="POST /api/admin/bin/forget"){await kv.pipe([["HDEL",P+"binx",id],["HDEL",P+"bini",id]]);hist(sess,"security","Deleted items","Removed for good from the bin: "+row.label+" ("+(AREA[row.coll]||row.coll)+")",null,ip);json(res,200,{ok:true});return;}
+        const cur=MEM[row.coll],x=JSON.parse(item);
+        if(cur==null){json(res,400,{error:"That record no longer exists."});return;}
+        if(Array.isArray(cur)){
+          const sameAs=y=>y&&x&&typeof x==="object"&&((x.id!=null&&y.id===x.id)||(x.rc!=null&&y.rc===x.rc)||(x.acc!=null&&y.acc===x.acc));
+          if(cur.some(sameAs)){json(res,409,{error:"Something with the same number is already back in the list."});return;}
+          cur.push(x);
+        }else{
+          if(row.k==null){json(res,400,{error:"This item can't be put back."});return;}
+          if(row.k in cur){json(res,409,{error:"There is already an entry for "+row.k+". Remove it first if you want the old one back."});return;}
+          cur[row.k]=x;
+        }
+        await save([row.coll]);await kv.pipe([["HDEL",P+"binx",id],["HDEL",P+"bini",id]]);
+        hist(sess,"change",AREA[row.coll]||row.coll,"Put back from the bin: "+row.label,null,ip);
+        json(res,200,{ok:true,data:stateFor(sess,[row.coll])});return;}
+      if(route==="GET /api/admin/backups"){json(res,200,{rows:(await bakList()).map(({file,size,at})=>({file,size,at})),folder:"the shared data store (online)"});return;}
+      if(route==="POST /api/admin/backup"){const f=await makeBackup();hist(sess,"security","Backup","Made a backup "+f,null,ip);json(res,200,{ok:true,file:f});return;}
+      if(route==="GET /api/admin/backup"){
+        const f=String(url.searchParams.get("f")||"");if(!BAK_RE.test(f)){json(res,400,{error:"Bad file name."});return;}
+        const gz=await kv.one(["GET",P+"bak:"+f]);if(!gz){json(res,404,{error:"Not found."});return;}
+        const raw=require("node:zlib").gunzipSync(Buffer.from(gz,"base64"));
+        hist(sess,"security","Backup","Downloaded backup "+f,null,ip);
+        sendBuf(res,200,{"Content-Type":"application/json; charset=utf-8","Content-Disposition":'attachment; filename="'+f+'"'},raw);return;}
+      if(route==="GET /api/admin/export"){
+        const keep=["STUDENTS","TEACHERS","OFFICE","BOARDS","ASSIGN","EXAMS","MARKS","PAYMENTS","CONCESSIONS","ROUTES","BOOKS","EXAM_TT"];const o={exported:new Date().toISOString()};keep.forEach(n=>{if(n in MEM)o[n]=MEM[n];});
+        hist(sess,"security","Backup","Exported the main records as a file",null,ip);
+        res.writeHead(200,headers({"Content-Type":"application/json; charset=utf-8","Content-Disposition":'attachment; filename="vidyaa-vikas-records.json"'}));res.end(JSON.stringify(o,null,1));return;}
+      /* v66: a faculty member the director approved: the admin adds the details, the employee ID and the password */
+      if(route==="POST /api/admin/hire"){
+        const b=await body(req,16384),ap=(MEM.APPROVALS||[]).find(x=>x.id===String(b.ap||""));
+        if(!ap||ap.type!=="hire"||ap.status!=="done"||ap.result!=="Approved"||!(ap.data||{}).short){json(res,400,{error:"This request is not an approved new faculty."});return;}
+        if(ap.data.empId){json(res,409,{error:"This faculty member already has the ID "+ap.data.empId+"."});return;}
+        const id=String(b.id||"").trim().toUpperCase(),pw=String(b.password||"");
+        if(!/^EMP-\d{3,4}$/.test(id)){json(res,400,{error:"The employee ID must look like EMP-261."});return;}
+        if([...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[])].some(s=>String(s.id).toUpperCase()===id)){json(res,409,{error:id+" is already used. Choose another ID."});return;}
+        if(pw.length<8||pw.length>64){json(res,400,{error:"Use a password of at least 8 characters."});return;}
+        const S2=v=>String(v==null?"":v).trim().slice(0,200),d=ap.data;
+        const subs=(Array.isArray(b.subs)?b.subs:String(b.subs||"").split(",")).map(x=>S2(x)).filter(Boolean).slice(0,8);
+        if(!subs.length){json(res,400,{error:"Choose at least one subject."});return;}
+        const board=["both","CBSE","Matric"].includes(b.board)?b.board:"both";
+        const t={id,n:S2(d.n),qual:S2(d.qual)||"—",basic:+d.basic||0,subs,board,exp:Math.max(0,Math.min(50,parseInt(b.exp,10)||0)),joined:S2(b.joined)||"—",
+          phone:S2(b.phone),email:S2(b.email),addr:S2(b.addr),gender:b.gender==="F"?"F":b.gender==="M"?"M":"",dob:S2(b.dob),emName:S2(b.emName),emPhone:S2(b.emPhone),
+          tet:S2(b.tet)||"—",tetTill:S2(b.tetTill)||"—",police:"Pending",train:0,duties:{tt:false,et:false,obs:false},hireAp:ap.id};
+        MEM.TEACHERS.push(t);MEM.LEAVE_BAL[id]={CL:12,SL:12,EL:0};
+        ap.data={...ap.data,empId:id,setupAt:new Date().toISOString(),setupBy:sess.uid};
+        await save(["TEACHERS","LEAVE_BAL","APPROVALS"]);
+        await setPw(id,pw);
+        hist(sess,"security","Staff","Added the new faculty "+t.n+" as "+id+" (approved by the director in "+ap.id+") and set the login",null,ip);
+        json(res,200,{ok:true,id,data:stateFor(sess,["TEACHERS","LEAVE_BAL","APPROVALS"])});return;}
+      /* v69: SMS phones */
+      if(route==="GET /api/admin/sms"){json(res,200,await SMS.status());return;}
+      if(route==="POST /api/admin/sms/account"){const b=await body(req,4096),c=SMS.cfg();
+        const user=String(b.user||"").trim().slice(0,120),pass=String(b.pass||""),url2=String(b.url||"").trim()||c.url;
+        if(!user){json(res,400,{error:"Enter the username the app shows."});return;}
+        if(!/^https:\/\/[\w.-]+(:\d+)?(\/[\w./-]*)?$/.test(url2)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[\w./-]*)?$/.test(url2)){json(res,400,{error:"The server address must start with https://"});return;}
+        c.user=user;if(pass)c.pass=pass;c.url=url2.replace(/\/+$/,"");SMS.setCfg(c);
+        hist(sess,"security","SMS","Saved the SMS phones account ("+user+")",null,ip);
+        let found=null,why="";try{found=await SMS.findPhones();}catch(e){why=e.message;}
+        json(res,200,{ok:true,found,why,status:await SMS.status()});return;}
+      if(route==="POST /api/admin/sms/find"){try{const n=await SMS.findPhones();hist(sess,"change","SMS","Found "+n+" SMS phones",null,ip);json(res,200,{ok:true,found:n,status:await SMS.status()});}catch(e){json(res,400,{error:e.message});}return;}
+      if(route==="POST /api/admin/sms/phones"){const b=await body(req,16384),c=SMS.cfg(),m=new Map((Array.isArray(b.phones)?b.phones:[]).map(p=>[String(p.id),p]));
+        const NUMS=new Set((c.nums||[]).map(x=>x.n));
+        c.phones=c.phones.map(p=>{const x=m.get(p.id);if(!x)return p;return {...p,num:NUMS.has(String(x.num||""))?String(x.num):"",name:String(x.name||p.name).slice(0,40),sim:[0,1,2].includes(+x.sim)?+x.sim:0,limit:Math.max(1,Math.min(1000,parseInt(x.limit,10)||95)),on:!!x.on};});
+        if(c.phones.filter(p=>p.on).length>20){json(res,400,{error:"Use at most 20 phones at a time."});return;}
+        {const u=c.phones.filter(p=>p.num).map(p=>p.num);if(new Set(u).size!==u.length){json(res,400,{error:"Two phones have the same number. Each number's SIM is in one phone."});return;}}
+        SMS.setCfg(c);hist(sess,"change","SMS","Updated the SMS phones ("+c.phones.filter(p=>p.on).length+" on)",null,ip);json(res,200,{ok:true,status:await SMS.status()});return;}
+      if(route==="POST /api/admin/sms/settings"){const b=await body(req,2048),c=SMS.cfg();c.auto=!!b.auto;if(/^\d{2}:\d{2}$/.test(String(b.sendAt||"")))c.sendAt=b.sendAt;SMS.setCfg(c);
+        hist(sess,"change","SMS","Homework SMS "+(c.auto?"every day at "+c.sendAt:"turned off"),null,ip);json(res,200,{ok:true,status:await SMS.status()});return;}
+      if(route==="POST /api/admin/sms/test"){const b=await body(req,2048),to=SMS.norm(b.to);
+        if(!to){json(res,400,{error:"Enter a 10-digit mobile number."});return;}
+        if(!SMS.ready()){json(res,400,{error:"Save the account and switch on at least one phone first."});return;}
+        await SMS.enqueue([{to,name:"Test",text:"Test SMS from the Vidyaa Vikas school ERP. If you got this, the school's SMS phones work."}],"test","admin");await SMS.pump();
+        hist(sess,"change","SMS","Sent a test SMS to "+to,null,ip);json(res,200,{ok:true,status:await SMS.status()});return;}
+      if(route==="POST /api/admin/sms/numbers"){const b=await body(req,8192),n=SMS.setNums(b.nums);
+        hist(sess,"change","SMS","Saved "+n+" SMS sender numbers",null,ip);json(res,200,{ok:true,n,status:await SMS.status()});return;}
+      if(route==="POST /api/admin/sms/retry"){const n=await SMS.retry();bg(SMS.pump());json(res,200,{ok:true,n,status:await SMS.status()});return;}
+      json(res,404,{error:"Unknown admin request."});return;
+    }
+    if(route==="POST /api/sync"){
+      const b=await body(req,3*1024*1024);
+      const changes=b.changes||{};
+      for(let attempt=0;;attempt++){
+        const touched=[],rejected={};
+        const tokens=roleTokens(sess,MEM);
+        /* v82: the admin runs the year-end promotion too: in the save that records a new promotion, the lists the
+           promotion moves are checked as the principal's would be */
+        const PROMO_SET=new Set(["STUDENTS","ALUMNI","MARKS","PROMO","EXAMS","LOCK","PUBLISHED","REMARKS","TODAY_REG","TODAY_REG_AN"]);
+        let promoRun=false;
+        if(tokens.has("admin")&&Array.isArray(changes.PROMO))try{const a=sapply(JSON.parse(JSON.stringify(MEM.PROMO||{})),changes.PROMO);
+          promoRun=a&&Array.isArray(a.done)&&a.done.length===((MEM.PROMO&&MEM.PROMO.done)||[]).length+1;}catch(e){}
+        const promoTokens=promoRun?new Set([...tokens].filter(t=>t!=="admin").concat(["principal","staff"])):null;
+        const before={},next={};
+        /* question papers first, approvals last (they look at purchases made in the same save) */
+        const rank=n=>n==="SECTIONS"?-2:n==="QPAPERS"?-1:n==="APPROVALS"?1:n==="TODAY_REG_AN"?0.5:0;
+        const order=Object.entries(changes).sort((a,b)=>rank(a[0])-rank(b[0]));
+        for(const [name,ops] of order){
+          if(!(name in MEM)||name==="EMAILS"){rejected[name]="This record can't be changed here.";continue;}
+          if(!Array.isArray(ops)||!ops.length)continue;
+          const cur=JSON.parse(JSON.stringify(MEM[name]));
+          const nv=sapply(JSON.parse(JSON.stringify(cur)),ops);
+          const why=guard(name,{sess,tokens:promoRun&&PROMO_SET.has(name)?promoTokens:tokens,ops,before:cur,after:nv,MEM,next});
+          if(why){rejected[name]=why;continue;}
+          before[name]=cur;next[name]=nv;
+        }
+        if(promoRun&&Object.keys(rejected).some(n=>PROMO_SET.has(n))){json(res,409,{error:"The promotion could not be saved: "+Object.values(rejected)[0]});return;}
+        const names=Object.keys(next);
+        let extra=[];
+        if(names.length){
+          /* what notifications may need to compare (the server's own extra changes included) */
+          const pushBefore={};push.WATCH.forEach(n=>{if(n in MEM)pushBefore[n]=JSON.parse(JSON.stringify(MEM[n]));});
+          names.forEach(n=>{MEM[n]=next[n];});
+          extra=afterWrite({sess,tokens,before,MEM,now:nowText,changed:names})||[];
+          const all=[...new Set([...names,...extra])];
+          if(await D.commit(all)==null){
+            /* another server copy saved some of these first: read them again and check the save again */
+            await D.reload(all);
+            if(attempt<7){await new Promise(r=>setTimeout(r,20+Math.random()*80*(attempt+1)));await D.pull(true);continue;}
+            json(res,409,{error:"Someone else saved a change at the same moment. Please try again."});return;
+          }
+          touched.push(...all);
+          const binRows=[];names.forEach(n=>toBin(sess,n,before[n],next[n],binRows));
+          if(binRows.length)D.later(["EVAL",BINADD,"3",P+"binid",P+"binx",P+"bini",...binRows]);
+          const pushAfter={};all.forEach(n=>{if(push.WATCH.has(n))pushAfter[n]=MEM[n];});
+          if(Object.keys(pushAfter).length)push.afterSave(sess,pushBefore,JSON.parse(JSON.stringify(pushAfter)));
+          if(all.includes("EMAILS")&&mailReady())bg(Promise.resolve().then(flushOutbox));
+          if(promoRun)hist(sess,"change","Promotion","The admin ran the year-end promotion",null,ip);
+          /* history line: what this person said they did (audit lines), and what changed */
+          const said=[];(changes.AUDIT||[]).forEach(o=>{if(o.o==="arradd")[...(o.front||[]),...(o.back||[])].forEach(x=>{if(x&&x.action&&!/^(Logged in|Logged out|Signed in|Signed out)\b/i.test(x.action))said.push(String(x.action));});});
+          const real=names.filter(n=>!QUIET.has(n));
+          const famQuiet=sess.role==="student"&&real.every(n=>["NOTICES","EXAM_TT"].includes(n));
+          if((said.length||real.length)&&!(famQuiet&&!said.length)){
+            const det=real.map(n=>describe(n,before[n],MEM[n]));
+            const ex=extra.filter(n=>!QUIET.has(n)&&!names.includes(n)).map(n=>AREA[n]||n);
+            const area=[...new Set(det.map(d=>d.area))].join(", ")||"Activity";
+            hist(sess,"change",area,said.length?said.join(" · "):det.map(d=>d.text).join(" · "),{changes:det.map(d=>d.text),server:ex.length?"The server then updated: "+[...new Set(ex)].join(", "):undefined},ip);
+          }
+        }
+        Object.entries(rejected).forEach(([n,why])=>hist(sess,"blocked",AREA[n]||n,"Blocked: "+why,null,ip));
+        const back=[...new Set([...touched,...Object.keys(rejected).filter(n=>n in MEM)])];
+        json(res,200,{rev:D.REVNO,rejected,data:stateFor(sess,back),extra:back.includes("MARKS")?extrasFor(sess):undefined});
+        return;
+      }
+    }
+    if(route==="POST /api/upload"){
+      if(sess.role==="director"){json(res,403,{error:"The director's login is view only."});return;}
+      const b=await body(req,8*1024*1024);
+      /* a file sent in parts (the online server takes about 4 MB per request): keep each part for 15 minutes, join at the last */
+      let b64=String(b.data||"");
+      if(b.parts!=null){
+        const up=String(b.up||""),part=+b.part,parts=+b.parts;
+        if(!/^[a-f0-9]{16}$/.test(up)||!(parts>=2&&parts<=4)||!(part>=0&&part<parts)||!Number.isInteger(part)){json(res,400,{error:"Bad request."});return;}
+        const key=i=>P+"upc:"+sess.uid+":"+up+":"+i;
+        if(part<parts-1){await kv.one(["SET",key(part),b64,"EX","900"]);json(res,200,{ok:true,part});return;}
+        const prev=await kv.one(["MGET",...Array.from({length:parts-1},(_,i)=>key(i))]);
+        if(prev.some(x=>x==null)){json(res,400,{error:"The upload was interrupted. Please choose the file again."});return;}
+        b64=prev.join("")+b64;await kv.one(["DEL",...Array.from({length:parts-1},(_,i)=>key(i))]);
+      }
+      const data=Buffer.from(b64,"base64");
+      if(!data.length||data.length>5*1024*1024){json(res,400,{error:"Choose a file up to 5 MB."});return;}
+      const id=crypto.randomBytes(9).toString("hex"),name=String(b.name||"file").replace(/[^\w .()-]/g,"_").slice(0,120);
+      await kv.one(["SET",P+"up:"+id,JSON.stringify({name,type:String(b.type||"application/octet-stream").slice(0,80),size:data.length,uid:sess.uid,at:new Date().toISOString(),data:data.toString("base64")})]);
+      hist(sess,"change","Files","Uploaded file "+name,null,ip);
+      json(res,200,{id,name,size:data.length});return;
+    }
+    /* grammar correction for a teacher's student feedback note */
+    if(route==="POST /api/grammar"){
+      const tok=roleTokens(sess,MEM);
+      if(!(tok.has("ci")||tok.has("principal"))){json(res,403,{error:"Only class teachers and the principal can use this."});return;}
+      const b=await body(req,8192);
+      json(res,200,await grammar.correct(String(b.text||"")));return;
+    }
+    /* Tamil version of a feedback note, made once and kept with the note */
+    if(route==="POST /api/feedback/tamil"){
+      const b=await body(req,4096),id=String(b.id||"");
+      const seen=redact("FEEDBACK",MEM.FEEDBACK||[],sess,MEM).some(e=>e.id===id);
+      const e=seen&&(MEM.FEEDBACK||[]).find(x=>x.id===id);
+      if(!e){json(res,404,{error:"This feedback is no longer there."});return;}
+      if(e.text&&(e.textTaSrc!==e.text||!e.textTa)){
+        const ta=await grammar.toTamil(e.text);
+        if(!ta){json(res,503,{error:"Tamil translation is not available right now."});return;}
+        await D.pull(true);
+        const cur=(MEM.FEEDBACK||[]).find(x=>x.id===id);
+        if(cur&&cur.text===e.text){cur.textTa=ta;cur.textTaSrc=cur.text;await save(["FEEDBACK"]);}
+      }
+      json(res,200,{data:stateFor(sess,["FEEDBACK"])});return;
+    }
+    /* congratulate a victory post (tap again to take it back) */
+    if(route==="POST /api/cheer"){
+      const b=await body(req,4096),w=(MEM.WINS||[]).find(x=>x.id===String(b.id||""));
+      const fam=sess.role==="student",may=w&&(fam?winForFamily(w,MEM):!w.hidden);
+      if(!may){json(res,404,{error:"This post is no longer there."});return;}
+      const key=lockKeyOf(sess),who=whoAmI(sess);
+      const n=fam?(sess.parent?"Parent of "+who.name:who.name):who.name,r=fam?(sess.parent?"parent":"student"):(sess.role==="office"&&sess.okey==="principal"?"principal":sess.role);
+      MEM.CHEERS=MEM.CHEERS||{};const c=MEM.CHEERS[w.id]=MEM.CHEERS[w.id]||{};
+      if(c[key])delete c[key];else c[key]={n,r,at:new Date().toISOString()};
+      await save(["CHEERS"]);
+      json(res,200,{on:!!c[key],data:stateFor(sess,["CHEERS"])});return;
+    }
+    /* photos of victory posts: shown inside the page to everyone who may see the post */
+    const pm=/^GET \/api\/photo\/([a-f0-9]{18})$/.exec(route);
+    if(pm){
+      const w=(MEM.WINS||[]).find(x=>x.photo===pm[1]);
+      const may=w&&(sess.role==="student"?winForFamily(w,MEM):(!w.hidden||sess.role==="principal"||w.by===sess.uid));
+      const f=may&&await getFile(pm[1]);
+      if(!f||!/^image\/(jpeg|png|webp)$/.test(f.type)){json(res,404,{error:"Photo not found."});return;}
+      const buf=Buffer.from(f.data,"base64");
+      res.writeHead(200,headers({"Content-Type":f.type,"Content-Length":buf.length,"Cache-Control":"private, max-age=86400"}));res.end(buf);return;
+    }
+    /* HR: every record of the school, to download (no passwords, logins, health or counselling notes, no pay) */
+    if(route==="GET /api/hr/data"){
+      const ok=sess.role==="principal"||(sess.role==="office"&&sess.okey==="hr");
+      if(!ok){json(res,403,{error:"Only HR and the principal can download all the data."});return;}
+      const NOT=new Set(["HEALTH","COUNSEL","EMAILS","SEQ","CERT_SEQ","READ_BY","MSG_LOG","AUDIT","SYS","MAIL_SETUP","CHECKLIST","MODULES","PAYRUNS","PAYPLAN"]);
+      const out={};Object.keys(MEM).forEach(n=>{if(!NOT.has(n))out[n]=MEM[n];});
+      ["TEACHERS","OFFICE","WORKERS"].forEach(n=>{if(out[n])out[n]=out[n].map(s=>({...s,basic:undefined,pay:undefined}));});
+      hist(sess,"view","All data","Downloaded the school's data ("+String(url.searchParams.get("what")||"everything").slice(0,60)+")",null,ip);
+      json(res,200,{at:new Date().toISOString(),data:out});return;
+    }
+    /* monthly gate registers: HR, principal, director, admin and security only */
+    const gm=/^GET \/api\/gate-report\/(\d{4}-\d{2}|current)$/.exec(route);
+    if(gm){
+      const ok=sess.role==="principal"||sess.role==="director"||(sess.role==="office"&&["hr","admin","gate"].includes(sess.okey));
+      if(!ok){json(res,403,{error:"Only HR, the principal and security can open gate registers."});return;}
+      let m=gm[1],rows;
+      if(m==="current"){m=String(url.searchParams.get("m")||"");if(!/^\d{4}-\d{2}$/.test(m))m=ymOf(Date.now());rows=(MEM.GATELOG||[]).filter(x=>String(x.date).startsWith(m));}
+      else{const r=await kv.one(["HGET",P+"gate",m]);if(!r){json(res,404,{error:"No register for that month."});return;}rows=JSON.parse(r).rows;}
+      rows=rows.slice().sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in));
+      if(url.searchParams.get("fmt")==="json"){json(res,200,{month:m,name:monthName(m),rows});return;}
+      hist(sess,"view","Gate register","Downloaded the gate register for "+monthName(m),null,ip);
+      const out=Buffer.from(grCsv(rows),"utf8");
+      res.writeHead(200,headers({"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="gate-register-${m}.csv"`,"Content-Length":out.length}));res.end(out);return;
+    }
+    /* a student's photo, shown on the record sheet: from the admission documents, or the one the class teacher added */
+    const sp=/^GET \/api\/stuphoto\/(ST\d+)$/.exec(route);
+    if(sp){
+      if(sess.role==="student"){json(res,403,{error:"Not allowed."});return;}
+      const st=(MEM.STUDENTS||[]).find(x=>x.id===sp[1]),tok=roleTokens(sess,MEM);
+      const me=sess.role==="teacher"?(MEM.TEACHERS.find(t=>t.id===sess.uid)||{}):{};
+      const may=st&&(sess.role!=="teacher"||me.ct===st.cls||tok.has("principal"));
+      const pid=may&&((((MEM.ASSESS||{})[st.id]||{}).photo||{}).id||((st.docs||{}).photo||{}).id);
+      const f=pid&&await getFile(pid);
+      if(!f||!/^image\/(jpeg|png|webp)$/.test(f.type)){json(res,404,{error:"No photo."});return;}
+      const buf=Buffer.from(f.data,"base64");
+      res.writeHead(200,headers({"Content-Type":f.type,"Content-Length":buf.length,"Cache-Control":"private, max-age=300"}));res.end(buf);return;
+    }
+    const fm=/^GET \/api\/file\/([a-f0-9]{18})$/.exec(route);
+    if(fm){
+      if(sess.role==="student"){json(res,403,{error:"Not allowed."});return;}
+      const f=await getFile(fm[1]);
+      if(!f){json(res,404,{error:"File not found."});return;}
+      sendBuf(res,200,{"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="${f.name.replace(/"/g,"")}"`},Buffer.from(f.data,"base64"));return;
+    }
+    json(res,404,{error:"Unknown request."});
+  }
+
+  /* every /api request: read what other copies changed, answer, write what is queued, then start timed work if due */
+  async function handle(req,res){
+    const url=new URL(req.url,"http://localhost");
+    const end=res.end;let done=null;
+    /* hold the answer until queued writes (history, settings, login times) are in the store */
+    res.end=function(...a){if(done)return res;done=D.flush().catch(e=>log.error("[store] "+e.message)).finally(()=>end.apply(res,a));return res;};
+    try{
+      await start();
+      /* Vercel Cron (and the computer's own timer): timed jobs. Not inside the lock, because each job takes it */
+      if(url.pathname==="/api/cron"){
+        const secret=process.env.CRON_SECRET;
+        if(secret&&req.headers.authorization!=="Bearer "+secret){json(res,401,{error:"Not allowed."});}
+        else{await locked(()=>D.pull(true),"cron pull");json(res,200,{ok:true,did:await jobs(url.searchParams.get("force")==="1"&&!!secret)});}
+        if(done)await done;return;
+      }
+      await locked(async()=>{
+        await D.pull(req.method==="POST");
+        await api(req,res,url);
+      },req.method+" "+url.pathname);
+    }catch(e){
+      if(e.code===409){await D.pull(true).catch(()=>{});}
+      if(!res.headersSent)json(res,e.code===413?413:e.code===400?400:e.code===409?409:500,{error:e.code===413?"That is too large.":e.code===400?(e.message&&e.message!=="Bad JSON"?e.message:"Bad request."):e.code===409?e.message:"Something went wrong on the server."});
+      if(!e.code)log.error(e);
+    }
+    if(done)await done;
+    if(url.pathname!=="/api/cron"&&url.pathname!=="/api/status")bg(jobs(false));
+  }
+  return {handle,jobs,housekeep,D,PUB,ROOT};
+};

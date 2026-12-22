@@ -1,0 +1,37 @@
+{
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": "{server/**,public/js/data.js,public/js/data2.js,public/js/store.js,public/js/payroll.js,public/app/version.json}"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index?path=:path*" },
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/examcell", "destination": "/index.html" }
+  ],
+  "crons": [
+    { "path": "/api/cron", "schedule": "30 18 * * *" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "same-origin" }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [ { "key": "Cache-Control", "value": "no-store" } ]
+    }
+  ],
+  "redirects": [
+    { "source": "/admin/", "destination": "/admin", "permanent": false },
+    { "source": "/examcell/", "destination": "/examcell", "permanent": false }
+  ]
+}
