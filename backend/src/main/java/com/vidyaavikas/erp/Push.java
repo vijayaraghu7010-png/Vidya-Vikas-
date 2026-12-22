@@ -379,6 +379,16 @@ public class Push {
                 send(aim, k[2], text, k[1], by, true, J.s(m, "to"));
             }
         }
+        /* maintenance switched on or off by the admin → everyone */
+        if (after.containsKey("SYS")) {
+            boolean was = J.t(before.get("SYS"), "maint"), now = J.t(after.get("SYS"), "maint");
+            if (was != now) {
+                Aim aim = new Aim(); aim.all = true;
+                String msg = J.s(after.get("SYS"), "maintMsg").trim();
+                if (now) send(aim, "🔧 ERP under maintenance", msg.isEmpty() ? "The ERP is closed for maintenance for a short while. Please try again later." : msg, "home", by, false, "Everyone");
+                else send(aim, "✅ ERP is open again", "Maintenance is over. You can sign in now.", "home", by, false, "Everyone");
+            }
+        }
         /* 2. requests: decided → the person who asked; waiting → the principal or that office */
         if (after.containsKey("APPROVALS")) {
             Map<String, JsonNode> was = byId(before.get("APPROVALS"));

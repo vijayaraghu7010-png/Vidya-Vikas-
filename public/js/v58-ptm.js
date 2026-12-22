@@ -10,6 +10,7 @@ const tm=a=>{if(!a)return "";const x=new Date(a);return isNaN(x)?"":x.toLocaleDa
 const nid=()=>"PM"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 
 const myCls=()=>P()||DIR()?(S.ui.pmC&&CLASSES.includes(S.ui.pmC)?S.ui.pmC:CLASSES[0]):(S.user&&S.user.ct)||"";
+const canNew=()=>P();
 const canMark=c=>!DIR()&&(P()||(S.role==="teacher"&&S.user&&S.user.ct===c));
 const kids=c=>STUDENTS.filter(s=>s.cls===c).sort((a,b)=>(+a.roll||0)-(+b.roll||0)||a.name.localeCompare(b.name));
 const roots=c=>Object.values(PTM_ATT).filter(m=>m&&m.cls===c&&!m.of).sort((a,b)=>b.date.localeCompare(a.date)||String(b.at).localeCompare(String(a.at)));
@@ -112,14 +113,14 @@ PAGES.tptm.view=function(){
   const c=myCls(),ed=canMark(c),R=roots(c),sel=R.find(m=>m.id===S.ui.pmM)||R[0];
   const pick=P()||DIR()?`<div class="field"><label for="pm-c">Class</label><select id="pm-c" data-set="pmC">${opts(CLASSES.map(x=>[x,cl(x)+(roots(x).length?"":" · no meeting")]),c)}</select></div>`:"";
   const msel=R.length?`<div class="field"><label for="pm-m">Meeting</label><select id="pm-m" data-set="pmM">${opts(R.map(m=>[m.id,fmt(m.date)+" · "+m.title]),sel.id)}</select></div>`:"";
-  const bar=`<div class="pm-bar">${pick}${msel}${ed?`<button type="button" class="btn${R.length?"":" primary"}" data-act="pmNew" data-c="${c}">+ New meeting</button>`:""}</div>`;
+  const bar=`<div class="pm-bar">${pick}${msel}${ed&&canNew()?`<button type="button" class="btn${R.length?"":" primary"}" data-act="pmNew" data-c="${c}">+ New meeting</button>`:""}</div>`;
   if(!sel)return `${bar}<div class="pm-blank"><div class="pm-ico" aria-hidden="true">✓</div><h3>No parent meeting for ${cl(c)} yet</h3>
-    <p>Create the meeting. You then get every student of ${cl(c)} in a checklist to mark their parent present or absent.</p>
-    ${ed?`<button type="button" class="btn primary" data-act="pmNew" data-c="${c}">Create the first meeting</button>`:""}</div>
+    <p>${canNew()?`Create the meeting. You then get every student of ${cl(c)} in a checklist to mark their parent present or absent.`:`The principal schedules parent meetings. When one is scheduled for ${cl(c)}, it appears here with every student in a checklist to mark their parent present or absent.`}</p>
+    ${ed&&canNew()?`<button type="button" class="btn primary" data-act="pmNew" data-c="${c}">Create the first meeting</button>`:""}</div>
     ${isT?`<h3 class="pm-h">Slot bookings</h3>`+oldView.call(this):""}`;
   const fl=follows(sel),st=statsOf(c,sel),T=tab("pmTab","list");
   const head=`<div class="pm-meet"><div><h3>${esc(sel.title)}</h3><span class="sub">${fmt(sel.date)} · ${cl(c)} · created by ${esc(sel.byN||"")}${fl.length?" · "+fl.length+" follow-up"+(fl.length===1?"":"s"):""}</span></div>
-    ${ed&&!Object.keys(sel.marks||{}).length&&!fl.length?`<button type="button" class="btn sm danger-soft" data-act="pmDel" data-m="${sel.id}">Delete this meeting</button>`:""}</div>`;
+    ${ed&&canNew()&&!Object.keys(sel.marks||{}).length&&!fl.length?`<button type="button" class="btn sm danger-soft" data-act="pmDel" data-m="${sel.id}">Delete this meeting</button>`:""}</div>`;
   const cards=`<div class="grid g5 pm-stats">${stat("Total students",st.total,cl(c))}
     ${stat("Parents attended",st.att,st.p0+" at the meeting"+(st.att>st.p0?" · "+(st.att-st.p0)+" at a follow-up":""),{tone:"green"})}
     ${stat("Parents absent",st.a0,st.pend?st.pend+" not marked yet":"at the meeting",{tone:st.a0?"red":""})}
@@ -132,13 +133,13 @@ PAGES.tptm.view=function(){
 
 /* ---------- actions ---------- */
 const meeting=id=>PTM_ATT[id];
-ACT.pmNew=d=>{const c=d.c;if(!canMark(c))return;
+ACT.pmNew=d=>{const c=d.c;if(!canNew()||!canMark(c))return;
   openModal(()=>modalFrame("New parent meeting",`<form data-form="pmNewSave" class="formgrid"><input type="hidden" name="c" value="${c}">
     <div class="field full"><label for="pm-nt">Name</label><input id="pm-nt" name="title" maxlength="80" required value="Parent-teacher meeting"></div>
     <div class="field"><label for="pm-nd">Date</label><input type="date" id="pm-nd" name="date" required value="${iso()}"></div>
     <div class="field"><label>Class</label><input value="${esc(cl(c))} · ${kids(c).length} students" readonly tabindex="-1"></div>
     <div class="field full"><button class="btn primary">Create and open the checklist</button></div></form>`));};
-FORM.pmNewSave=d=>{const c=d.c;if(!canMark(c))return;if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")){toast("Choose the meeting date");return;}
+FORM.pmNewSave=d=>{const c=d.c;if(!canNew()||!canMark(c)){toast("Only the principal creates parent meetings");return;}if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")){toast("Choose the meeting date");return;}
   if(roots(c).some(m=>m.date===d.date)){toast("There is already a parent meeting for "+cl(c)+" on "+fmt(d.date));return;}
   const w=who(),id=nid();PTM_ATT[id]={id,cls:c,title:String(d.title||"Parent-teacher meeting").slice(0,80),date:d.date,of:null,by:w.id,byN:w.n,at:new Date().toISOString(),marks:{},closed:{}};
   S.ui.pmM=id;S.ui.pmTab="list";S.ui.pmF="all";audit(`Parent meeting created for ${cl(c)} on ${d.date}`,"Staff only");closeModal();toast("Meeting created · mark each parent present or absent");save();};
@@ -170,7 +171,7 @@ ACT.pmClose=d=>{const r=meeting(d.r),s=STUDENTS.find(x=>x.id===d.sid);if(!r||!s|
 FORM.pmCloseSave=d=>{const r=meeting(d.r);if(!r||!canMark(r.cls))return;const w=who();r.closed=r.closed||{};
   r.closed[d.sid]={why:(d.why+(d.note?" · "+d.note:"")).slice(0,200),by:w.id,n:w.n,at:new Date().toISOString()};closeModal();toast("Closed · removed from the follow-up list");save();};
 ACT.pmReopen=d=>{const r=meeting(d.r);if(!r||!canMark(r.cls)||!r.closed)return;delete r.closed[d.sid];toast("Back on the follow-up list");save();};
-ACT.pmDel=d=>{const m=meeting(d.m);if(!m||!canMark(m.cls))return;if(Object.keys(m.marks||{}).length){toast("Attendance is marked · it can't be deleted");return;}
+ACT.pmDel=d=>{const m=meeting(d.m);if(!m||!canMark(m.cls)||(!m.of&&!canNew()))return;if(Object.keys(m.marks||{}).length){toast("Attendance is marked · it can't be deleted");return;}
   if(follows(m).length){toast("Delete its follow-up meetings first");return;}
   delete PTM_ATT[m.id];if(S.ui.pmM===m.id)S.ui.pmM="";toast("Meeting deleted");save();};
 

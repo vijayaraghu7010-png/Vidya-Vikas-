@@ -29,7 +29,7 @@ public class SyncController {
     private final Mailer mail;
     private final Push push;
     /** records whose changes can become phone notifications (v87) */
-    static final java.util.Set<String> PUSH_WATCH = java.util.Set.of("MSG_LOG", "APPROVALS", "APPLICATIONS", "ENQUIRIES", "ADM_REQ", "EXAM_TT", "TEACHERS", "ROUTES");
+    static final java.util.Set<String> PUSH_WATCH = java.util.Set.of("MSG_LOG", "APPROVALS", "APPLICATIONS", "ENQUIRIES", "ADM_REQ", "EXAM_TT", "TEACHERS", "ROUTES", "SYS");
     public SyncController(Store st, History hist, Views views, Bin bin, Mailer mail, Push push) { this.st = st; this.hist = hist; this.views = views; this.bin = bin; this.mail = mail; this.push = push; }
 
     /** question papers first, approvals last (they look at purchases made in the same save) */

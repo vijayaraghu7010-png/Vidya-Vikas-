@@ -14,8 +14,10 @@ const DIRECTOR={id:"director",n:"Director",okey:"director",kind:"director"};
 const DUTY_INFO={
   ct:["Class in-charge","FN / AN attendance, fee reminders, class circular, parent meetings"],
   tt:["Timetable in-charge","Edits the timetable, arranges substitution and work handover"],
+  ttj:["Timetable in-charge · UKG–8","Edits the timetable of UKG to Class 8, arranges substitution there"],
+  tts:["Timetable in-charge · 9–12","Edits the timetable of Classes 9 to 12, arranges substitution there"],
   et:["Exam timetable in-charge","Prepares the exam timetable and sends it to the principal"],
-  obs:["Observer","Observes classes assigned by the principal and submits reports"]
+  obs:["Observer","Chooses a staff member, scores a classroom observation and sends it to the principal"]
 };
 TEACHERS.forEach(t=>{t.duties={tt:t.id==="EMP-104",et:t.id==="EMP-109",obs:t.id==="EMP-181"||t.id==="EMP-118"};});
 
@@ -129,8 +131,6 @@ const OBSERVATIONS=[];
     ["EMP-135","EMP-181","1-A","I","2026-10-30"],["EMP-152","EMP-118","6-A","VI","2026-11-06"],["EMP-192","EMP-181","2-A","II","2026-11-13"],["EMP-205","EMP-118","9-A","III","2026-11-20"],["EMP-147","EMP-181","9-A","IV","2026-11-27"]];
   done.forEach(([f,o,c,p,d],i)=>{const r=rng(f+d),sc={};OBS_AREAS.forEach(([k])=>{sc[k]=Math.min(5,Math.max(2,Math.round(2.6+r()*2.6)));});
     OBSERVATIONS.push({id:"OB-"+(i+1),faculty:f,observer:o,cls:c,period:p,date:d,status:"submitted",scores:sc,remarks:["Clear objectives; good use of the board.","Engaging start; wrap-up was rushed.","Strong subject knowledge; involve the back rows more.","Good questioning; try more group work."][i%4],ack:i%3!==0,assignedBy:"EMP-001"});});
-  OBSERVATIONS.push({id:"OB-10",faculty:"EMP-201",observer:"EMP-181",cls:"10-B",period:"V",date:"2026-12-04",status:"assigned",scores:null,remarks:"",ack:false,assignedBy:"EMP-001"});
-  OBSERVATIONS.push({id:"OB-11",faculty:"EMP-213",observer:"EMP-118",cls:"8-A",period:"II",date:"2026-12-07",status:"assigned",scores:null,remarks:"",ack:false,assignedBy:"EMP-001"});
 })();
 
 /* ---------- parent meetings: confirmed only with 3 or more bookings ---------- */

@@ -17,7 +17,10 @@ const ttClone=g=>JSON.parse(JSON.stringify(g));
 const ttKey=(c,d,p)=>c+"|"+d+"|"+p;
 const ttParse=k=>k.split("|");
 const ttShort=id=>{const n=tname(id).split(" ");return n.length>1?n[0][0]+". "+n.slice(-1)[0]:n[0];};
-function ttEdit(fn){if(!TT_DRAFT)TT_DRAFT=ttClone(GRID);TT_UNDO.push(JSON.stringify(TT_DRAFT));if(TT_UNDO.length>60)TT_UNDO.shift();TT_REDO.length=0;fn(TT_DRAFT);}
+function ttEdit(fn){if(!TT_DRAFT)TT_DRAFT=ttClone(GRID);TT_UNDO.push(JSON.stringify(TT_DRAFT));if(TT_UNDO.length>60)TT_UNDO.shift();TT_REDO.length=0;fn(TT_DRAFT);
+  /* a timetable in-charge of one range (UKG–8 or 9–12) changes only those classes */
+  if(S.role==="teacher"){let back=0;CLASSES.forEach(c=>{if(!ttOK(S.user,c)&&JSON.stringify(TT_DRAFT[c])!==JSON.stringify(GRID[c])){TT_DRAFT[c]=ttClone(GRID[c]);back++;}});
+    if(back)setTimeout(()=>toast("Only "+ttLabel(S.user).replace("Timetable in-charge · ","")+" classes were changed · the other classes are not yours"),50);}}
 function ttSet(g,c,d,p,sub,t){g[c][d][p]=sub==="Free"?{sub:"Free",t:null,extra:true}:EXTRA.includes(sub)?{sub,t:null,extra:true}:{sub,t:t||teacherFor(c,sub)};}
 function ttBusy(g,t,d,p,except){return CLASSES.find(c=>c!==except&&g[c][d][p].t===t)||null;}
 function ttClashes(g){
@@ -65,6 +68,12 @@ PAGES.timetable={name:"Timetable",icon:"grid",mod:"teaching",title:"Timetable",
 
 /* ---------- edit by class ---------- */
 function ttClassView(g,clash,ch,edit){
+  let mine="";
+  if(edit&&S.role==="teacher"){if(!S.ui.tcl||!CLASSES.includes(S.ui.tcl)){const f=CLASSES.find(x=>ttOK(S.user,x));if(f)S.ui.tcl=f;}
+    if(!ttOK(S.user,S.ui.tcl)){edit=false;mine=note("View only","You are "+ttLabel(S.user)+". Choose one of those classes to change it.","blue");}}
+  return mine+ttClassView0(g,clash,ch,edit);
+}
+function ttClassView0(g,clash,ch,edit){
   const c=tab("tcl","10-A"),sel=(S.ui.tsel||"").startsWith(c+"|")?S.ui.tsel:null,swap=S.ui.tswap;
   const chSet=new Set(ch.map(x=>ttKey(x.c,x.d,x.p)));
   if(ttMob())return ttMobileClass(g,clash,chSet,edit,c,sel);

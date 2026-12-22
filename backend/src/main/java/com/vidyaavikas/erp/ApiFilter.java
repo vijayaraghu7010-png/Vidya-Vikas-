@@ -39,6 +39,12 @@ public class ApiFilter extends OncePerRequestFilter {
         st.lock.lock();
         try {
             shared.pull();
+            /* open to everyone: is the ERP closed for maintenance? (the login page shows only the maintenance screen then) */
+            if (route.equals("GET /api/status")) {
+                var S = st.sys();
+                Api.json(res, 200, J.o("maint", J.t(S, "maint"), "msg", J.s(S, "maintMsg")));
+                return;
+            }
             if (!route.equals("POST /api/login")) {
                 Sess sess = auth.sessionOf(req);
                 if (sess == null && route.equals("GET /api/me")) { Api.json(res, 200, J.o("me", J.M.nullNode())); return; }

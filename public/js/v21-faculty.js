@@ -147,27 +147,38 @@ ACT.ettSend=d=>{const t=EXAM_TT.find(x=>x.id===d.id);if(ettClashes(t.rows).lengt
 PAGES.tobs={name:"My observation",icon:"user",mod:"staff",title:"My observation",sub:"Your classroom observation results. Only you, the principal and the director see them.",
   view(){
     const l=OBSERVATIONS.filter(o=>o.faculty===me().id&&o.status==="submitted");
-    const up=OBSERVATIONS.filter(o=>o.faculty===me().id&&o.status==="assigned");
-    if(!l.length&&!up.length)return note("No observations yet","The principal assigns an observer to visit your class. Results appear here.","blue");
-    return `${up.length?note("Coming up",up.map(o=>`${isoShort(o.date)} · ${o.cls} period ${o.period}`).join(", "),"blue"):""}
-      ${l.map(o=>card(`<div class="row c" style="justify-content:space-between"><div><b>${isoLong(o.date)}</b> <span class="sub">${cl(o.cls)} · period ${o.period} · observer ${esc(nameOf(o.observer))}</span></div>${o.ack?pill("Acknowledged","ok"):`<button class="btn sm primary" data-act="obsAck" data-id="${o.id}">Acknowledge</button>`}</div>${obsCard(o)}`)).join("")}`;
+    if(!l.length)return note("No observations yet","When an observer scores your class, your score appears here.","blue");
+    l.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    return `${l.map(o=>card(`<div class="row c" style="justify-content:space-between"><div><b>${isoLong(o.date)}</b> <span class="sub">${o.cls?cl(o.cls)+" · ":""}${o.period?"period "+o.period+" · ":""}observer ${esc(nameOf(o.observer))}</span></div>${o.ack?pill("Acknowledged","ok"):`<button class="btn sm primary" data-act="obsAck" data-id="${o.id}">Acknowledge</button>`}</div>${obsCard(o)}`)).join("")}`;
   }};
-ACT.obsAck=d=>{const o=OBSERVATIONS.find(x=>x.id===d.id);o.ack=true;toast("Acknowledged");render(true);};
+ACT.obsAck=d=>{const o=OBSERVATIONS.find(x=>x.id===d.id);if(!o||o.faculty!==me().id)return;o.ack=true;if(typeof queueFlush==="function")queueFlush();toast("Acknowledged");render(true);};
 
-/* ---------- observer: classroom observation ---------- */
-PAGES.tobserve={name:"Classroom observation",icon:"user",mod:"staff",title:"Classroom observation",sub:"Observations the principal assigned to you. Score six areas from 1 to 5 and add remarks.",
+/* ---------- observer (an extra duty): choose a staff member, score them, send it to the principal ---------- */
+const obsToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const OBS_SCORES=[["","Score"],["1","1 · needs a lot of help"],["2","2"],["3","3 · satisfactory"],["4","4"],["5","5 · excellent"]];
+PAGES.tobserve={name:"Observation",icon:"user",mod:"staff",title:"Observation",sub:"Choose a staff member, score six areas from 1 to 5 and submit. It goes to the principal, and the staff member sees their own score.",
   view(){
-    const mine=OBSERVATIONS.filter(o=>o.observer===me().id);
-    const todo=mine.filter(o=>o.status==="assigned"),done=mine.filter(o=>o.status==="submitted");
-    return `${todo.length?todo.map(o=>card(`<b>${esc(nameOf(o.faculty))}</b> <span class="sub">${cl(o.cls)} · period ${o.period} · ${isoLong(o.date)}</span>
-      <form data-form="obsSubmit" class="formgrid" style="margin-top:10px"><input type="hidden" name="id" value="${o.id}">
-        ${OBS_AREAS.map(([k,l])=>`<div class="field"><label for="ob-${o.id}-${k}">${l}</label><select id="ob-${o.id}-${k}" name="${k}">${opts([["","Score"],["1","1 · needs a lot of help"],["2","2"],["3","3 · satisfactory"],["4","4"],["5","5 · excellent"]],"")}</select></div>`).join("")}
-        <div class="field full"><label for="ob-${o.id}-r">Remarks</label><textarea id="ob-${o.id}-r" name="remarks" rows="2" required></textarea></div>
-        <div class="field"><button class="btn primary">Submit observation</button></div></form>`,"sheet")).join(""):note("Nothing assigned","The principal will assign observations to you.","blue")}
-      ${block("Submitted",table(["Date","Faculty","Class · period","#Average"],done.map(o=>`<tr><td>${isoShort(o.date)}</td><td>${esc(nameOf(o.faculty))}</td><td>${o.cls} · ${o.period}</td><td class="num">${obsAvg(o)}</td></tr>`),520))}`;
+    const mine=OBSERVATIONS.filter(o=>o.observer===me().id&&o.status==="submitted").sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    const staff=TEACHERS.filter(t=>t.id!==me().id&&!t.left).sort((a,b)=>a.n.localeCompare(b.n));
+    const f=S.ui.obF&&staff.some(t=>t.id===S.ui.obF)?S.ui.obF:"",ft=f&&TEACHERS.find(t=>t.id===f);
+    const cls=ft?((ft.sec&&ft.sec.length?ft.sec:CLASSES).slice()):CLASSES;
+    return card(`<form data-form="obsSubmit" class="formgrid">
+        <div class="field"><label for="ob-f">Staff</label><select id="ob-f" name="faculty" data-set="obF" required>${opts([["","Choose a staff member"],...staff.map(t=>[t.id,t.n+" · "+((t.subs||[]).join(", ")||t.id)])],f)}</select></div>
+        <div class="field"><label for="ob-d">Date</label><input id="ob-d" type="date" name="date" required value="${obsToday()}" max="${obsToday()}"></div>
+        <div class="field"><label for="ob-c">Class</label><select id="ob-c" name="cls">${opts([["","—"],...cls.map(c=>[c,cl(c)])])}</select></div>
+        <div class="field"><label for="ob-p">Period</label><select id="ob-p" name="period">${opts([["","—"],...PIDS.map(p=>[p,p])])}</select></div>
+        ${OBS_AREAS.map(([k,l])=>`<div class="field"><label for="ob-${k}">${l}</label><select id="ob-${k}" name="${k}" required>${opts(OBS_SCORES,"")}</select></div>`).join("")}
+        <div class="field full"><label for="ob-r">Remarks</label><textarea id="ob-r" name="remarks" rows="3" maxlength="800" required placeholder="What went well, and what to improve"></textarea></div>
+        <div class="field full"><button class="btn primary">Submit to the principal</button></div></form>`,"sheet")
+      +block("Submitted by you",mine.length?table(["Date","Staff","Class · period","#Average",""],mine.map(o=>`<tr><td>${isoShort(o.date)}</td><td><b>${esc(nameOf(o.faculty))}</b></td><td>${o.cls?cl(o.cls):"—"}${o.period?" · "+o.period:""}</td><td class="num">${obsAvg(o)}</td><td><button class="btn sm" data-act="obsView" data-id="${o.id}">View</button></td></tr>`),600):`<p class="sub">Nothing submitted yet.</p>`);
   }};
-FORM.obsSubmit=d=>{const o=OBSERVATIONS.find(x=>x.id===d.id);const sc={};for(const [k,l] of OBS_AREAS){const v=parseInt(d[k],10);if(!(v>=1&&v<=5)){toast("Give a score for "+l);return;}sc[k]=v;}if(!d.remarks){toast("Add remarks");return;}
-  Object.assign(o,{scores:sc,remarks:d.remarks,status:"submitted",ack:false});message(nameOf(o.faculty),"Your classroom observation result is ready","App","obs");audit("Submitted observation "+o.id,"Staff only");toast("Submitted · the faculty and principal can see it");render(true);};
+FORM.obsSubmit=d=>{if(!duty("obs"))return;const t=TEACHERS.find(x=>x.id===d.faculty);if(!t){toast("Choose the staff member");return;}if(t.id===me().id){toast("You can't observe yourself");return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")){toast("Choose the date");return;}
+  const sc={};for(const [k,l] of OBS_AREAS){const v=parseInt(d[k],10);if(!(v>=1&&v<=5)){toast("Give a score for "+l);return;}sc[k]=v;}
+  const remarks=String(d.remarks||"").trim();if(!remarks){toast("Add remarks");return;}
+  const o={id:"OB-"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase(),faculty:t.id,observer:me().id,cls:d.cls||"",period:d.period||"",date:d.date,status:"submitted",scores:sc,remarks:remarks.slice(0,800),ack:false,at:new Date().toISOString()};
+  OBSERVATIONS.push(o);message("Principal","Observation of "+t.n+" by "+me().n+" · average "+obsAvg(o)+" / 5","App","obs");message(t.n,"Your classroom observation score is ready","App","obs");
+  audit("Submitted observation of "+t.n,"Staff only");S.ui.obF="";toast("Submitted · the principal and "+t.n+" can see it");render(true);if(typeof queueFlush==="function")queueFlush();};
 
 /* ---------- other works (faculty) ---------- */
 PAGES.tworks={name:"Other works",icon:"clip",mod:"staff",title:"Other works",sub:"Work given by the principal. Upload your report; it goes to the principal.",

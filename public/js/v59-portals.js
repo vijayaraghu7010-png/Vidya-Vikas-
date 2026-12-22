@@ -123,7 +123,7 @@ function awayOf(t){
   if(st&&/late/i.test(st.state))return {k:"late",t:"Late",why:st.why||""};
   return null;}
 function nextClass(id,fromI){for(let i=fromI+1;i<PERIODS.length;i++){const p=PERIODS[i][0];if(p==="Break")continue;const x=teachingAt(id,p);if(x)return {p,start:PERIODS[i][1],...x};}return null;}
-const dutyList=t=>{const d=t.duties||{};return [t.ct&&"Class in-charge "+t.ct,d.adm&&"Admission desk",d.ew&&"Exam work",d.tt&&"Timetable in-charge",d.obs&&"Observer"].filter(Boolean);};
+const dutyList=t=>{const d=t.duties||{};return [t.ct&&"Class in-charge "+t.ct,d.adm&&"Admission desk",d.ew&&"Exam work",ttLabel(t),d.obs&&"Observer"].filter(Boolean);};
 function staffState(t,sel){
   const aw=awayOf(t);if(aw&&aw.k==="away")return {k:"away",head:aw.t,line:aw.why};
   const extraNote=aw?aw.t+(aw.why?" · "+aw.why:""):"";
@@ -181,7 +181,8 @@ function suggestCT(c,taken){
 }
 function autoPlan(){const taken=new Set(),out=[];allCls().filter(c=>!TEACHERS.some(t=>t.ct===c)).forEach(c=>{const s=suggestCT(c,taken);if(s){taken.add(s.t.id);out.push({c,t:s.t,n:s.n});}else out.push({c,t:null});});return out;}
 const reDerive=()=>{try{if(typeof deriveAll==="function")deriveAll();}catch(e){}};
-const DUTY=[["adm","Admission desk"],["ew","Exam work"],["tt","Timetable in-charge"],["obs","Observer"]];
+const DUTY=[["adm","Admission desk"],["ew","Exam work"],["ttj","Timetable UKG–8"],["tts","Timetable 9–12"],["obs","Observer"]];
+const dutyOn=(t,k)=>{const d=t.duties||{};return !!(d[k]||(d.tt&&(k==="ttj"||k==="tts")));};
 const OROLE=()=>Object.keys(OFFICE_ROLES).filter(k=>!["admin","principal"].includes(k)&&!(typeof NO_ROLE!=="undefined"&&NO_ROLE.includes(k))&&["front","accounts","hr","transport","gate","stores","warden"].includes(k));
 PAGES.adclass={name:"Class management",icon:"students",mod:"core",title:"Class management",
   sub:"Choose class in-charges, set each class's group and marks, and give staff their roles.",
@@ -226,7 +227,7 @@ function rolesView(){
   return `<div class="field cm-q"><label for="cm-q">Find staff</label><input id="cm-q" type="search" placeholder="Name, ID or subject" value="${esc(S.ui.cmQ||"")}" data-set="cmQ" autocomplete="off"></div>
     ${note("Admission desk","A teacher given the Admission desk duty sees the admission form next to their own work, the same as Reception. "+adm+" teacher"+(adm===1?" has":"s have")+" it now.","blue")}
     ${block("Faculty duties",table(["Teacher","Class in-charge",...DUTY.map(d=>d[1])],T0.map(t=>`<tr><td><b>${esc(t.n)}</b><div class="sub mono">${t.id} · ${esc((t.subs||[]).join(", ")||"—")}</div></td><td>${t.ct?esc(cl(t.ct)):'<span class="sub">—</span>'}</td>
-      ${DUTY.map(([k,l])=>`<td><label class="cm-tog"><input type="checkbox" data-chg="cmDuty" data-id="${t.id}" data-k="${k}"${(t.duties||{})[k]?" checked":""}${ADMIN()?"":" disabled"}><span class="vh">${l} for ${esc(t.n)}</span></label></td>`).join("")}</tr>`),860))}
+      ${DUTY.map(([k,l])=>`<td><label class="cm-tog"><input type="checkbox" data-chg="cmDuty" data-id="${t.id}" data-k="${k}"${dutyOn(t,k)?" checked":""}${ADMIN()?"":" disabled"}><span class="vh">${l} for ${esc(t.n)}</span></label></td>`).join("")}</tr>`),860))}
     ${block("Office roles",table(["Staff","Role"],O0.map(o=>`<tr><td><b>${esc(o.n)}</b><div class="sub mono">${o.id}</div></td>
       <td><select aria-label="Role of ${esc(o.n)}" data-chg="cmOkey" data-id="${o.id}"${ADMIN()?"":" disabled"}>${opts(OROLE().map(k=>[k,OFFICE_ROLES[k].t]),o.okey)}</select></td></tr>`),560))}
     <p class="sub">Class in-charges are chosen on the Class in-charges tab. Every change is written in History with your name.</p>`;
@@ -244,7 +245,7 @@ if(typeof ACT!=="undefined"){
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="cmAutoYes">Apply</button></div>`));};
   ACT.cmAutoYes=()=>{if(!ADMIN())return;const plan=autoPlan().filter(x=>x.t);plan.forEach(x=>{x.t.ct=x.c;});closeModal();reDerive();
     audit("Class management: gave "+plan.length+" class in-charges automatically ("+plan.map(x=>x.c+" "+x.t.n).join(", ")+")","Staff only");toast(plan.length+" class in-charges given");save();};
-  ACT.cmDuty=(d,el)=>{if(!ADMIN())return;const t=TEACHERS.find(x=>x.id===d.id);if(!t)return;t.duties=Object.assign({},t.duties);if(el.checked)t.duties[d.k]=true;else delete t.duties[d.k];
+  ACT.cmDuty=(d,el)=>{if(!ADMIN())return;const t=TEACHERS.find(x=>x.id===d.id);if(!t)return;t.duties=Object.assign({},t.duties);if(t.duties.tt&&(d.k==="ttj"||d.k==="tts")){delete t.duties.tt;t.duties.ttj=true;t.duties.tts=true;}if(el.checked)t.duties[d.k]=true;else delete t.duties[d.k];
     const l=(DUTY.find(x=>x[0]===d.k)||[,""])[1];audit((el.checked?"Gave ":"Took back ")+l+(el.checked?" to ":" from ")+t.n,"Staff only");toast(t.n+": "+l+(el.checked?" given":" taken back"));reDerive();save();};
   ACT.cmOkey=(d,el)=>{if(!ADMIN())return;const o=OFFICE.find(x=>x.id===d.id);if(!o||!OFFICE_ROLES[el.value])return;const was=o.okey;o.okey=el.value;
     audit("Changed the role of "+o.n+": "+((OFFICE_ROLES[was]||{}).t||was)+" → "+OFFICE_ROLES[el.value].t,"Staff only");toast(o.n+" is now "+OFFICE_ROLES[el.value].t);save();};

@@ -297,34 +297,21 @@ PAGES.examresults={name:"Exam results",icon:"cap",mod:"exams",title:"Exam result
   }};
 
 /* ---------- faculty observation: all (principal, director) ---------- */
-PAGES.obsall={name:"Faculty observation",icon:"user",mod:"staff",title:"Faculty observation",sub:"Classroom observations by assigned observers, with scores on six areas.",
+PAGES.obsall={name:"Faculty observation",icon:"user",mod:"staff",title:"Faculty observation",sub:"Scores sent by the observers, on six areas. Each staff member sees only their own.",
   view(){
-    const t=tab("obtab","summary"),done=OBSERVATIONS.filter(o=>o.status==="submitted"),P=S.role==="principal";
-    const tabs=subtabs("obtab",[["summary","Summary"],["faculty","By faculty"],["area","By area"],["trend","Trend by month"],...(P?[["assign","Assign observer"]]:[])]);
+    const t=tab("obtab","summary"),done=OBSERVATIONS.filter(o=>o.status==="submitted");
+    const tabs=subtabs("obtab",[["summary","Summary"],["faculty","By faculty"],["area","By area"],["trend","Trend by month"]]);
     let body="";
-    if(t==="summary")body=`<div class="grid g4">${stat("Observations",done.length,"submitted this year")}${stat("Average",avgOf(done.map(obsAvg))+" / 5")}${stat("Assigned, waiting",OBSERVATIONS.filter(o=>o.status==="assigned").length)}${stat("Acknowledged",done.filter(o=>o.ack).length+" / "+done.length)}</div>
-      ${table(["Date","Faculty","Observer","Class · period","#Average","Acknowledged",""],OBSERVATIONS.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(o=>`<tr><td>${isoShort(o.date)}</td><td><b>${esc(nameOf(o.faculty))}</b></td><td>${esc(nameOf(o.observer))}</td><td>${o.cls} · ${o.period}</td><td class="num">${o.status==="submitted"?obsAvg(o):"—"}</td><td>${o.status!=="submitted"?pill("Assigned","info"):o.ack?pill("Yes","ok"):pill("Not yet","warn")}</td><td>${o.status==="submitted"?`<button class="btn sm" data-act="obsView" data-id="${o.id}">View</button>`:""}</td></tr>`),860)}`;
+    if(t==="summary")body=`<div class="grid g4">${stat("Observations",done.length,"submitted this year")}${stat("Average",avgOf(done.map(obsAvg))+" / 5")}${stat("Observers",TEACHERS.filter(x=>(x.duties||{}).obs).length,TEACHERS.filter(x=>(x.duties||{}).obs).map(x=>x.n).join(", ")||"give the Observer duty in Class management")}${stat("Acknowledged",done.filter(o=>o.ack).length+" / "+done.length)}</div>
+      ${table(["Date","Faculty","Observer","Class · period","#Average","Acknowledged",""],done.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(o=>`<tr><td>${isoShort(o.date)}</td><td><b>${esc(nameOf(o.faculty))}</b></td><td>${esc(nameOf(o.observer))}</td><td>${o.cls?cl(o.cls):"—"}${o.period?" · "+o.period:""}</td><td class="num">${obsAvg(o)}</td><td>${o.ack?pill("Yes","ok"):pill("Not yet","warn")}</td><td><button class="btn sm" data-act="obsView" data-id="${o.id}">View</button></td></tr>`),860)}`;
     if(t==="faculty"){const by={};done.forEach(o=>{(by[o.faculty]=by[o.faculty]||[]).push(o);});
       body=table(["Faculty","#Observations","#Average",...OBS_AREAS.map(a=>"#"+a[1])],Object.entries(by).sort((a,b)=>nameOf(a[0]).localeCompare(nameOf(b[0]))).map(([f,l])=>`<tr><td><b>${esc(nameOf(f))}</b></td><td class="num">${l.length}</td><td class="num"><b>${avgOf(l.map(obsAvg))}</b></td>${OBS_AREAS.map(([k])=>`<td class="num">${avgOf(l.map(o=>o.scores[k]))}</td>`).join("")}</tr>`),1000);}
     if(t==="area")body=block("Average score by area",hbars(OBS_AREAS.map(([k,l])=>{const v=avgOf(done.map(o=>o.scores[k]));return{label:l,value:v,max:5,show:v+" / 5",tone:v>=4?"green":v>=3?"amber":"red"};})));
     if(t==="trend"){const ms=[...new Set(done.map(o=>o.date.slice(0,7)))].sort();body=block("Average by month",bars(ms.map(m=>[monthOf(m+"-01").split(" ")[0],avgOf(done.filter(o=>o.date.startsWith(m)).map(obsAvg))]),{min:0,max:5,fmt:v=>v}));}
-    if(t==="assign"&&P){
-      const obs=TEACHERS.filter(x=>(x.duties||{}).obs);
-      body=`${obs.length?card(`<form data-form="obsAssign" class="formgrid">
-        <div class="field"><label for="o1">Faculty to observe</label><select id="o1" name="faculty">${opts(TEACHERS.map(x=>[x.id,x.n]))}</select></div>
-        <div class="field"><label for="o2">Observer</label><select id="o2" name="observer">${opts(obs.map(x=>[x.id,x.n]))}</select></div>
-        <div class="field"><label for="o3">Date</label><input id="o3" name="date" type="date" value="2026-12-07" required></div>
-        <div class="field"><label for="o4">Class</label><select id="o4" name="cls">${opts(CLASSES)}</select></div>
-        <div class="field"><label for="o5">Period</label><select id="o5" name="period">${opts(PIDS)}</select></div>
-        <div class="field"><button class="btn primary">Assign</button></div></form>`,"sheet"):note("No observers","Give the Observer duty to a faculty in Faculty and staff → Duties first.","amber")}
-        <p class="sub">Observers: ${obs.map(x=>esc(x.n)).join(", ")||"none"}.</p>`;
-    }
     return tabs+body;
   }};
-FORM.obsAssign=d=>{if(d.faculty===d.observer){toast("The observer can't observe themselves");return;}OBSERVATIONS.push({id:nid("OB"),faculty:d.faculty,observer:d.observer,cls:d.cls,period:d.period,date:d.date,status:"assigned",scores:null,remarks:"",ack:false,assignedBy:S.user.id});
-  message(nameOf(d.observer),`Observe ${nameOf(d.faculty)} in ${cl(d.cls)}, period ${d.period}, on ${isoShort(d.date)}`,"App","obs");audit("Assigned observation of "+d.faculty,"Staff only");toast("Observer assigned");render(true);};
 function obsCard(o){return `<div class="rows">${OBS_AREAS.map(([k,l])=>`<div><span>${l}</span><b>${o.scores[k]} / 5</b></div>`).join("")}<div><span>Average</span><b>${obsAvg(o)} / 5</b></div></div><p style="margin-top:10px"><b>Remarks.</b> ${esc(o.remarks||"—")}</p>`;}
-ACT.obsView=d=>{const o=OBSERVATIONS.find(x=>x.id===d.id);openModal(()=>modalFrame("Observation · "+esc(nameOf(o.faculty)),obsCard(o),{sub:`${cl(o.cls)} · period ${o.period} · ${isoLong(o.date)} · observer ${esc(nameOf(o.observer))}`}));};
+ACT.obsView=d=>{const o=OBSERVATIONS.find(x=>x.id===d.id);if(!o||!o.scores)return;openModal(()=>modalFrame("Observation · "+esc(nameOf(o.faculty)),obsCard(o),{sub:`${o.cls?cl(o.cls)+" · ":""}${o.period?"period "+o.period+" · ":""}${isoLong(o.date)} · observer ${esc(nameOf(o.observer))}`}));};
 
 /* ---------- faculty and staff, view only (director) ---------- */
 const dutyList=t=>[t.ct?"Class in-charge "+t.ct:"",...["tt","obs"].filter(k=>(t.duties||{})[k]).map(k=>DUTY_INFO[k][0])].filter(Boolean);
@@ -344,7 +331,7 @@ PAGES.staffview={name:"Faculty and staff",icon:"staff",mod:"staff",title:"Facult
     if(S.role==="principal")h=h.replace(/(<div class="subtabs"[^>]*>[\s\S]*?)(<\/div>)/,`$1<button type="button" role="tab" data-ui="sftab:v21duty" aria-selected="${t==="v21duty"}">Faculty duties</button>$2`);
     if(t!=="v21duty")return h;
     const tabsOnly=(h.match(/^<div class="subtabs"[\s\S]*?<\/div>/)||[""])[0];
-    return tabsOnly+`${note("Duties add screens to a faculty's own login","Class in-charge: attendance, fee reminders, class circular, parent meetings. Timetable in-charge: timetable and substitution. Observer: classroom observation.","teal")}
+    return tabsOnly+`${note("Duties add screens to a faculty's own login","Class in-charge: attendance, fee reminders, class circular, parent meetings. Timetable in-charge: timetable and substitution. Observer: chooses a staff member, scores them and sends it to the principal.","teal")}
       ${table(["Faculty","Subjects","Class in-charge of","Timetable in-charge","Observer"],TEACHERS.map(t=>`<tr><td><b>${esc(t.n)}</b><div class="sub mono">${t.id}</div></td><td class="sub">${t.subs.join(", ")}</td>
         <td><select aria-label="Class in-charge of" data-chg="dutyCt" data-id="${t.id}">${opts([["","—"],...CLASSES.map(c=>[c,c+(STAFF.find(x=>x.ct===c&&x.id!==t.id)?" (taken)":"")])],t.ct||"")}</select></td>
         ${["tt","obs"].map(k=>`<td><input type="checkbox" aria-label="${DUTY_INFO[k][0]}" data-chg="dutySet" data-id="${t.id}" data-k="${k}"${(t.duties||{})[k]?" checked":""}></td>`).join("")}</tr>`),980)}`;

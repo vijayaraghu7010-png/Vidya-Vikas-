@@ -20,6 +20,10 @@ const {payBase,payRow,lopFor,daysIn,PAY_EDITS}=require("../public/js/payroll.js"
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const isObj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 
+/* timetable in-charge range: UKG–8 or 9–12 */
+const ttSeniorCls=c=>{const g=String(c||"").split("-")[0];return g!=="UKG"&&+g>=9;};
+const ttScope=(tokens,c)=>ttSeniorCls(c)?tokens.has("tts"):tokens.has("ttj");
+const ttRefuse=tokens=>"You are the timetable in-charge of "+(tokens.has("ttj")?"UKG to Class 8":"Classes 9 to 12")+" only.";
 /* ---------------- who is this ---------------- */
 function roleTokens(sess,MEM){
   const t=new Set(["any",sess.role]);
@@ -30,6 +34,8 @@ function roleTokens(sess,MEM){
     if(me.ct)t.add("ci");
     if((me.subs||[]).includes("Physical Education"))t.add("pet");
     const d=me.duties||{};["tt","et","obs"].forEach(k=>{if(d[k])t.add(k);});
+    /* timetable in-charge: UKG–8 (ttj) or 9–12 (tts); the old "tt" means both */
+    if(d.ttj||d.tts)t.add("tt");if(d.tt||d.ttj)t.add("ttj");if(d.tt||d.tts)t.add("tts");
     /* v67: the Exam work duty does what the exam cell login did */
     if(d.ew)t.add("exam");
     /* v59: a teacher given the Admission duty by the admin works the admission desk too */
@@ -354,7 +360,7 @@ function adminGuard(name,{ops,before,after,MEM,next}){
           if(["principal","admin"].includes(c.b.okey))return "The principal's and admin's roles can't be changed here.";
           if(!OFFICE_KEYS.includes(c.a.okey))return "That office role doesn't exist.";
         }
-        if(c.a.duties!=null&&(typeof c.a.duties!=="object"||Array.isArray(c.a.duties)||Object.keys(c.a.duties).some(k=>!["tt","et","obs","adm","ew"].includes(k))))return "Unknown duty for "+c.a.n+".";
+        if(c.a.duties!=null&&(typeof c.a.duties!=="object"||Array.isArray(c.a.duties)||Object.keys(c.a.duties).some(k=>!["tt","ttj","tts","et","obs","adm","ew"].includes(k))))return "Unknown duty for "+c.a.n+".";
       }
       if(name==="TEACHERS")return ctCheck(after,MEM,next);
       return null;}
@@ -815,7 +821,15 @@ function guard(name,ctx){
       }
       return null;
     }
-    case "ASSIGN":return P||tokens.has("tt")?null:"Only the timetable in-charge changes who teaches a class.";
+    case "ASSIGN":{if(P)return null;if(!tokens.has("tt"))return "Only the timetable in-charge changes who teaches a class.";
+      for(const k of new Set([...Object.keys(before||{}),...Object.keys(after||{})]))if(!same((before||{})[k],(after||{})[k])&&!ttScope(tokens,k.split("|")[0]))return ttRefuse(tokens);
+      return null;}
+    case "GRID":{if(P)return null;
+      for(const c of new Set([...Object.keys(before||{}),...Object.keys(after||{})]))if(!same((before||{})[c],(after||{})[c])&&!ttScope(tokens,c))return ttRefuse(tokens);
+      return null;}
+    case "SUBS":{if(P)return null;
+      for(const k of new Set([...Object.keys(before||{}),...Object.keys(after||{})]))if(!same((before||{})[k],(after||{})[k])&&!ttScope(tokens,k.split("|")[0]))return ttRefuse(tokens);
+      return null;}
     case "PREV_PAPERS":{
       if(P)return null;
       const keys=new Set([...Object.keys(before||{}),...Object.keys(after||{})]);
@@ -844,13 +858,17 @@ function guard(name,ctx){
     }
     case "OBSERVATIONS":{
       if(P)return null;
+      const AREAS=["plan","delivery","mgmt","engage","aids","assess"];
       for(const c of changed(before,after)){
-        if(!c.b||!c.a)return "Only the principal assigns observations.";
-        if(c.b.observer===uid&&tokens.has("obs")){
-          const keep=["id","faculty","observer","cls","period","date","assignedBy"];
-          if(keep.some(k=>!same(c.a[k],c.b[k]))||c.a.status!=="submitted")return "Submit the form for your own assignment.";
-          continue;
-        }
+        /* an observer (extra duty) chooses a staff member, scores them and submits; it can't be changed afterwards */
+        if(!c.b&&c.a&&tokens.has("obs")){const o=c.a;
+          if(o.observer!==uid)return "Submit the observation under your own name.";
+          if(o.faculty===uid||!MEM.TEACHERS.some(t=>t.id===o.faculty))return "Choose another staff member to observe.";
+          if(o.status!=="submitted"||o.ack||!/^\d{4}-\d{2}-\d{2}$/.test(o.date||""))return "Submit the observation with its date.";
+          if(!o.scores||typeof o.scores!=="object"||Object.keys(o.scores).length!==AREAS.length||AREAS.some(k=>![1,2,3,4,5].includes(o.scores[k])))return "Score every area from 1 to 5.";
+          if(typeof o.remarks!=="string"||!o.remarks.trim()||o.remarks.length>800)return "Add remarks (up to 800 letters).";
+          continue;}
+        if(!c.b||!c.a)return "Only an observer submits observations.";
         if(c.b.faculty===uid){const x=clone(c.a);x.ack=c.b.ack;if(same(x,c.b))continue;}
         return "You can only acknowledge your own observation.";
       }
@@ -862,6 +880,7 @@ function guard(name,ctx){
       for(const c of changed(before,after)){
         if(!P&&((c.b&&c.b.cls!==me.ct)||(c.a&&c.a.cls!==me.ct)))return "You can manage parent meetings only for your own class.";
         if(!c.a){
+          if(!P&&c.b&&!c.b.of)return "Only the principal can delete a parent meeting.";
           if(Object.keys((c.b&&c.b.marks)||{}).length)return "A meeting with marked attendance can't be deleted.";
           if(Object.values(after).some(m=>m&&m.of===c.id))return "Delete its follow-up meetings first.";
           continue;}
@@ -871,7 +890,9 @@ function guard(name,ctx){
         if(!DATE.test(m.date||""))return "Choose the meeting date.";
         if(typeof m.title!=="string"||!m.title.trim()||m.title.length>80)return "Give the meeting a name (up to 80 letters).";
         if(c.b&&(old.cls!==m.cls||(old.of||null)!==(m.of||null)))return "A meeting's class can't be changed.";
+        if(!P&&!c.b&&!m.of)return "Only the principal creates parent meetings.";
         if(!P&&!c.b&&m.by!==uid)return "Create the meeting under your own name.";
+        if(!P&&c.b&&!m.of&&(old.title!==m.title||old.date!==m.date||(old.mt||null)!==(m.mt||null)))return "Only the principal can change a parent meeting.";
         const inCls=new Set(MEM.STUDENTS.filter(s=>s.cls===m.cls).map(s=>s.id));
         let ok;
         if(m.of){const r=after[m.of];

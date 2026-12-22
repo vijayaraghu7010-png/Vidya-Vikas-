@@ -147,13 +147,19 @@ const MENUS={
   parent:[["",["phome","patt","phw","presult","pexamtt","pfees","pbus","pnotices","pptm","ppickup","pchat"]]],
   student:[["",["shome","stime","sexamtt","shw","sresult","slib","snotices"]]]
 };
+/* timetable in-charge comes in two kinds: UKG to 8 (ttj) and 9 to 12 (tts); the old single "tt" means both */
+const ttSenior=c=>{const g=String(c||"").split("-")[0];return g!=="UKG"&&+g>=9;};
+const ttScopeOf=u=>{const d=(u&&u.duties)||{};return {j:!!(d.tt||d.ttj),s:!!(d.tt||d.tts)};};
+const ttHas=u=>{const x=ttScopeOf(u);return x.j||x.s;};
+const ttOK=(u,c)=>{const x=ttScopeOf(u);return ttSenior(c)?x.s:x.j;};
+const ttLabel=u=>{const x=ttScopeOf(u);return x.j&&x.s?"Timetable in-charge · UKG–12":x.j?"Timetable in-charge · UKG–8":x.s?"Timetable in-charge · 9–12":"";};
 /* every faculty gets the base menu; duties given by the principal add screens */
 function teacherMenu(u){
   /* a P.E.T sees only the P.E. tools (and their class, if they are a class teacher) */
   if((u.subs||[]).length&&u.subs.every(s=>s==="Physical Education")){const m=[["P.E.T",["petdash","petwin","petach","petod"]]];if(u.ct)m.push(["Class in-charge · "+u.ct,["tattend","tclass","tfees","tccirc","tptm"]]);return m;}
   const d=u.duties||{},m=[["My work",["tday","tsched","thomework","tmarks","tqpaper","tsyllabus","ttimetable","texamtt","tobs","tworks","tcirc","tleave","thelp"]]];
   if(u.ct)m.push(["Class in-charge · "+u.ct,["tattend","tclass","tfees","tccirc","tptm"]]);
-  if(d.tt)m.push(["Timetable in-charge",["timetable","substitution"]]);
+  if(ttHas(u))m.push([ttLabel(u),["timetable","substitution"]]);
   if(d.obs)m.push(["Observer",["tobserve"]]);
   return m;
 }
@@ -171,11 +177,11 @@ const OFFICE_ROLES={
 };
 function roleKey(){return S.role==="office"?S.okey:S.role;}
 const isDirector=()=>S.role==="director";
-const duty=k=>S.role==="teacher"&&!!(S.user.duties||{})[k];
+const duty=k=>S.role==="teacher"&&(k==="tt"?ttHas(S.user):!!(S.user.duties||{})[k]);
 function roleLabel(){
   if(!S.role)return "";
   if(S.role==="director")return "Director";
-  if(S.role==="teacher"){const d=S.user.duties||{},x=[S.user.ct?"Class in-charge":"",d.tt?"Timetable in-charge":"",d.obs?"Observer":""].filter(Boolean);return "Faculty"+(x.length?" · "+x.join(", "):"");}
+  if(S.role==="teacher"){const d=S.user.duties||{},x=[S.user.ct?"Class in-charge":"",ttLabel(S.user),d.obs?"Observer":""].filter(Boolean);return "Faculty"+(x.length?" · "+x.join(", "):"");}
   if(S.role==="office")return OFFICE_ROLES[S.okey].t;
   if(S.role==="student")return S.parent?"Parent":"Student";
   return "Principal";
@@ -193,7 +199,7 @@ const can=what=>{
 /* director: everything is view only. Only these actions are allowed. */
 /* forms the director may submit (v50: tasks for the principal) */
 const DIR_FORMS=new Set();
-const READ_ACTS=new Set(["theme","logout","mnav","closeModal","print","noop","csv","pdf","receipt","openReport","certShow","payslip","pickKid","boardSet","obsView","qpView","ettView","whView","owView","mailView","csvVouchers","csvMess","dirCsv","circView","pwOpen","openPay"]);
+const READ_ACTS=new Set(["theme","logout","mnav","closeModal","print","noop","csv","pdf","receipt","openReport","certShow","payslip","pickKid","boardSet","obsView","qpView","ettView","whView","owView","mailView","csvVouchers","csvMess","dirCsv","circView","pwOpen","openPay","photoRemove"]);
 
 /* =========================== login =========================== */
 /* Passwords are checked on the server. These demo values are only shown as hints on the login screen. */
@@ -217,7 +223,7 @@ const logoImg=(cls="")=>`<img class="logo-img ${cls}" src="${SCHOOL.logo}" alt="
 function gate(){
   if(PORTAL)S.loginTab=PORTAL;else if(["examcell","admin"].includes(S.loginTab))S.loginTab="principal";
   const k=S.loginTab,L=LOGIN[k];
-  const dutyTxt=t=>[t.ct?"class in-charge "+t.ct:"",t.duties&&t.duties.tt?"timetable in-charge":"",t.duties&&t.duties.obs?"observer":""].filter(Boolean).join(", ");
+  const dutyTxt=t=>[t.ct?"class in-charge "+t.ct:"",ttLabel(t).toLowerCase(),t.duties&&t.duties.obs?"observer":""].filter(Boolean).join(", ");
   const demo=k==="director"
     ?`<div>Username <code>director</code> · password <code>${PASS.director}</code>. Sees everything and gives the final approval.</div><div class="row"><button type="button" class="btn sm" data-fill="director">Fill in</button></div>`
     :k==="principal"
@@ -282,7 +288,7 @@ function shell(){
     <aside class="rail">
       <div class="mark">${logoImg()}<div><b>${esc(SCHOOL.short)}</b><span>${esc(roleLabel())}</span></div></div>
       <button class="mmenu" data-act="mnav" aria-expanded="${!!S.navOpen}" aria-label="${S.navOpen?"Close menu":"Open menu"}">${S.navOpen?"✕":"☰"}</button>
-      <div class="who" data-go="profile" role="button" tabindex="0" title="My profile">${meAv(who.n,"av")}<div style="min-width:0"><b>${esc(who.n)}</b><small>${esc(who.r)}</small></div></div>
+      <div class="who" data-go="profile" role="button" tabindex="0" title="My profile"><span class="av-wrap">${meAv(who.n,"av")}${myPhoto()?"":`<span class="av-cam" aria-hidden="true">${CAM_SVG}</span>`}</span><div style="min-width:0"><b>${esc(who.n)}</b><small>${esc(who.r)}</small></div></div>
       <span class="mtheme">${themeBtn()}</span>
       <button class="mprof" data-go="profile" aria-label="My profile"${S.page==="profile"?' aria-current="page"':""}>${meAv(who.n,"mpi")}</button>
       <div class="mnavhd"><b>All pages</b><span class="sub">${all.length} pages for ${esc(roleLabel().toLowerCase())}</span></div>
@@ -350,7 +356,7 @@ function signIn(res,quiet){
   if(res.role==="student")S.child=res.user.id;
   S.page=menu()[0][1][0];
   if(!quiet)audit("Logged in","Staff only");
-  render();queueFlush();
+  render();queueFlush();loadAvatar();
   if(!quiet)toast("Welcome, "+(S.parent?res.user.father:res.user.n||res.user.name));
 }
 function loginError(m){const el=$("#loginErr");if(el){el.textContent=m;el.hidden=!m;}}
@@ -502,8 +508,11 @@ function myPhoto(){
   return PHOTOS[k];
 }
 const PHOTOS={};
-/* 17 Dec 2026: profile photo upload removed from every portal */
-const canPhoto=()=>false;
+/* 22 Dec 2026: profile photo is back, kept on the server (/api/avatar) so it shows on every device; this browser keeps a copy */
+const canPhoto=()=>!!S.user;
+async function loadAvatar(){if(!S.user)return;const k=photoKey();
+  try{const r=await apiCall("GET","/api/avatar");if(!S.user||photoKey()!==k)return;const v=r&&r.data||null;
+    if(v!==myPhoto()){PHOTOS[k]=v;try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(e){}render(true);}}catch(e){}}
 function meAv(name,cls){const p=myPhoto();return p?`<img class="${cls} hasimg" src="${p}" alt="">`:`<span class="${cls}">${ini(name)}</span>`;}
 ACT.photoPick=(d,el)=>{
   const f=el.files&&el.files[0];el.value="";
@@ -512,18 +521,18 @@ ACT.photoPick=(d,el)=>{
   if(f.size>15*1024*1024){toast("That photo is over 15 MB. Choose a smaller one.");return;}
   const url=URL.createObjectURL(f),img=new Image();
   img.onload=()=>{
-    const s=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement("canvas");c.width=c.height=320;
-    c.getContext("2d").drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,320,320);
+    const s=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement("canvas");c.width=c.height=256;
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,256,256);g.drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,256,256);
     URL.revokeObjectURL(url);
-    const data=c.toDataURL("image/jpeg",.85),k=photoKey();PHOTOS[k]=data;
-    let saved=true;try{localStorage.setItem(k,data);}catch(e){saved=false;}
-    audit("Changed profile photo",S.role==="student"?"Family":"Staff only");render(true);
-    toast(saved?"Photo updated":"Photo updated for this visit (browser storage is full)");
+    let data=c.toDataURL("image/jpeg",.82);if(data.length>110000)data=c.toDataURL("image/jpeg",.6);
+    const k=photoKey();toast("Uploading photo…");
+    apiCall("POST","/api/avatar",{data}).then(()=>{PHOTOS[k]=data;try{localStorage.setItem(k,data);}catch(e){}render(true);toast("Photo updated · it shows on all your devices");})
+      .catch(e=>toast((e&&e.message)||"Couldn't upload the photo. Check the connection and try again."));
   };
   img.onerror=()=>{URL.revokeObjectURL(url);toast("Couldn't read that photo. Try a JPG or PNG.");};
   img.src=url;
 };
-ACT.photoRemove=()=>{const k=photoKey();PHOTOS[k]=null;try{localStorage.removeItem(k);}catch(e){}render(true);toast("Photo removed");};
+ACT.photoRemove=()=>{const k=photoKey();apiCall("POST","/api/avatar/remove",{}).then(()=>{PHOTOS[k]=null;try{localStorage.removeItem(k);}catch(e){}render(true);toast("Photo removed");}).catch(e=>toast((e&&e.message)||"Couldn't remove the photo. Try again."));};
 function photoBlock(name){
   const p=myPhoto();
   if(!canPhoto())return `<div class="bigav-wrap">${meAv(name,"bigav")}</div>`;

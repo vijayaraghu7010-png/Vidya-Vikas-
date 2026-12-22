@@ -203,6 +203,7 @@ PAGES.substitution={name:"Substitution",icon:"swap",mod:"teaching",title:"Substi
     const away=Object.keys(STAFF_TODAY).filter(id=>STAFF_TODAY[id].state!=="Late");
     const rows=[];
     away.forEach(id=>{const sl=teacherSlots(id)[TODAY.day];Object.keys(sl).forEach(p=>{const {cls,sub}=sl[p];
+      if(S.role==="teacher"&&typeof ttOK==="function"&&!ttOK(S.user,cls))return;
       const free=freeTeachers(p);const cur=SUBS[cls+"|"+p];
       rows.push(`<tr><td><b>${p}</b> <span class="sub">${PTIME[p]}</span></td><td>${cl(cls)}</td><td>${sub}</td><td>${tname(id)}<div class="sub">${STAFF_TODAY[id].why}</div></td>
         <td>${cur?`${pill(tname(cur),"ok")}${SUBS_AUTO.has(cls+"|"+p)?` <span class="sub">auto-filled</span>`:""}`:`<select aria-label="Cover teacher" id="cv-${cls}-${p}">${opts(free.map(t=>[t.id,`${t.n} · ${t.load} periods today`]))}</select>`}</td>
@@ -219,7 +220,7 @@ function freeTeachers(p){
 }
 ACT.assign=d=>{const el=document.getElementById(`cv-${d.cls}-${d.p}`);if(!el||!el.value){toast("No free teacher in this period");return;}SUBS[d.cls+"|"+d.p]=el.value;if(rule("cover"))message(tname(el.value),`Cover ${cl(d.cls)} in period ${d.p}`,"App","cover");audit(`Assigned ${tname(el.value)} to cover ${d.cls} period ${d.p}`,"Staff only");toast(tname(el.value)+" told by app");render(true);};
 ACT.unassign=d=>{delete SUBS[d.k];SUBS_AUTO.delete(d.k);render(true);};
-ACT.autoFill=()=>{let n=0;Object.keys(STAFF_TODAY).filter(id=>STAFF_TODAY[id].state!=="Late").forEach(id=>{const sl=teacherSlots(id)[TODAY.day];Object.keys(sl).forEach(p=>{const k=sl[p].cls+"|"+p;if(SUBS[k])return;const f=freeTeachers(p)[0];if(f){SUBS[k]=f.id;SUBS_AUTO.add(k);n++;if(rule("cover"))message(f.n,`Cover ${cl(sl[p].cls)} in period ${p}`,"App","cover");}});});audit("Auto-filled "+n+" cover periods","Staff only");toast(n?n+" periods covered and teachers told":"Everything is already covered");render(true);};
+ACT.autoFill=()=>{let n=0;Object.keys(STAFF_TODAY).filter(id=>STAFF_TODAY[id].state!=="Late").forEach(id=>{const sl=teacherSlots(id)[TODAY.day];Object.keys(sl).forEach(p=>{const k=sl[p].cls+"|"+p;if(SUBS[k])return;if(S.role==="teacher"&&typeof ttOK==="function"&&!ttOK(S.user,sl[p].cls))return;const f=freeTeachers(p)[0];if(f){SUBS[k]=f.id;SUBS_AUTO.add(k);n++;if(rule("cover"))message(f.n,`Cover ${cl(sl[p].cls)} in period ${p}`,"App","cover");}});});audit("Auto-filled "+n+" cover periods","Staff only");toast(n?n+" periods covered and teachers told":"Everything is already covered");render(true);};
 
 /* ---------------- syllabus tracker ---------------- */
 PAGES.syllabus={name:"Syllabus tracker",icon:"book",mod:"teaching",title:"Syllabus tracker",sub:"Chapters finished in each class. The head can see if a class is falling behind.",

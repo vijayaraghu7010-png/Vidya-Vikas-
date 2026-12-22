@@ -122,13 +122,16 @@ const SIG=()=>(typeof SIGNS!=="undefined"&&SIGNS.principal)||null;
 const sigSrc=()=>{const s=SIG();return s?(typeof s==="string"?s:s.img||s.data||s.src||""):"";};
 if(PAGES.circulars){const ov=PAGES.circulars.view;PAGES.circulars.view=function(){let h=ov.apply(this,arguments);
   if(isP()&&tab("cirtab","sent")==="new"){
-    const box=sigSrc()?`<div class="field full pv-sign"><label class="checks"><input type="checkbox" name="sign" checked> Publish with my digital signature</label><img src="${esc(sigSrc())}" alt="Your signature"></div>`
+    const box=sigSrc()?`<div class="field full pv-sign"><span class="flabel">Your digital signature is added to this circular</span><img src="${esc(sigSrc())}" alt="Your signature"></div>`
       :`<div class="field full">${note("No signature yet","Add your digital signature in Settings → Digital signature to sign circulars.","amber")}</div>`;
     h=h.replace(/(<div class="field"><button class="btn primary">Send circular<\/button><\/div><\/form>)/,box+"$1");}
   return signBadges(h);};}
 if(FORM.circSend){const old=FORM.circSend;FORM.circSend=async function(d,f){const n0=NOTICES[0];await old.apply(this,arguments);
-  const n=NOTICES[0];if(n&&n!==n0&&d.sign&&sigSrc()&&isP()){n.sign={n:S.user.n,role:"Principal",at:stamp()};audit("Signed circular "+n.title,"Open");save();}};}
-const signBadges=h=>{NOTICES.filter(n=>n.sign).forEach(n=>{["b","strong"].forEach(tg=>{const t=`<${tg}>${esc(n.title)}</${tg}>`;if(h.includes(t))h=h.split(t).join(`${t} <button type="button" class="pv-signed" data-act="pvCirc" data-id="${esc(n.id)}">✓ Signed by the principal · view</button>`);});});return h;};
+  const n=NOTICES[0];if(n&&n!==n0&&sigSrc()&&isP()){n.sign={n:S.user.n,role:"Principal",at:stamp()};audit("Signed circular "+n.title,"Open");save();}};}
+/* every notice the principal sends (Messages → Send a notice) carries the signature too */
+if(FORM.notice){const old=FORM.notice;FORM.notice=function(d,f){const n0=NOTICES[0],r=old.apply(this,arguments);
+  const n=NOTICES[0];if(n&&n!==n0&&sigSrc()&&isP()){n.sign={n:S.user.n,role:"Principal",at:stamp()};save();}return r;};}
+const signBadges=h=>{const img=sigSrc();NOTICES.filter(n=>n.sign).forEach(n=>{["b","strong"].forEach(tg=>{const t=`<${tg}>${esc(n.title)}</${tg}>`;if(h.includes(t))h=h.split(t).join(`${t} <button type="button" class="pv-signed" data-act="pvCirc" data-id="${esc(n.id)}">${img?`<img src="${esc(img)}" alt="" class="pv-signimg">`:"✓"} Signed by the principal · view</button>`);});});return h;};
 ["tcirc","tccirc","pnotices","snotices","messages"].forEach(p=>{if(PAGES[p]){const ov=PAGES[p].view;PAGES[p].view=function(){return signBadges(ov.apply(this,arguments));};}});
 const circHTML=n=>`<article class="pv-letter"><header>${typeof logoImg==="function"?logoImg("pv-logo"):""}<div><b>${esc(SCHOOL.name)}</b><span>Circular · ${esc(n.date||"")}</span></div></header>
   <h2>${esc(n.title)}</h2><p class="pv-to">To: ${esc(n.aud||"")}</p><div class="pv-body">${esc(n.body||"").replace(/\n/g,"<br>")}</div>
@@ -164,6 +167,18 @@ if(PAGES.tcirc){const ov=PAGES.tcirc.view;PAGES.tcirc.view=function(){const h=ov
   const mine=NOTICES.filter(n=>n.kind==="meeting"&&(n.to||[]).includes(id)&&!["All staff","All faculty"].includes(n.aud));
   if(!mine.length)return h;
   return block("Meetings you are invited to",mine.map(n=>card(`<span class="tag">${esc(n.tag)}</span> <b>${esc(n.title)}</b><p style="margin:6px 0;white-space:pre-line">${esc(n.body)}</p><span class="sub">${esc(n.date)} · ${esc(n.by)}</span>`)).join(""))+h;};}
+/* a parent meeting scheduled here gives each chosen class its attendance checklist (PTM_ATT); only the principal creates them */
+function syncPtm(m,cancel){if(typeof PTM_ATT!=="object"||m.kind!=="parent")return;
+  const want=cancel?[]:(m.aud||[]).includes("all")?CLASSES.slice():(m.aud||[]).filter(c=>CLASSES.includes(c));
+  const L=Object.values(PTM_ATT).filter(x=>x&&!x.of&&x.mt===m.id),fresh=x=>!Object.keys(x.marks||{}).length&&!Object.values(PTM_ATT).some(f=>f&&f.of===x.id);
+  const clash=(c,id)=>Object.values(PTM_ATT).some(o=>o&&!o.of&&o.cls===c&&o.date===m.date&&o.id!==id);
+  L.forEach(x=>{if(!want.includes(x.cls)){if(fresh(x))delete PTM_ATT[x.id];return;}
+    x.title=m.title.slice(0,80);if(x.date!==m.date&&!Object.keys(x.marks||{}).length&&!clash(x.cls,x.id))x.date=m.date;});
+  want.forEach((c,i)=>{if(L.some(x=>x.cls===c&&PTM_ATT[x.id]))return;
+    const ex=Object.values(PTM_ATT).find(o=>o&&!o.of&&o.cls===c&&o.date===m.date);if(ex){if(!ex.mt)ex.mt=m.id;return;}
+    const id="PM"+Date.now().toString(36).toUpperCase()+i.toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
+    PTM_ATT[id]={id,cls:c,title:m.title.slice(0,80),date:m.date,of:null,by:(S.user&&S.user.id)||"principal",byN:(S.user&&S.user.n)||"Principal",at:new Date().toISOString(),marks:{},closed:{},mt:m.id};});
+}
 PAGES.pmeet={name:"Meetings",icon:"cal",mod:"core",title:"Meetings",sub:"Schedule staff meetings and parent meetings. Everyone invited is told in the app, and staff by email.",
   view(){
     if(!isHead())return note("Principal only","Meetings are scheduled by the principal.","red");
@@ -195,7 +210,7 @@ function meetForm(){const m=S.ui.pmEdit?MEETINGS.find(x=>x.id===S.ui.pmEdit):nul
       <details class="pv-pick"${sel.size?" open":""}><summary>Or choose staff by name${sel.size?" ("+sel.size+")":""}</summary><div class="pv-pl">${staffList.map(s=>`<label><input type="checkbox" name="s_${s.id}"${sel.has(s.id)?" checked":""}> ${esc(s.n)} <small>${esc((s.subs||[]).join(", ")||(OFFICE_ROLES[s.okey]||{}).t||"")}</small></label>`).join("")}</div></details>`
       :`<div class="checks"><label><input type="checkbox" name="c_all"${A.includes("all")?" checked":""}> All parents</label></div><div class="pv-pl pv-cls">${CLASSES.slice().sort(byNum).map(c=>`<label><input type="checkbox" name="c_${c}"${A.includes(c)?" checked":""}> ${esc(c)}</label>`).join("")}</div>`}</div>
     <div class="field full"><label for="mf-i">Instructions (optional)</label><textarea id="mf-i" name="instr" rows="3" maxlength="800" placeholder="${k==="staff"?"e.g. Bring your class result analysis.":"e.g. Please bring the report card. Meet the class teacher first."}">${esc(m?m.instr:"")}</textarea></div>
-    <p class="sub full">${k==="staff"?"Everyone invited sees it under Circulars and gets an email.":"Parents of the chosen classes see it in their notices."}${sigSrc()?" It carries your digital signature.":""}</p>
+    <p class="sub full">${k==="staff"?"Everyone invited sees it under Circulars and gets an email.":"Parents of the chosen classes see it in their notices. Each class teacher gets the attendance checklist for it."}${sigSrc()?" It carries your digital signature.":""}</p>
     <div class="field full asc-btns">${m?`<button type="button" class="btn" data-act="pvMeetBack">Cancel changes</button>`:""}<button class="btn primary">${m?"Save and tell everyone":"Schedule and notify"}</button></div></form>`,"sheet");}
 FORM.pvMeetSave=d=>{if(!isP())return;const m0=d.id?MEETINGS.find(x=>x.id===d.id):null,kind=m0?m0.kind:(d.kind||"staff");
   const title=String(d.title||"").trim();if(!title){toast("Give the meeting a title");return;}
@@ -205,14 +220,14 @@ FORM.pvMeetSave=d=>{if(!isP())return;const m0=d.id?MEETINGS.find(x=>x.id===d.id)
   else{aud=d.c_all?["all"]:CLASSES.filter(c=>d["c_"+c]);}
   if(!aud.length){toast("Choose who attends");return;}
   const rec={kind,title,date:d.date,from:d.from,to:d.to||"",venue:String(d.venue||"").trim(),aud,staff,instr:String(d.instr||"").trim()};
-  if(m0){Object.assign(m0,rec,{edited:stamp()});notifyMeeting(m0,"change");audit("Changed the meeting "+title,"Staff only");toast("Saved · everyone invited is told");}
-  else{const m={id:"MT"+Date.now().toString(36).toUpperCase(),...rec,status:"scheduled",by:S.user.n,at:stamp()};MEETINGS.push(m);notifyMeeting(m,"new");audit("Scheduled "+(kind==="staff"?"staff":"parent")+" meeting "+title+" on "+d.date,"Staff only");toast("Meeting scheduled · invitations sent");}
+  if(m0){Object.assign(m0,rec,{edited:stamp()});syncPtm(m0);notifyMeeting(m0,"change");audit("Changed the meeting "+title,"Staff only");toast("Saved · everyone invited is told");}
+  else{const m={id:"MT"+Date.now().toString(36).toUpperCase(),...rec,status:"scheduled",by:S.user.n,at:stamp()};MEETINGS.push(m);syncPtm(m);notifyMeeting(m,"new");audit("Scheduled "+(kind==="staff"?"staff":"parent")+" meeting "+title+" on "+d.date,"Staff only");toast("Meeting scheduled · invitations sent");}
   S.ui.pmEdit=null;S.ui.pmK=null;S.ui.pmT="up";save();};
 ACT.pvMeetEdit=d=>{S.ui.pmEdit=d.id;S.ui.pmT="new";render(true);};
 ACT.pvMeetBack=()=>{S.ui.pmEdit=null;S.ui.pmT="up";render(true);};
 ACT.pvMeetCancel=d=>{const m=MEETINGS.find(x=>x.id===d.id);if(!m)return;openModal(()=>modalFrame("Cancel this meeting?",`<p><b>${esc(m.title)}</b> · ${esc(when(m))}</p><p class="sub">Everyone invited is told that it is cancelled.</p>`,
   {actions:`<button class="btn danger" data-act="pvMeetCancelYes" data-id="${m.id}">Cancel the meeting</button><button class="btn" data-act="closeModal">Keep it</button>`}));};
-ACT.pvMeetCancelYes=d=>{if(!isP())return;const m=MEETINGS.find(x=>x.id===d.id);if(!m)return;m.status="cancelled";notifyMeeting(m,"cancel");audit("Cancelled the meeting "+m.title,"Staff only");closeModal();toast("Cancelled · everyone invited is told");save();};
+ACT.pvMeetCancelYes=d=>{if(!isP())return;const m=MEETINGS.find(x=>x.id===d.id);if(!m)return;m.status="cancelled";syncPtm(m,true);notifyMeeting(m,"cancel");audit("Cancelled the meeting "+m.title,"Staff only");closeModal();toast("Cancelled · everyone invited is told");save();};
 ACT.pvMeetDone=d=>{const m=MEETINGS.find(x=>x.id===d.id);if(!m)return;openModal(()=>modalFrame("Mark as held",`<form data-form="pvMeetDoneSave" class="formgrid"><input type="hidden" name="id" value="${m.id}">
   <div class="field full"><label for="md-n">Notes or decisions (optional)</label><textarea id="md-n" name="minutes" rows="4" maxlength="1500"></textarea></div>
   <div class="field full asc-btns"><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn primary">Save</button></div></form>`));};

@@ -200,7 +200,7 @@ ACT.adImpGo=()=>{if(!ADM()||!IMP.rows)return;const ok=IMP.rows.filter(r=>!r.err)
 PAGES.adstaff={name:"Staff and roles",icon:"staff",mod:"core",title:"Staff and roles",sub:"Add staff, give them their role, subjects and duties, and keep their details up to date.",
   view(){
     const qq=String(tab("adsQ","")).toLowerCase().trim(),kind=tab("adsK","all"),miss=!!S.ui.adsMiss;
-    const DU=t=>{const d=t.duties||{};return [d.ew&&"Exam work",d.adm&&"Admission desk",d.tt&&"Timetable",d.obs&&"Observer"].filter(Boolean);};
+    const DU=t=>{const d=t.duties||{};return [d.ew&&"Exam work",d.adm&&"Admission desk",ttLabel(t).replace("Timetable in-charge","Timetable"),d.obs&&"Observer"].filter(Boolean);};
     const all=[...TEACHERS.filter(t=>!t.left).map(t=>({...t,_k:"teacher",_r:(t.subs||[]).join(", ")||"Faculty",_ct:t.ct||"",_du:DU(t)})),...OFFICE.map(o=>({...o,_k:"office",_r:o.okey==="principal"?"Principal":o.okey==="exam"?"Old exam cell login (closed)":(OFFICE_ROLES[o.okey]||{t:"Office"}).t,_ct:"",_du:[]}))];
     const cnt={all:all.length,teacher:all.filter(t=>t._k==="teacher").length,office:all.filter(t=>t._k==="office").length},nMiss=all.filter(t=>staffIssues(t).length).length;
     const list=all.filter(t=>(kind==="all"||t._k===kind)&&(!qq||(t.n+" "+t.id+" "+(t.phone||"")+" "+(t.email||"")+" "+t._r+" "+t._du.join(" ")).toLowerCase().includes(qq))&&(!miss||staffIssues(t).length)).sort((a,b)=>a.n.localeCompare(b.n));

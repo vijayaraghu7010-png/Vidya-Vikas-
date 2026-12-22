@@ -4532,3 +4532,23 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 /* v87b: messages show above the notification card; the website's install pop-up never covers it */
 body .toast{z-index:260}
 .vv-pn-sheet~.vv-install,.vv-install:has(~.vv-pn-sheet){display:none}
+
+/* principal's signature inside the 'Signed by the principal' badge */
+.pv-signed{display:inline-flex;align-items:center;gap:6px}
+.pv-signimg{height:20px;max-width:70px;object-fit:contain;background:#fff;border-radius:4px;padding:1px 3px}
+
+/* v88 maintenance screen (shown instead of the login page) */
+.mt-gate{background:var(--sheet)}
+.mt-card{max-width:440px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;padding:36px 28px;background:var(--card,#fff);border:1px solid var(--line,#e5e5e5);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.mt-card .mt-logo{height:56px;width:auto}
+.mt-ico{font-size:44px;line-height:1}
+.mt-card h1{font-size:24px;margin:0}
+.mt-msg{font-size:16px;line-height:1.5;margin:0;white-space:pre-line}
+
+/* profile photo: small camera badge on the menu avatar until a photo is added */
+.av-wrap{position:relative;flex:none;display:inline-block}
+.av-wrap .av-cam{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#FFF4D8;border:1.5px solid var(--bg);display:grid;place-items:center}
+.av-wrap .av-cam .ic-cam{width:9px;height:9px}
+.bigav-wrap .cam{cursor:pointer}
+.profhero label.btn{display:inline-flex;flex-direction:row;align-items:center;gap:6px;cursor:pointer}
+.profhero label.btn .ic-cam{width:15px;height:15px}
