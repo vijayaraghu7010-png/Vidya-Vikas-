@@ -1,0 +1,33 @@
+/* Vidyaa Vikas school app: a full-screen Trusted Web Activity that opens the ERP.
+   The app's version is in ../public/app/version.json (the ERP shows "Update available" when it is newer).
+   Signing: the school key is kept OUTSIDE this folder; give its path and password in environment variables
+   VV_KEYSTORE and VV_KEY_PASSWORD when building (see android/README.md). */
+plugins { id "com.android.application" }
+def ver = new groovy.json.JsonSlurper().parse(file("../../public/app/version.json")).version
+def site = "https://vidyaa-vikas-vercel-demo.vercel.app"
+android {
+    namespace "com.vidyaavikas.app"
+    compileSdk 35
+    buildToolsVersion "35.0.0"
+    defaultConfig {
+        applicationId "com.vidyaavikas.app"
+        minSdk 24
+        targetSdk 35
+        versionName ver
+        versionCode ver.tokenize(".").collect { it as int }.inject(0) { a, b -> a * 100 + b }
+        manifestPlaceholders = [host: site.replaceFirst("https://", ""), launchUrl: site + "/?apk=" + ver]
+        resValue "string", "app_name", "Vidyaa Vikas"
+        resValue "string", "asset_statements", "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"" + site + "\\\"}}]"
+    }
+    signingConfigs {
+        school {
+            storeFile System.getenv("VV_KEYSTORE") ? file(System.getenv("VV_KEYSTORE")) : null
+            storePassword System.getenv("VV_KEY_PASSWORD")
+            keyAlias "vidyaavikas"
+            keyPassword System.getenv("VV_KEY_PASSWORD")
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.school } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0" }

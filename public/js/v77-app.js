@@ -14,14 +14,17 @@ if(standalone())document.documentElement.classList.add("in-app");
 const hidden=()=>{try{return localStorage.getItem("vv-install-hide")===String(new Date().toDateString());}catch(e){return false;}};
 function chip(){
   let c=document.getElementById("vv-install");
-  const want=!standalone()&&!hidden()&&(deferred||ios);
+  /* v87: Android phones get the real app (Get the app page); other devices install from the browser */
+  const android=/android/i.test(navigator.userAgent);
+  const want=!standalone()&&!/^android-app:/.test(document.referrer||"")&&!hidden()&&(deferred||ios||android);
   if(!want){if(c)c.remove();return;}
   if(c)return;
   c=document.createElement("div");c.id="vv-install";c.className="vv-install";c.setAttribute("role","region");c.setAttribute("aria-label","Install the app");
-  c.innerHTML=`<img src="/img/app-192.png" alt="" width="34" height="34"><div><b>Vidyaa Vikas app</b><small>${ios?"Add it to your home screen":"Install it on this device"}</small></div><button type="button" class="btn primary sm" id="vv-install-go">Install</button><button type="button" class="vv-install-x" id="vv-install-x" aria-label="Not now">✕</button>`;
+  c.innerHTML=`<img src="/img/app-192.png" alt="" width="34" height="34"><div><b>Vidyaa Vikas app</b><small>${ios?"Add it to your home screen":android?"School alerts on your phone":"Install it on this device"}</small></div><button type="button" class="btn primary sm" id="vv-install-go">${android?"Get the app":"Install"}</button><button type="button" class="vv-install-x" id="vv-install-x" aria-label="Not now">✕</button>`;
   document.body.appendChild(c);
   c.querySelector("#vv-install-x").onclick=()=>{try{localStorage.setItem("vv-install-hide",new Date().toDateString());}catch(e){}c.remove();};
   c.querySelector("#vv-install-go").onclick=async()=>{
+    if(android){location.href="/get-app.html";return;}
     if(deferred){deferred.prompt();const r=await deferred.userChoice.catch(()=>null);deferred=null;c.remove();if(r&&r.outcome==="accepted"&&typeof toast==="function")toast("Installing the Vidyaa Vikas app…");return;}
     if(ios)showIos();
   };

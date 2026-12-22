@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.vidyaavikas.app",
+    "sha256_cert_fingerprints": ["A5:5E:E5:6F:93:F8:5D:DF:CE:9F:EF:D8:B3:3B:E5:30:F1:02:E1:68:AA:35:3A:6C:01:E8:91:B0:88:C7:FE:60"]
+  }
+}]

@@ -7,7 +7,7 @@
    - principal and admin: "Send notification" page (who gets it, which page opens, phone preview, history,
      automatic switches)
    - "Get the app" for everyone (/get-app.html: Android app download, iPhone steps, QR code for the notice board)
-   - the Android app opens the site with ?app=<version>; when a newer app is out it shows "Update available" */
+   - the Android app opens the site with ?apk=<version>; when a newer app is out it shows "Update available" */
 (function(){
 const supported=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1");
 const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true||/^android-app:/.test(document.referrer||"")||!!sessionStorage.getItem("vv-apk");
@@ -36,8 +36,8 @@ function openKey(key){
 }
 try{const q=new URLSearchParams(location.search);
   if(q.get("go"))pending=q.get("go").slice(0,20);
-  if(q.get("app")){sessionStorage.setItem("vv-apk",q.get("app").slice(0,20));}
-  if(q.get("go")||q.get("app")){q.delete("go");q.delete("app");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash);}
+  if(q.get("apk")){sessionStorage.setItem("vv-apk",q.get("apk").slice(0,20));}
+  if(q.get("go")||q.get("apk")){q.delete("go");q.delete("apk");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash);}
 }catch(e){}
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{
   const k=e.data&&e.data.vvgo;if(!k)return;
