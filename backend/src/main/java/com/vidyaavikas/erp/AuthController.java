@@ -21,8 +21,10 @@ public class AuthController {
     @PostMapping("/api/login")
     public void login(HttpServletRequest req, HttpServletResponse res) {
         String ip = Api.ip(req);
-        if (auth.tooMany(ip)) throw Api.err(429, "Too many wrong tries. Wait 10 minutes and try again.");
         ObjectNode b = Api.body(req, 4096);
+        /* wrong tries are counted per address AND login name: behind a proxy many people share one address */
+        String failKey = ip + "|" + J.s(b, "tab") + ":" + J.clip(J.s(b, "user").trim().toLowerCase(), 40);
+        if (auth.tooMany(failKey)) throw Api.err(429, "Too many wrong tries. Wait 10 minutes and try again.");
         Auth.Found u = auth.findUser(J.s(b, "tab"), J.s(b, "user"));
         String pw = J.s(b, "password");
         if (u != null && u.noPortal()) throw Api.err(403, "This portal has been removed. Ask the admin.");
@@ -45,11 +47,11 @@ public class AuthController {
             throw Api.err(403, "This login is locked. Ask the school office.");
         }
         if (!ok) {
-            auth.failed(ip);
+            auth.failed(failKey);
             hist.add(null, "failed", "Login", "Wrong ID or password for " + J.clip(J.s(b, "user"), 40) + " (" + J.s(b, "tab") + " tab)", null, ip, who);
             throw Api.err(401, "wrong");
         }
-        auth.clearFails(ip);
+        auth.clearFails(failKey);
         long t = System.currentTimeMillis();
         Sess sess = auth.newSession(u, parent);
         hist.add(sess, "login", "Login", "Logged in", null, ip);

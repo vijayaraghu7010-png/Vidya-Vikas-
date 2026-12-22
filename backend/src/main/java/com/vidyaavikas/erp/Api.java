@@ -71,5 +71,12 @@ public final class Api {
         } catch (IOException e) { throw new HttpError(400, "Bad request."); }
     }
 
-    public static String ip(HttpServletRequest req) { String a = req.getRemoteAddr(); return a == null ? "?" : a; }
+    /** the visitor's address; in the cloud (behind Render's proxy) the last X-Forwarded-For entry, which the proxy itself adds and a browser can't fake */
+    public static String ip(HttpServletRequest req) {
+        if (AppEnv.MULTI) {
+            String f = req.getHeader("x-forwarded-for");
+            if (f != null && !f.isBlank()) { String[] p = f.split(","); String last = p[p.length - 1].trim(); if (!last.isEmpty()) return J.clip(last, 64); }
+        }
+        String a = req.getRemoteAddr(); return a == null ? "?" : a;
+    }
 }
