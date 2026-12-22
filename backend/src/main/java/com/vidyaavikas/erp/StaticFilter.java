@@ -24,7 +24,7 @@ public class StaticFilter extends OncePerRequestFilter {
         Map.entry(".html", "text/html; charset=utf-8"), Map.entry(".js", "text/javascript; charset=utf-8"),
         Map.entry(".css", "text/css; charset=utf-8"), Map.entry(".png", "image/png"), Map.entry(".webp", "image/webp"),
         Map.entry(".jpg", "image/jpeg"), Map.entry(".svg", "image/svg+xml"), Map.entry(".ico", "image/x-icon"),
-        Map.entry(".json", "application/json"), Map.entry(".webmanifest", "application/manifest+json"),
+        Map.entry(".json", "application/json"), Map.entry(".apk", "application/vnd.android.package-archive"), Map.entry(".webmanifest", "application/manifest+json"),
         Map.entry(".mjs", "text/javascript; charset=utf-8"));
 
     @Override

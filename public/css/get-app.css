@@ -1,0 +1,31 @@
+/* v87 · Get the app page */
+:root{--g:#1f5f4a;--ink:#1d2621;--mut:#5d6b63;--line:#dfe6e1;--bg:#f6f8f6}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.ga{max-width:560px;margin:0 auto;padding:24px 16px calc(32px + env(safe-area-inset-bottom))}
+.ga-top{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+.ga-top img{border-radius:16px;flex:none}
+h1{font-size:1.45rem;margin:0}
+.ga-top p{margin:2px 0 0;color:var(--mut)}
+.ga-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0}
+h2{font-size:1.1rem;margin:0 0 10px}
+ol{margin:10px 0 0;padding-left:20px}
+li{margin:6px 0}
+.ga-btn{display:block;width:100%;text-align:center;background:var(--g);color:#fff;text-decoration:none;font-weight:600;border:0;border-radius:12px;padding:14px;font-size:1rem;cursor:pointer}
+.ga-btn[hidden]{display:none}
+.ga-ghost{background:#fff;color:var(--g);border:1.5px solid var(--g);margin-top:12px}
+.ga-small{color:var(--mut);font-size:.9rem;margin:8px 0 0}
+.ga-link{background:none;border:0;color:var(--g);font:inherit;text-decoration:underline;padding:0;cursor:pointer}
+.ga-qr{text-align:center}
+#qr{width:220px;height:220px;margin:6px auto}
+#qr svg{width:100%;height:100%}
+.ga-url{font-weight:600;word-break:break-all;margin:6px 0 0}
+.ga-foot{text-align:center;margin-top:18px}
+.ga-foot a{color:var(--g)}
+@media print{
+  body{background:#fff}
+  .ga-card{border:0;padding:0}
+  #android .ga-btn,#apk-info,#pwa-line,#print,.ga-foot{display:none!important}
+  .ga-qr{page-break-before:avoid}
+  #qr{width:300px;height:300px}
+}

@@ -27,7 +27,10 @@ public class SyncController {
     private final Views views;
     private final Bin bin;
     private final Mailer mail;
-    public SyncController(Store st, History hist, Views views, Bin bin, Mailer mail) { this.st = st; this.hist = hist; this.views = views; this.bin = bin; this.mail = mail; }
+    private final Push push;
+    /** records whose changes can become phone notifications (v87) */
+    static final java.util.Set<String> PUSH_WATCH = java.util.Set.of("MSG_LOG", "APPROVALS", "APPLICATIONS", "ENQUIRIES", "ADM_REQ", "EXAM_TT", "TEACHERS", "ROUTES");
+    public SyncController(Store st, History hist, Views views, Bin bin, Mailer mail, Push push) { this.st = st; this.hist = hist; this.views = views; this.bin = bin; this.mail = mail; this.push = push; }
 
     /** question papers first, approvals last (they look at purchases made in the same save) */
     static double rank(String n) { return switch (n) { case "SECTIONS" -> -2; case "QPAPERS" -> -1; case "APPROVALS" -> 1; case "TODAY_REG_AN" -> 0.5; default -> 0; }; }
@@ -83,8 +86,11 @@ public class SyncController {
             JsonNode data = r.get("data"), before = r.get("before"), counts = r.get("counts");
             for (String n : names) bin.toBin(sess, n, J.parse(before.get(n).stringValue()), J.parse(data.get(n).stringValue()));
             LinkedHashSet<String> all = new LinkedHashSet<>(names); all.addAll(extra);
+            java.util.Map<String, JsonNode> pushBefore = new java.util.HashMap<>(), pushAfter = new java.util.HashMap<>();
+            for (String n : all) if (PUSH_WATCH.contains(n)) { pushBefore.put(n, st.mem.get(n)); pushAfter.put(n, J.parse(data.get(n).stringValue())); }
             for (String n : all) st.mem.put(n, J.parse(data.get(n).stringValue()));
             st.save(all, false);
+            if (!pushAfter.isEmpty()) push.afterSave(sess, pushBefore, pushAfter);
             touched.addAll(all);
             if (all.contains("EMAILS")) mail.flushSoon();
             /* history line: what this person said they did (audit lines), and what changed */

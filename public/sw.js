@@ -1,7 +1,7 @@
 /* v77 · Vidyaa Vikas app: service worker (21 Dec 2026)
    Makes the ERP installable and opens quickly. School data (/api) is never cached: it always comes from the server.
    Pages, styles, scripts and pictures: the newest copy from the server, or the saved copy when there is no connection. */
-const CACHE="vv-app-v3";
+const CACHE="vv-app-v4";
 const SHELL=["/","/index.html","/manifest.webmanifest","/img/logo.png","/img/app-192.png","/img/favicon.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
@@ -23,4 +23,20 @@ self.addEventListener("fetch",e=>{
     slow.then(m=>fin(m));
   }));
   e.waitUntil(net.catch(()=>{}));
+});
+
+/* v87 · phone notifications (22 Dec 2026): show what the school server sends, even when the app is closed;
+   a tap opens the app on the right page (attendance, results, circular...) */
+self.addEventListener("push",e=>{
+  let d={};try{d=e.data?e.data.json():{};}catch(x){d={title:"Vidyaa Vikas",body:e.data?e.data.text():""};}
+  e.waitUntil(self.registration.showNotification(d.title||"Vidyaa Vikas",{body:d.body||"",icon:"/img/app-192.png",badge:"/img/app-badge.png",tag:d.tag||undefined,data:{go:d.go||"home"},vibrate:[120,60,120]}));
+});
+self.addEventListener("notificationclick",e=>{
+  e.notification.close();
+  const go=(e.notification.data&&e.notification.data.go)||"home";
+  e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(cs=>{
+    const c=cs.find(w=>new URL(w.url).origin===location.origin);
+    if(c){c.postMessage({vvgo:go});return c.focus();}
+    return self.clients.openWindow("/?go="+encodeURIComponent(go));
+  }));
 });

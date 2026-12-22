@@ -27,7 +27,8 @@ public class VoiceController {
     private final Store st;
     private final History hist;
     private long lastClean = 0;
-    public VoiceController(Store st, History hist) { this.st = st; this.hist = hist; }
+    private final Push push;
+    public VoiceController(Store st, History hist, Push push) { this.st = st; this.hist = hist; this.push = push; }
 
     static void staff(Sess s) { if (s.family()) throw Api.err(403, "Voice notes are for school staff only."); }
 
@@ -99,6 +100,7 @@ public class VoiceController {
         long at = System.currentTimeMillis();
         st.db.update("INSERT INTO voice(id,at,from_uid,to_uid,dur,type,size,data,heard) VALUES(?,?,?,?,?,?,?,?,NULL)", id, at, me, to, dur, type, data.length, data);
         hist.add(sess, "change", "Voice notes", "Sent a voice note to " + nameOf(to) + " (" + Math.round(dur) + " s)", null, Api.ip(req));
+        push.voice(me, nameOf(me), to);
         ObjectNode item = J.o("id", id, "at", at, "from", me, "to", to);
         item.put("dur", dur); item.putNull("heard");
         Api.ok(res, J.o("item", item));
