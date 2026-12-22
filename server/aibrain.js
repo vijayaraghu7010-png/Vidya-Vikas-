@@ -7,7 +7,6 @@
      groq       Groq                 GROQ_API_KEY       or groq.key
      cerebras   Cerebras             CEREBRAS_API_KEY   or cerebras.key
      openrouter OpenRouter (free)    OPENROUTER_API_KEY or openrouter.key
-     mistral    Mistral              MISTRAL_API_KEY    or mistral.key
    Keys may also be typed in by the admin (kept in this computer's database, never sent to browsers).
    Key files sit in the project folder and are kept out of git (.gitignore: *.key).
 
@@ -29,11 +28,10 @@ const SVC={
     guess:["gpt-oss-120b","llama-3.3-70b"],avoid:/embed|vision|guard/i},
   openrouter:{name:"OpenRouter (free models)",kind:"openai",env:"OPENROUTER_API_KEY",file:"openrouter.key",rpm:16,par:3,base:"https://openrouter.ai/api/v1",
     prefer:[/llama-3\.3-70b.*:free$/,/deepseek-chat.*:free$/,/qwen.*(72b|235b|instruct).*:free$/,/gemma-3-27b.*:free$/,/mistral-small.*:free$/,/:free$/],
-    guess:["meta-llama/llama-3.3-70b-instruct:free"],avoid:/vision|embed|-vl|image/i,freeOnly:true},
-  mistral:{name:"Mistral",kind:"openai",env:"MISTRAL_API_KEY",file:"mistral.key",rpm:30,par:4,base:"https://api.mistral.ai/v1",
-    prefer:[/^mistral-small-latest$/,/^open-mistral-nemo$/,/^mistral-medium-latest$/,/^ministral-8b-latest$/],
-    guess:["mistral-small-latest"],avoid:/embed|moderation|ocr|codestral|pixtral|voxtral/i}};
-const ORDER=["groq","cerebras","gemini","mistral","openrouter"];   /* fastest first when all are free */
+    guess:["meta-llama/llama-3.3-70b-instruct:free"],avoid:/vision|embed|-vl|image/i,freeOnly:true}};
+/* Free services only (22 Dec 2026, user: "remove the paid ai api, make only free ones"): Mistral removed,
+   because its models are paid outside a trial plan. Every service left has a free plan that needs no card. */
+const ORDER=["groq","cerebras","gemini","openrouter"];   /* fastest first when all are free */
 
 let META=null;   /* {get(k),set(k,v)}: the server's own settings table, for keys typed in by the admin */
 const ST={};ORDER.forEach(id=>{ST[id]={inflight:0,sent:[],restUntil:0,fails:0,ok:0,last:"",lastAt:0,ms:0,models:null,modelsAt:0,noJson:{}};});

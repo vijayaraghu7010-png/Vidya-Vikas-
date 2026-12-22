@@ -6,11 +6,10 @@
 (function(){
 const ADM=()=>S.role==="office"&&S.okey==="admin";
 const HELP={
-  gemini:["aistudio.google.com/apikey","Sign in with a Google account → Create API key."],
+  gemini:["aistudio.google.com/apikey","Sign in with a Google account → Create API key. Do not turn on billing: it stays free."],
   groq:["console.groq.com/keys","Sign up free → API Keys → Create API Key. Very fast."],
   cerebras:["cloud.cerebras.ai","Sign up free → API Keys → copy the key. Very fast."],
-  openrouter:["openrouter.ai/keys","Sign up free → Keys → Create Key. Only its free models are used."],
-  mistral:["console.mistral.ai/api-keys","Sign up free (Experiment plan) → API Keys → Create new key."]};
+  openrouter:["openrouter.ai/keys","Sign up free → Keys → Create Key. Only its free models are used."]};
 const W={list:null,host:"",busy:{},msg:{}};
 async function load(){try{const j=await apiCall("GET","/api/admin/writers");W.list=j.list;W.host=j.host;}catch(e){W.err=e.message;}render(true);}
 const ago=t=>{if(!t)return "";const s=Math.round((Date.now()-t)/1000);return s<60?s+" s ago":s<3600?Math.round(s/60)+" min ago":Math.round(s/3600)+" h ago";};
@@ -31,7 +30,7 @@ PAGES.adwriters={name:"Paper writing",icon:"doc",mod:"core",title:"Paper writing
           <button class="btn primary"${W.busy[x.id]?" disabled":""}>${W.busy[x.id]?"Checking…":"Save"}</button>
           ${x.hasKey?`<button type="button" class="btn" data-act="wrTest" data-id="${x.id}"${W.busy[x.id]?" disabled":""}>Test</button>${x.keyFrom==="typed in"?`<button type="button" class="btn" data-act="wrDel" data-id="${x.id}">Remove</button>`:""}`:""}
         </form></section>`;}).join("");
-    return head+(W.host==="vercel"?note("Online demo","On the online demo, keys typed here are lost when the server restarts. Add them in the hosting settings instead (GEMINI_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, OPENROUTER_API_KEY, MISTRAL_API_KEY).","amber"):"")+`<div class="wr-grid">${cards}</div>`;
+    return head+(W.host==="vercel"?note("Online demo","On the online demo, keys typed here are lost when the server restarts. Add them in the hosting settings instead (GEMINI_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, OPENROUTER_API_KEY).","amber"):"")+`<div class="wr-grid">${cards}</div>`;
   }};
 FORM.wrSave=async d=>{if(!ADM())return;const key=String(d.key||"").trim();if(!key){toast("Paste the key first");return;}
   W.busy[d.id]=true;render(true);
