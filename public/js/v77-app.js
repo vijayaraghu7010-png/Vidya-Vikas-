@@ -16,7 +16,8 @@ function chip(){
   let c=document.getElementById("vv-install");
   /* v87: Android phones get the real app (Get the app page); other devices install from the browser */
   const android=/android/i.test(navigator.userAgent);
-  const want=!standalone()&&!/^android-app:/.test(document.referrer||"")&&!hidden()&&(deferred||ios||android);
+  let inApk=false;try{inApk=!!sessionStorage.getItem("vv-apk")||/[?&]apk=/.test(location.search);}catch(e){}
+  const want=!standalone()&&!inApk&&!/^android-app:/.test(document.referrer||"")&&!hidden()&&(deferred||ios||android);
   if(!want){if(c)c.remove();return;}
   if(c)return;
   c=document.createElement("div");c.id="vv-install";c.className="vv-install";c.setAttribute("role","region");c.setAttribute("aria-label","Install the app");

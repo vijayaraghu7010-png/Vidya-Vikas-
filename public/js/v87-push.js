@@ -66,9 +66,11 @@ window.VVPUSH={
   async enable(){
     if(!supported())return VVPUSH.state();
     let p=Notification.permission;
-    if(p==="default")p=await Notification.requestPermission();
+    /* the phone's prompt; some phones never answer, so give up after 25 s instead of waiting for ever */
+    if(p==="default")p=await Promise.race([Notification.requestPermission(),new Promise(ok=>setTimeout(()=>ok("timeout"),25000))]);
     if(p!=="granted")return p;
-    await subscribe();return "granted";
+    await Promise.race([subscribe(),new Promise((ok,no)=>setTimeout(()=>no(new Error("The phone did not finish turning on notifications. Check the internet and try again.")),30000))]);
+    return "granted";
   }
 };
 /* every login on this phone: if allowed, the phone now belongs to this login; if not yet asked, ask */
@@ -88,6 +90,20 @@ async function afterLogin(){
   return old.apply(this,arguments);
 };}
 
+/* every "Turn on" button: shows it is working, then says what happened */
+async function turnOn(btn){
+  const label=btn?btn.textContent:"";
+  if(btn){btn.disabled=true;btn.textContent="Turning on…";}
+  let r;
+  try{r=await VVPUSH.enable();}catch(e){r="error";toast(e.message||"Could not turn on notifications");}
+  if(btn){btn.disabled=false;btn.textContent=label;}
+  if(r==="granted")toast("Notifications are on for this phone");
+  else if(r==="denied")toast("Notifications are blocked. Allow them in the phone's Settings for this app.");
+  else if(r==="default")toast("Notifications were not allowed. Tap the button again and choose Allow.");
+  else if(r==="timeout")toast("The phone did not show the question. Open Settings → Apps → Vidyaa Vikas → Notifications and turn them on.");
+  else if(r==="unsupported")toast("This browser cannot show notifications. Use the Vidyaa Vikas app or Chrome.");
+  return r;
+}
 function el(html){const d=document.createElement("div");d.innerHTML=html.trim();return d.firstChild;}
 function banner(p){
   if(document.getElementById("vv-pn"))return;
@@ -99,7 +115,7 @@ function banner(p){
     ${p==="default"?`<button type="button" class="btn primary sm" id="vv-pn-on">Turn on</button>`:p==="ios"?`<button type="button" class="btn sm" id="vv-pn-how">How</button>`:""}<button type="button" class="x" aria-label="Later" id="vv-pn-x">×</button></div>`);
   document.body.appendChild(b);
   b.querySelector("#vv-pn-x").onclick=()=>{try{localStorage.setItem("vv-pn-later",new Date().toDateString());}catch(e){}b.remove();};
-  const on=b.querySelector("#vv-pn-on");if(on)on.onclick=async()=>{on.disabled=true;const r=await VVPUSH.enable().catch(e=>{toast(e.message||"Could not turn on notifications");return "error";});b.remove();if(r==="granted")toast("Notifications are on for this phone");else if(r==="denied")banner("denied");};
+  const on=b.querySelector("#vv-pn-on");if(on)on.onclick=async()=>{const r=await turnOn(on);if(r==="granted")b.remove();else if(r==="denied"){b.remove();banner("denied");}};
   const how=b.querySelector("#vv-pn-how");if(how)how.onclick=()=>{b.remove();showGetApp();};
 }
 /* inside the installed app notifications are required: a full-screen card until they are on */
@@ -115,10 +131,12 @@ function sheet(p){
     ${blocked?`<button type="button" class="linkbtn" id="vv-pn-skip">Continue for now</button>`:""}
   </div></div>`);
   document.body.appendChild(d);
-  d.querySelector("#vv-pn-go").onclick=async()=>{
-    const r=await VVPUSH.enable().catch(e=>{toast(e.message||"Could not turn on notifications");return "error";});
-    if(r==="granted"){d.remove();toast("Notifications are on");}
-    else if(r==="denied"){d.remove();sheet("denied");}
+  const goBtn=d.querySelector("#vv-pn-go");
+  goBtn.onclick=async()=>{
+    const r=await turnOn(goBtn);
+    if(r==="granted")d.remove();
+    else if(r==="denied"&&!blocked){d.remove();sheet("denied");}
+    else if(r==="timeout"||r==="error"||r==="unsupported"){if(!d.querySelector("#vv-pn-skip")){const sk=el(`<button type="button" class="linkbtn" id="vv-pn-skip">Continue for now</button>`);d.querySelector(".vv-pn-box").appendChild(sk);sk.onclick=()=>d.remove();}}
   };
   const sk=d.querySelector("#vv-pn-skip");if(sk)sk.onclick=()=>d.remove();
 }
@@ -215,7 +233,7 @@ FORM.psSend=async d=>{
   return ov.apply(this,arguments)+block("App and notifications",card(`<div class="rows"><div><span>Notifications</span><b>${txt}</b></div></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${st==="default"||st==="denied"?`<button type="button" class="btn primary sm" data-act="pnOn">Turn on notifications</button>`:""}${st==="granted"?`<button type="button" class="btn sm" data-act="pnTest">Send me a test</button>`:""}<a class="btn sm" href="/get-app.html">Get the app</a></div>`));
 };}
-ACT.pnOn=async()=>{const r=await VVPUSH.enable().catch(e=>{toast(e.message||"Could not turn on");return "";});if(r==="granted")toast("Notifications are on");else if(r==="denied")toast("Blocked: allow notifications in this phone's settings");render(true);};
+ACT.pnOn=async(d,btn)=>{await turnOn(btn&&btn.tagName==="BUTTON"?btn:null);render(true);};
 ACT.pnTest=async()=>{try{await subscribe();const r=await apiCall("POST","/api/push/test");toast(r.n?"Test sent. It arrives in a few seconds.":"This phone is not registered yet");}catch(e){toast(e.message||"Not sent");}};
 ["pnOn","pnTest"].forEach(a=>READ_ACTS.add(a));
 })();

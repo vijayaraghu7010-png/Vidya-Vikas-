@@ -31,6 +31,9 @@
                 <data android:scheme="https" android:host="${host}" />
             </intent-filter>
         </activity>
+        <!-- Android 13+: shows the phone's "Allow notifications?" prompt when the site asks (without it the button does nothing) -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity"
+            android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- notifications from the site appear as this app's own notifications -->
         <service android:name="com.google.androidbrowserhelper.trusted.DelegationService"
             android:enabled="true" android:exported="true">
