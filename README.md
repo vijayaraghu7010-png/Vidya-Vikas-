@@ -2,7 +2,7 @@
 
 A school ERP for Vidyaa Vikas: one shared record for the director, principal, faculty, office staff, parents and students. The server is Spring Boot (Java 21) with a SQLite file; the app itself is plain browser scripts.
 
-Live demo: https://vidyaa-vikas-erp.onrender.com (Render free plan: the first visit after 15 idle minutes takes about a minute to wake up). The old Node version stays at https://vidyaa-vikas-vercel-demo.vercel.app; both share one Upstash store.
+Live demo: https://vidyaa-vikas-erp.onrender.com (Render free plan: the first visit after 15 idle minutes takes about a minute to wake up). https://vidyaa-vikas-vercel-demo.vercel.app serves the same pages from Vercel and forwards every `/api` request to the Render server (a rewrite in the Vercel project's `vercel.json`), so both addresses use one Java server.
 
 ## Run it
 
