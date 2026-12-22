@@ -4532,6 +4532,15 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 /* v87b: messages show above the notification card; the website's install pop-up never covers it */
 body .toast{z-index:260}
 .vv-pn-sheet~.vv-install,.vv-install:has(~.vv-pn-sheet){display:none}
+/* v88: the admin's Later box for approved new faculty */
+.hf-vault{border:1px solid var(--line,#E3E6E1);border-radius:14px;background:var(--card,#fff);padding:14px 16px;margin:0 0 16px}
+.hf-vault-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:8px}
+.hf-vault-h b{font-size:15px}.hf-vault-h span{color:var(--muted,#6B7065);font-size:13px}
+.hf-vault-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line,#E3E6E1)}
+.hf-vault-row>div{display:flex;flex-direction:column;min-width:0}.hf-vault-row span,.hf-vault-row small{color:var(--muted,#6B7065);font-size:12.5px}
+@media (max-width:560px){.hf-vault-row{flex-direction:column;align-items:stretch}.hf-vault-row .btn{width:100%}}
+/* v88: the notifications strip and install pop-up wait while a pop-up is open (they covered its buttons) */
+body:has(#overlay>*) .vv-pn,body:has(#overlay>*) .vv-install{display:none}
 
 /* principal's signature inside the 'Signed by the principal' badge */
 .pv-signed{display:inline-flex;align-items:center;gap:6px}

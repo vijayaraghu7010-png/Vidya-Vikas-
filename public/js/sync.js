@@ -119,13 +119,20 @@ async function syncFlush(force){
     if(why.length){toast("Not saved: "+why[0]);render(true);}
     else if(differs&&!force)softRender();
   }catch(e){
-    if(e.status===0){if(!SYNC.offline){SYNC.offline=true;toast("No connection · your change will be saved when the server is back");render(true);}}
+    if(e.status===0||e.status>=500){if(!SYNC.offline){SYNC.offline=true;toast(e.status?"The school server is starting · your change is kept and saved in a moment":"No connection · your change will be saved when the server is back");render(true);}}
     else if(e.status!==401)toast("Not saved: "+e.message);
   }finally{
     SYNC.busy=false;
     if(SYNC.again){SYNC.again=false;queueFlush();}
   }
 }
+
+/* v88: wait until every change is on the server (true), or give up after a time (false: it is still kept and retried) */
+async function saveNow(ms){const end=Date.now()+(ms||60000);
+  while(Date.now()<end){await syncFlush();if(!SYNC.busy&&!dirtyNames().length)return true;await new Promise(r=>setTimeout(r,SYNC.offline?2500:300));}
+  return !dirtyNames().length;}
+/* v88: a change not yet on the server: warn before the page is closed or reloaded */
+addEventListener("beforeunload",e=>{if(S.role&&SYNC.ready&&dirtyNames().length){e.preventDefault();e.returnValue="";}});
 
 /* ---------- other people's changes ---------- */
 function softRender(){
@@ -150,7 +157,7 @@ async function pollOnce(){
       if(changed)softRender();
     }
     if(!dirty.size)SYNC.rev=r.rev;
-  }catch(e){if(e.status===0&&!SYNC.offline){SYNC.offline=true;render(true);}}
+  }catch(e){if((e.status===0||e.status>=500)&&!SYNC.offline){SYNC.offline=true;render(true);}}
   finally{SYNC.polling=false;}
 }
 /* v78: back online, or the app/tab is opened again: reconnect at once instead of waiting for the timer */

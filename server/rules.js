@@ -279,6 +279,15 @@ function adminGuard(name,{ops,before,after,MEM,next}){
     case "AUDIT":case "MSG_LOG":return onlyAppends(ops)?null:"Logs can only be added to.";
     case "SEQ":Object.keys(before).forEach(k=>{if(!(after[k]>=before[k]))after[k]=before[k];});return null;
     case "BOARDS":return null;
+    /* v88: the admin's "Later" vault: only the later mark on an approved new-faculty request that has no login yet */
+    case "APPROVALS":{
+      for(const c of changed(before,after)){
+        if(!c.a||!c.b)return "Requests are not added or removed here.";
+        if(!(c.b.type==="hire"&&c.b.status==="done"&&c.b.result==="Approved"&&!(c.b.data||{}).empId))return "The admin only keeps approved new faculty for later.";
+        for(const k of new Set([...Object.keys(c.b),...Object.keys(c.a)]))if(k!=="later"&&JSON.stringify(c.b[k])!==JSON.stringify(c.a[k]))return "The admin only keeps approved new faculty for later.";
+        const L=c.a.later;if(L!=null&&!(typeof L==="object"&&typeof L.at==="string"&&L.at.length<=40&&typeof L.by==="string"&&L.by.length<=40&&Object.keys(L).length<=2))return "Bad later mark.";
+      }
+      return null;}
     /* v82: the admin decides who moves up (the promotion itself is checked as the principal's, see server.js) */
     case "PROMO":{if(!after||typeof after!=="object")return "The promotion record is not right.";
       if(JSON.stringify(before.done||[])!==JSON.stringify(after.done||[]))return "Promote from the Student promotion page.";

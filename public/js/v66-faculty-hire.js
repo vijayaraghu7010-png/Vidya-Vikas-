@@ -62,9 +62,25 @@ function dirPop(){
 }
 ACT.hfGo=d=>{const L=forDir(),i=L.findIndex(a=>a.id===S.ui.hfCur),n=L[i+(+d.d)];if(n){S.ui.hfCur=n.id;render(true);}};
 const nextDir=()=>{const L=forDir();if(L.length){S.ui.hfCur=L[0].id;openModal(dirPop,{wide:true});}};
-ACT.hfYes=d=>{if(!isD())return;decide(d.id,true);setTimeout(nextDir,300);};
-ACT.hfNo=d=>{if(!isD())return;decide(d.id,false);setTimeout(nextDir,300);};
-ACT.hfLater=()=>{(isD()?forDir():forAdm()).forEach(a=>SEEN.add(a.id));closeModal();};
+/* v88: the decision is saved on the server before the next one opens (before, it could stay only on this screen
+   when the server was asleep, and came back after the page was opened again) */
+async function hfDecide(d,ok){if(!isD()||S.ui.hfSaving)return;
+  S.ui.hfSaving=true;decide(d.id,ok);SEEN.add(d.id);
+  document.querySelectorAll("#overlay .ar-btns .btn").forEach(b=>{b.disabled=true;});
+  const btn=document.querySelector(`#overlay [data-act="${ok?"hfYes":"hfNo"}"]`);if(btn)btn.textContent="Saving…";
+  const saved=await saveNow(90000);S.ui.hfSaving=false;
+  if(!saved){toast("Not saved yet: the school server is not answering. Keep this page open, it is tried again.");}
+  else toast(ok?"Approved and saved":"Rejected and saved");
+  closeModal();setTimeout(nextDir,200);}
+ACT.hfYes=d=>hfDecide(d,true);
+ACT.hfNo=d=>hfDecide(d,false);
+ACT.hfLater=()=>{if(isD()){forDir().forEach(a=>SEEN.add(a.id));closeModal();return;}
+  /* admin: keep it in the Later vault (saved, so it does not pop up again on any device) */
+  const a=APPROVALS.find(x=>x.id===S.ui.hfCur);
+  if(a&&isA()&&!a.later){a.later={at:new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}),by:String((S.user&&S.user.id)||"admin")};toast("Kept in Later · open it from the dashboard when ready");}
+  forAdm().forEach(x=>SEEN.add(x.id));closeModal();render(true);};
+ACT.hfUnlater=d=>{const a=APPROVALS.find(x=>x.id===d.id);if(a&&isA()){delete a.later;S.ui.hfCur=a.id;S.ui.hfDone=null;openModal(admPop,{wide:true});}};
+ACT.hfOpenOne=d=>{S.ui.hfCur=d.id;S.ui.hfDone=null;openModal(admPop,{wide:true});};
 /* the director's login allows only listed actions */
 ["hfGo","hfYes","hfNo","hfLater","hfOpenDir"].forEach(a=>{if(typeof READ_ACTS!=="undefined")READ_ACTS.add(a);});
 ACT.hfOpenDir=()=>{S.ui.hfCur=null;openModal(dirPop,{wide:true});};
@@ -78,7 +94,7 @@ function admPop(){
     <div class="rows"><div><span>Employee ID (username)</span><b class="mono">${esc(done.id)}</b></div><div><span>Password</span><b class="mono">${esc(done.pw)}</b></div><div><span>Login</span><b>Faculty tab on the school ERP</b></div></div>
     ${note("Give this to the teacher","Write the ID and password down or print this page now. The password is not shown again. The teacher can change it from My profile.","amber")}</div>`,
     {actions:`<div class="ar-btns"><button class="btn" data-act="print">Print</button><button class="btn primary" data-act="hfDoneOk">Done</button></div>`});
-  const L=forAdm();if(!L.length)return modalFrame("Nothing waiting",`<p>Every approved faculty member has an ID.</p>`,{actions:`<button class="btn primary" data-act="closeModal">Close</button>`});
+  const L=[...forAdm().filter(a=>!a.later),...forAdm().filter(a=>a.later)];if(!L.length)return modalFrame("Nothing waiting",`<p>Every approved faculty member has an ID.</p>`,{actions:`<button class="btn primary" data-act="closeModal">Close</button>`});
   let i=Math.max(0,L.findIndex(a=>a.id===S.ui.hfCur));const a=L[i],d=a.data||{};S.ui.hfCur=a.id;
   if(!S.ui.hfId||S.ui.hfFor!==a.id){S.ui.hfFor=a.id;S.ui.hfId=nextId();S.ui.hfPw=newPw();}
   const mine=new Set((d.subs||[]).map(x=>x.toLowerCase()));
@@ -100,7 +116,7 @@ function admPop(){
       ${F("phone","Phone","",' inputmode="tel" required maxlength="15"')}${F("email","Email","",' type="email" maxlength="80"')}
       ${F("addr","Address","",' maxlength="200"',true)}
       ${F("emName","Emergency contact name","")}${F("emPhone","Emergency contact phone","",' inputmode="tel" maxlength="15"')}
-      <div class="field full ar-btns"><button type="button" class="btn" data-act="hfLater">Later</button><button class="btn primary">Add the faculty and make the login</button></div>
+      <div class="field full ar-btns"><button type="button" class="btn" data-act="hfLater" title="Keep it in the Later box on the dashboard">Later</button><button class="btn primary">Add the faculty and make the login</button></div>
     </form></div>`,{sub:"The principal asked, the director approved. Fill in the rest to make the login."});
 }
 ACT.hfPwNew=()=>{const el=document.getElementById("hfa-pw");S.ui.hfPw=newPw();if(el)el.value=S.ui.hfPw;};
@@ -121,7 +137,7 @@ FORM.hfAdm=async(d,f)=>{if(!isA())return;
 
 /* ---------- pop-ups open by themselves ---------- */
 const SEEN=new Set();
-const want=()=>isD()?forDir():isA()?forAdm():[];
+const want=()=>isD()?forDir():isA()?forAdm().filter(a=>!a.later):[];
 {const r0=render;render=function(){const out=r0.apply(this,arguments);
   if((isD()||isA())&&!S.overlay&&!S.ui.hfBusy){const fresh=want().filter(a=>!SEEN.has(a.id));
     if(fresh.length){S.ui.hfBusy=true;setTimeout(()=>{S.ui.hfBusy=false;if(S.overlay)return;const f2=want().filter(a=>!SEEN.has(a.id));if(!f2.length)return;S.ui.hfCur=f2[0].id;openModal(isD()?dirPop:admPop,{wide:true});},250);}}
@@ -130,9 +146,12 @@ const want=()=>isD()?forDir():isA()?forAdm():[];
 
 /* banners so it can be opened again */
 const bannerD=()=>{const n=forDir().length;return n?`<div class="ar-banner"><div><b>${n} new faculty request${n>1?"s":""} waiting for your approval</b><span>Sent by the principal with the name, qualification and salary.</span></div><button class="btn primary" data-act="hfOpenDir">Review now</button></div>`:"";};
-const bannerA=()=>{const n=forAdm().length;return n?`<div class="ar-banner"><div><b>${n} approved faculty member${n>1?"s":""} waiting for details and a login</b><span>The director approved. Add the details, employee ID and password.</span></div><button class="btn primary" data-act="hfOpenAdm">Add details</button></div>`:"";};
+const vaultA=()=>{const L=forAdm().filter(a=>a.later);if(!L.length)return "";
+  return `<div class="hf-vault"><div class="hf-vault-h"><b>Later</b><span>${L.length} approved faculty member${L.length>1?"s":""} kept for later. Nothing is lost: add the details when ready.</span></div>
+  ${L.map(a=>{const d=a.data||{};return `<div class="hf-vault-row"><div><b>${esc(d.n||"")}</b><span>${esc(d.qual||"")}${(d.subs||[]).length?" · "+esc(d.subs.join(", ")):""} · ${money(d.basic)} a month</span><small>Approved by the director · kept ${esc(a.later.at||"")}</small></div><button class="btn sm primary" data-act="hfOpenOne" data-id="${a.id}">Add details</button></div>`;}).join("")}</div>`;};
+const bannerA=()=>{const n=forAdm().filter(a=>!a.later).length;return n?`<div class="ar-banner"><div><b>${n} approved faculty member${n>1?"s":""} waiting for details and a login</b><span>The director approved. Add the details, employee ID and password.</span></div><button class="btn primary" data-act="hfOpenAdm">Add details</button></div>`:"";};
 ACT.hfOpenAdm=()=>{S.ui.hfCur=null;S.ui.hfDone=null;openModal(admPop,{wide:true});};
 Object.keys(PAGES).forEach(id=>{const P=PAGES[id],v=P.view;if(typeof v!=="function")return;
   if(!["dirdash","dirapprovals","addash","adstaff","staff"].includes(id))return;
-  P.view=function(){const h=v.apply(this,arguments);return isD()&&["dirdash","dirapprovals","staff"].includes(id)?bannerD()+h:isA()&&["addash","adstaff"].includes(id)?bannerA()+h:h;};});
+  P.view=function(){const h=v.apply(this,arguments);return isD()&&["dirdash","dirapprovals","staff"].includes(id)?bannerD()+h:isA()&&["addash","adstaff"].includes(id)?bannerA()+vaultA()+h:h;};});
 })();
