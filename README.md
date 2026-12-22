@@ -57,7 +57,7 @@ Demo logins are shown on the login page.
 
 ## Hosting online
 
-Vercel runs only JavaScript, so the Java server goes on a host that runs Docker, e.g. Render (free web service): connect the GitHub repository, choose Docker (the `Dockerfile` is in the project folder) and set:
+Vercel runs only JavaScript, so the Java server goes on a host that runs Docker, e.g. Render (free web service). The current Render service is linked to the public repository without a GitHub connection, so it does not deploy by itself: after each push use **Manual Deploy → Deploy latest commit** in the Render dashboard. To set one up: connect the GitHub repository, choose Docker (the `Dockerfile` is in the project folder) and set:
 
 - `VV_SECRET`: a long random value, so login sessions are signed with a private key
 - `VV_MULTI=1` with `KV_REST_API_URL` and `KV_REST_API_TOKEN` (Upstash Redis, free plan): keeps the data in Redis, so nothing is lost when a free server restarts and several copies share one set of records
