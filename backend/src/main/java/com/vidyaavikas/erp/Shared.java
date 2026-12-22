@@ -153,8 +153,10 @@ public class Shared {
         if (cmds.isEmpty()) return;
         List<JsonNode> out = pipe(cmds);
         if (names != null) { long r = (long) J.n(out.get(0)); names.forEach(n -> st.rev.put(n, r)); st.revno = Math.max(st.revno, r); }
-        if (pi >= 0) pwRev = (long) J.n(out.get(pi));
-        if (mi >= 0) metaRev = (long) J.n(out.get(mi));
+        /* only once this copy has read the shared passwords and settings: a fresh copy that writes first must
+           still load everything the other copies saved (before, it skipped the load and lost phones, keys and logs) */
+        if (pi >= 0 && pwRev >= 0) pwRev = (long) J.n(out.get(pi));
+        if (mi >= 0 && metaRev >= 0) metaRev = (long) J.n(out.get(mi));
     }
 
     public synchronized void mark(Collection<String> names) { pending.addAll(names); }

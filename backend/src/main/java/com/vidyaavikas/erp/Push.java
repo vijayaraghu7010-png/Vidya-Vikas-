@@ -508,6 +508,9 @@ public class Push {
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     public void versionCheck() {
         try {
+            /* read the shared settings first (in the cloud this copy starts empty) */
+            Shared sh = st.shared;
+            if (sh != null) st.locked(sh::pull);
             JsonNode v = J.parse(java.nio.file.Files.readString(AppEnv.PUB.resolve("app").resolve("version.json")));
             String now = J.s(v, "version"), was = st.meta("push_appver");
             if (now.isEmpty() || now.equals(was)) return;
