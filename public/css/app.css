@@ -4444,3 +4444,53 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 .bd-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.bd-head b{display:block;font-family:var(--display);font-size:22px}
 .bd-tot{text-align:right}.bd-tot b{font-size:26px}.bd-tot span{font-size:12px;color:var(--muted)}
 .bd-subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:10px 0}.bd-subs div{display:flex;justify-content:space-between;gap:6px;padding:6px 9px;border-radius:8px;background:var(--bg2,rgba(0,0,0,.03));font-size:13px}
+
+/* ===== v85 · every page friendly on phones and laptops (22 Dec 2026) ===== */
+/* phones: tab rows and chip rows wrap onto a second line instead of hiding tabs off the side */
+@media (max-width:760px){
+  .subtabs{flex-wrap:wrap;overflow-x:visible}
+  .subtabs button{flex:1 1 auto;white-space:normal;text-align:center}
+  .dv-chips,.sy-chips{flex-wrap:wrap;overflow:visible}
+  /* two dropdowns side by side become one under the other, so their text is not cut */
+  .row>.field{flex:1 1 100%;min-width:0}
+  .row>.field select,.row>.field input{width:100%}
+  /* small print becomes readable (at least 11.5 px) */
+  .asx-by,.asx-foot,.asx-idband span,.asx-l,.asx-photo small,.asx-ring i,.asx-school>span,.asx-sign b,.asx-t small,.att-one small,.att-s-t small,.bars .lbl,.bars .target span,.cal .ev,.cal .hd,.cal .more,.chipc small,.daychips button small,.dc-sum span,.demo,.du-days small,.dv-date small,.dv-notes small,.ec-act .ec-need span,.ec-photo,.ec-pick .qpchip small,.ec-seat i,.flow li i,.gantt .weeks,.hx-pt,.inc-k small,.lp-st,.ltabs button,.mark span,.msg small,.op-sub small,.ow-col b,.ow-ext,.ow-steps li span,.ow-val,.pc-date,.pc-pers,.pc-ringv small,.pc-type,.pm-step small,.pp-cell small,.pp-date,.pp-day span,.pp-k,.pp-ring .l,.pt-n small,.pt-pv-h small,.pt-pv-p em,.qr,.rc-hd .logo,.ring small,.si-chip small,.si-low,.sx-log li span,.sx-mandot,.sylnext .flabel,.tag,.tl-kick,.tp-big small,.tp-cell small,.tp-crew small,.ttc small,.ttg .pl .sub,.v62-mon .pv-dep .pv-cnt span,.v62-mon .pv-kpis span,.v62-out,.vc-g,.vc-here,.vn-h,.vz-hk small,.vz-lx span,.vz-x span,body.prin .pc-type,table.hc-month td,table.hc-month td.hc-nm small,table.hc-month th,table.hc-month th small,table.hc-month.stack td{font-size:11.5px}
+}
+/* touch screens: buttons big enough for a finger (at least 36 px), small switches get a bigger touch area */
+@media (pointer:coarse),(max-width:760px){
+  .seg button,.segbtn,.linkbtn,.dv-link,.pc-bn,.pv-signed,.win-cwho,.btn.sm,.att-row button,button.p,button.a,button.l{min-height:36px}
+  .linkbtn,.dv-link{display:inline-flex;align-items:center}
+  .tswitch::before,.win-dot::before{content:"";position:absolute;inset:-10px -6px}
+  .win-dot{position:relative}
+}
+/* v85 · tablets, small laptops and small phones */
+.sy-chips{flex-wrap:wrap;overflow:visible}
+@media (min-width:761px){
+  /* bus timetable fits the screen instead of scrolling sideways */
+  .tp-row{min-width:0;grid-template-columns:minmax(110px,150px) repeat(5,minmax(0,1fr))}
+  .tp-row>*{min-width:0;overflow-wrap:anywhere}
+}
+@media (max-width:1180px){
+  .att-acts{flex-wrap:wrap}.att-acts .btn{white-space:normal;height:auto;min-height:46px}
+  .work .row,.ap-acts,.ec-act{flex-wrap:wrap}
+}
+@media (max-width:400px){
+  .daychips button{flex:1 1 0;min-width:0;padding-left:2px;padding-right:2px}
+  .ad-seg{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+  .ad-seg button,.segbtn{min-width:0;white-space:normal}
+}
+@media (max-width:1180px){
+  body.prin .sp-dec .pc-dec{flex-wrap:wrap}
+  body.prin .sp-dec .pc-dec>:first-child{flex:1 1 260px;min-width:0}
+  body.prin .sp-dec .pc-dec-a{flex-wrap:wrap;margin-left:auto}
+}
+@media (pointer:coarse),(max-width:760px){
+  .work button:not(.tswitch):not(.win-dot){min-height:36px}
+  .work p a,.work .note a,.linkish{display:inline-block;padding:8px 0}
+  .linkbtn{min-width:36px;justify-content:center}
+  .work input[type=checkbox],.work input[type=radio]{width:20px;height:20px}
+}
+@media (max-width:760px){
+  .work small,span.cnt{font-size:11.5px}
+}
