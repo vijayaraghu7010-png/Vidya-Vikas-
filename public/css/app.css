@@ -4552,3 +4552,4 @@ body .toast{z-index:260}
 .bigav-wrap .cam{cursor:pointer}
 .profhero label.btn{display:inline-flex;flex-direction:row;align-items:center;gap:6px;cursor:pointer}
 .profhero label.btn .ic-cam{width:15px;height:15px}
+.profhero .prof-rm{display:inline-block;margin-top:6px;font-size:13px;color:var(--red,#c0392b)}

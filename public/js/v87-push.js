@@ -15,7 +15,7 @@ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="
 
 /* ---------- which page a notification opens, for each kind of login ---------- */
 const GO={
-  parent:{home:"phome",att:"patt",hw:"phw",results:"presult",examtt:"pexamtt",notices:"pnotices",ptm:"pptm",fees:"pfees",bus:"pbus",leave:"phome"},
+  parent:{home:"phome",att:"patt",hw:"phw",results:"presult",examtt:"pexamtt",notices:"pnotices",ptm:"pnotices",fees:"pfees",bus:"pbus",leave:"phome"},
   student:{home:"shome",att:"shome",hw:"shw",results:"sresult",examtt:"sexamtt",notices:"snotices",timetable:"stime"},
   teacher:{home:"tday",att:"tattend",hw:"thomework",marks:"tmarks",examtt:"texamtt",work:"tworks",timetable:"ttimetable",leave:"tleave",notices:"tcirc",voice:"voice",obs:"tobs",approvals:"tleave"},
   principal:{home:"dash",att:"attendance",approvals:"approvals",admissions:"admissions",work:"otherworks",notices:"circulars",voice:"voice",examtt:"exams",results:"exams",timetable:"timetable",leave:"approvals"},

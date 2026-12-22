@@ -36,7 +36,6 @@ PAGES.tday={name:"My day",icon:"home",mod:"core",title:()=>"Good morning, "+me()
         ${regDue?`<div class="t-red"><span class="dot"></span><div class="grow"><b>Mark attendance for ${cl(me().ct)}</b><small>Parents of absent children are told the same morning</small></div><button class="btn sm primary" data-go="tattend">Mark now</button></div>`:me().ct?`<div class="t-green"><span class="dot"></span><div class="grow">Attendance for ${cl(me().ct)} marked at ${TODAY_REG[me().ct].at}</div></div>`:""}
         ${pending.map(([c,s])=>`<div class="t-orange"><span class="dot"></span><div class="grow">UT-2 ${s} marks for ${cl(c)}<small>closes ${EXAMS[2].deadline}</small></div><button class="btn sm" data-ui="tmp:${c}|${s}" data-act="goMarks">Enter</button></div>`).join("")}
         ${covers.map(p=>`<div class="t-purple"><span class="dot"></span><div class="grow">Cover ${cl(g[p].cls)} in period ${p}<small>${g[p].sub}, teacher away</small></div></div>`).join("")}
-        ${me().ct?`<div class="t-pink"><span class="dot"></span><div class="grow">Parent meetings ${PTM.date}<small>${PTM.slots.filter(s=>PTM.booked[me().id+"|"+s]).length} slots booked</small></div><button class="btn sm" data-go="tptm">See</button></div>`:""}
         ${APPROVALS.filter(a=>canAct(a)).map(a=>`<div class="t-purple"><span class="dot"></span><div class="grow">${esc(a.title)}<small>${apDetail(a)}</small></div><button class="btn sm" data-go="tclass">Open</button></div>`).join("")}
       </div>`))}
     </div>

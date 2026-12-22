@@ -30,7 +30,7 @@ const FEATURES=[
     ["ett","Exam timetable","Parents and students see the exam dates",["pexamtt","sexamtt"]],
     ["pfees","Fees in the parent app","Dues, receipts and online payment",["pfees"]],
     ["pbus","School bus in the parent app","Bus route, stop and where the bus is",["pbus"]],
-    ["pptm","Parent meetings","Booking a meeting with the teacher",["pptm","tptm"]],
+    ["pptm","Parent meetings","Parent meeting attendance for class teachers",["tptm"]],
     ["pchat","Chat with teacher","Messages between parents and teachers",["pchat"]],
     ["pick","Pickup and gate","Who may collect a child; the gate check",["ppickup","gate"]],
     ["notices","Notices and circulars","School notices and class circulars",["pnotices","snotices","circulars","tcirc","tccirc"]],

@@ -30,7 +30,6 @@ PAGES.phome={name:"Home",icon:"home",mod:"core",title:"Good morning, Parent",sub
         ${block("Today",table(["Period","Time","Subject","Teacher"],PIDS.map(p=>`<tr${p==="IV"&&st.cls==="5-B"?' style="background:var(--wash)"':""}><td><b>${p}</b></td><td class="mono">${PTIME[p]}</td><td>${esc(g[p].sub)}${p==="IV"&&st.cls==="5-B"?" "+pill("Fractions quiz","info"):""}</td><td class="sub">${g[p].extra?"—":esc(tname(g[p].t))}</td></tr>`),420))}
         <div class="block"><h2>Coming up</h2>
           ${card(`<div class="list">
-            <div class="t-pink"><span class="dot"></span><div class="grow">Parent-teacher meeting<small>${slot?PTM.date+" · "+slot+" · booked":PTM.date+" · not booked"}</small></div><button class="btn sm" data-go="pptm">${slot?"View":"Book"}</button></div>
             ${ev.map(e=>`<div class="t-orange"><span class="dot"></span><div class="grow">${esc(e.title)}<small>${e.date} · your consent is needed</small></div><button class="btn sm" data-go="pnotices">Answer</button></div>`).join("")}
           </div>`)}
           ${feed(visibleNotices(st).slice(0,2))}

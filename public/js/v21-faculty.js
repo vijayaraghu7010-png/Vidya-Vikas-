@@ -155,7 +155,7 @@ ACT.obsAck=d=>{const o=OBSERVATIONS.find(x=>x.id===d.id);if(!o||o.faculty!==me()
 
 /* ---------- observer (an extra duty): choose a staff member, score them, send it to the principal ---------- */
 const obsToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
-const OBS_SCORES=[["","Score"],["1","1 · needs a lot of help"],["2","2"],["3","3 · satisfactory"],["4","4"],["5","5 · excellent"]];
+const OBS_SCORES=[["","Choose a score"],["5","5 · Excellent"],["4","4 · Good"],["3","3 · Satisfactory"],["2","2 · Needs improvement"],["1","1 · Poor"]];
 PAGES.tobserve={name:"Observation",icon:"user",mod:"staff",title:"Observation",sub:"Choose a staff member, score six areas from 1 to 5 and submit. It goes to the principal, and the staff member sees their own score.",
   view(){
     const mine=OBSERVATIONS.filter(o=>o.observer===me().id&&o.status==="submitted").sort((a,b)=>String(b.date).localeCompare(String(a.date)));

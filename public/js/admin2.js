@@ -170,7 +170,7 @@ PAGES.messages={name:"Messages",icon:"bell",mod:"parents",title:"Parents and mes
     }
     if(t==="events")body=table(["Event","Date","For","#Consent given","#Declined","#Waiting",""],EVENTS.map(e=>{const all=STUDENTS.filter(s=>e.cls==="all"||e.cls.includes(s.cls)),c=CONSENT[e.id];const y=all.filter(s=>c[s.id]===true).length,n=all.filter(s=>c[s.id]===false).length;
       return `<tr><td><b>${esc(e.title)}</b></td><td>${e.date}</td><td class="sub">${e.cls==="all"?"Whole school":e.cls.join(", ")}</td><td class="num">${y}</td><td class="num">${n}</td><td class="num">${all.length-y-n}</td><td><button class="btn sm" data-act="chaseConsent" data-id="${e.id}" data-n="${all.length-y-n}">Remind waiting parents</button></td></tr>`;}),860);
-    return `${subtabs("mtab",[["notices","Notices"],["compose","Send a notice"],["auto","Automatic messages"],["ptm","Parent meetings"],["events","Events and consent"]])}${body}`;
+    return `${subtabs("mtab",[["notices","Notices"],["compose","Send a notice"],["auto","Automatic messages"],["events","Events and consent"]])}${body}`;
   }};
 FORM.notice=d=>{
   if(!d.title||!d.body){toast("Add a title and a message");return;}

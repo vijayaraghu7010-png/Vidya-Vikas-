@@ -109,7 +109,7 @@ PAGES.tptm.title="Parent meetings";
 PAGES.tptm.sub="Mark each parent present or absent. Parents who miss the meeting move to a follow-up list.";
 PAGES.tptm.view=function(){
   const isT=S.role==="teacher";
-  if(isT&&!(S.user&&S.user.ct))return oldView.call(this);
+  if(isT&&!(S.user&&S.user.ct))return note("Class in-charge only","Parent meetings are marked by the class in-charge.","blue");
   const c=myCls(),ed=canMark(c),R=roots(c),sel=R.find(m=>m.id===S.ui.pmM)||R[0];
   const pick=P()||DIR()?`<div class="field"><label for="pm-c">Class</label><select id="pm-c" data-set="pmC">${opts(CLASSES.map(x=>[x,cl(x)+(roots(x).length?"":" · no meeting")]),c)}</select></div>`:"";
   const msel=R.length?`<div class="field"><label for="pm-m">Meeting</label><select id="pm-m" data-set="pmM">${opts(R.map(m=>[m.id,fmt(m.date)+" · "+m.title]),sel.id)}</select></div>`:"";
@@ -117,7 +117,7 @@ PAGES.tptm.view=function(){
   if(!sel)return `${bar}<div class="pm-blank"><div class="pm-ico" aria-hidden="true">✓</div><h3>No parent meeting for ${cl(c)} yet</h3>
     <p>${canNew()?`Create the meeting. You then get every student of ${cl(c)} in a checklist to mark their parent present or absent.`:`The principal schedules parent meetings. When one is scheduled for ${cl(c)}, it appears here with every student in a checklist to mark their parent present or absent.`}</p>
     ${ed&&canNew()?`<button type="button" class="btn primary" data-act="pmNew" data-c="${c}">Create the first meeting</button>`:""}</div>
-    ${isT?`<h3 class="pm-h">Slot bookings</h3>`+oldView.call(this):""}`;
+`;
   const fl=follows(sel),st=statsOf(c,sel),T=tab("pmTab","list");
   const head=`<div class="pm-meet"><div><h3>${esc(sel.title)}</h3><span class="sub">${fmt(sel.date)} · ${cl(c)} · created by ${esc(sel.byN||"")}${fl.length?" · "+fl.length+" follow-up"+(fl.length===1?"":"s"):""}</span></div>
     ${ed&&canNew()&&!Object.keys(sel.marks||{}).length&&!fl.length?`<button type="button" class="btn sm danger-soft" data-act="pmDel" data-m="${sel.id}">Delete this meeting</button>`:""}</div>`;
@@ -126,8 +126,8 @@ PAGES.tptm.view=function(){
     ${stat("Parents absent",st.a0,st.pend?st.pend+" not marked yet":"at the meeting",{tone:st.a0?"red":""})}
     ${stat("Attendance",st.pct+"%","attended of "+st.total,{bar:st.pct})}
     ${stat("Follow-up required",st.follow,st.follow?"still to meet":st.closed?st.closed+" closed":"none",{tone:st.follow?"amber":""})}</div>`;
-  const tabs=subtabs("pmTab",[["list","Checklist"],["miss","Missed parent meeting · "+st.follow],["hist","History"]].concat(isT?[["slots","Slot bookings"]]:[]));
-  const body=T==="miss"?missed(c,sel,fl,ed):T==="hist"?history(c,sel,fl):T==="slots"&&isT?oldView.call(this):checklist(c,sel,fl,ed);
+  const tabs=subtabs("pmTab",[["list","Checklist"],["miss","Missed parent meeting · "+st.follow],["hist","History"]]);
+  const body=T==="miss"?missed(c,sel,fl,ed):T==="hist"?history(c,sel,fl):checklist(c,sel,fl,ed);
   return `${bar}${head}${cards}${tabs}${body}`;
 };
 

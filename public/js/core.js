@@ -144,7 +144,7 @@ const FORM={};  // form submits:   data-form="name"
 const MENUS={
   director:[["Overview",["dirdash","reports"]],["Accounts",["fees","transacc","mess"]],["Transport",["transport"]],["Academics",["attendance","timetable","examresults"]],["Faculty",["obsall","staffview"]],["Communication",["circulars"]]],
   principal:[["Overview",["dash","approvals","reports"]],["Admissions & records",["admissions","students","certificates"]],["Academics",["attendance","timetable","syllabus","exams","qpapers"]],["Faculty",["staff","obsall","otherworks"]],["Accounts",["fees","transacc","mess"]],["Communication",["circulars","messages"]],["Safety & transport",["gate","transport","health"]],["Services",["library","services"]],["Settings",["settings"]]],
-  parent:[["",["phome","patt","phw","presult","pexamtt","pfees","pbus","pnotices","pptm","ppickup","pchat"]]],
+  parent:[["",["phome","patt","phw","presult","pexamtt","pfees","pbus","pnotices","ppickup","pchat"]]],
   student:[["",["shome","stime","sexamtt","shw","sresult","slib","snotices"]]]
 };
 /* timetable in-charge comes in two kinds: UKG to 8 (ttj) and 9 to 12 (tts); the old single "tt" means both */
@@ -288,7 +288,7 @@ function shell(){
     <aside class="rail">
       <div class="mark">${logoImg()}<div><b>${esc(SCHOOL.short)}</b><span>${esc(roleLabel())}</span></div></div>
       <button class="mmenu" data-act="mnav" aria-expanded="${!!S.navOpen}" aria-label="${S.navOpen?"Close menu":"Open menu"}">${S.navOpen?"✕":"☰"}</button>
-      <div class="who" data-go="profile" role="button" tabindex="0" title="My profile"><span class="av-wrap">${meAv(who.n,"av")}${myPhoto()?"":`<span class="av-cam" aria-hidden="true">${CAM_SVG}</span>`}</span><div style="min-width:0"><b>${esc(who.n)}</b><small>${esc(who.r)}</small></div></div>
+      <div class="who" data-go="profile" role="button" tabindex="0" title="My profile">${meAv(who.n,"av")}<div style="min-width:0"><b>${esc(who.n)}</b><small>${esc(who.r)}</small></div></div>
       <span class="mtheme">${themeBtn()}</span>
       <button class="mprof" data-go="profile" aria-label="My profile"${S.page==="profile"?' aria-current="page"':""}>${meAv(who.n,"mpi")}</button>
       <div class="mnavhd"><b>All pages</b><span class="sub">${all.length} pages for ${esc(roleLabel().toLowerCase())}</span></div>
@@ -451,7 +451,7 @@ PAGES.profile={name:"My profile",icon:"user",title:"My profile",sub:"Your detail
     det=block("Contact",card(rows([["Phone",u.phone],["Email",u.email],["Home address",u.addr||"Not added"],["Emergency contact",u.emName?u.emName+(u.emPhone?" · "+u.emPhone:""):"Not added"]])))+block("Work",card(rows([["Employee ID",u.id],["Role",role],["Subjects",u.subs&&u.subs.join(", ")],["Class teacher of",u.ct&&cl(u.ct)],["Experience",u.exp&&u.exp+" years"],["Joined",u.joined]])))
       +block("Qualifications",card(rows([["Qualification",u.qual],["Police check",u.police],["Training hours this year",u.train]])));}
   return `<div class="profhero card">${photoBlock(name)}<div style="min-width:0"><h2>${esc(name)}</h2><p class="sub">${esc(role)} · ${esc(idl)}</p>
-      ${canPhoto()?`<div class="row" style="gap:6px;margin-top:8px"><label class="btn sm">${CAM_SVG} ${myPhoto()?"Change photo":"Upload photo"}<input type="file" accept="image/*" data-chg="photoPick" class="vh"></label>${myPhoto()?`<button class="btn sm danger" data-act="photoRemove">Remove</button>`:""}</div>`:""}</div>${kid&&!S.parent?"":`<button class="btn primary profedit" data-act="profEdit">✎ Edit profile</button>`}</div>
+      ${canPhoto()&&myPhoto()?`<button type="button" class="linkbtn prof-rm" data-act="photoRemove">Remove photo</button>`:""}</div>${kid&&!S.parent?"":`<button class="btn primary profedit" data-act="profEdit">✎ Edit profile</button>`}</div>
     ${kid&&!S.parent?`<p class="sub" style="margin-top:10px">To change these details, ask your parent to log in and edit the family profile.</p>`:""}
     <div class="grid split" style="margin-top:16px;align-items:start"><div class="grid" style="gap:16px">${det}</div>
     ${block("Settings",card(`<div class="list">
