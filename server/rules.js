@@ -254,6 +254,9 @@ function ctCheck(after,MEM,next){
 }
 /* v59: HR keeps staff details up to date (contact, qualification, dates); roles, duties and pay stay with the admin and the director */
 const HR_STAFF_LOCK=["id","subs","ct","duties","board","okey","basic","pay","esi","pf","uan","left","kind","counsellor"];
+/* a staff member's roles stay as the admin set them: only the admin login changes them */
+const ROLE_KEYS=["ct","duties","okey"];
+const roleChanged=(before,after)=>changed(before,after).some(c=>c.a&&c.b&&ROLE_KEYS.some(k=>JSON.stringify(c.a[k]??null)!==JSON.stringify(c.b[k]??null)));
 function hrStaffCheck(before,after){
   for(const c of changed(before,after)){
     if(!c.a)return "Staff can't be removed here.";
@@ -978,7 +981,8 @@ function guard(name,ctx){
     }
     case "TEACHERS":{
       if(!P&&tokens.has("hr"))return hrStaffCheck(before,after);
-      if(!P)return "Only the principal assigns duties.";
+      if(!P)return "Roles are given by the admin.";
+      if(roleChanged(before,after))return "Roles (class in-charge, duties, office role) are given by the admin. Ask the admin to change them.";
       if(staffIds(before)!==staffIds(after))return "New staff join only after the director approves. Use Staff → Add new employee.";
       if(changed(before,after).some(c=>c.a.basic!==c.b.basic||!same(c.a.pay,c.b.pay)))return "Salary changes need the director's approval.";
       const cts=after.filter(t=>t.ct).map(t=>t.ct);
@@ -987,6 +991,7 @@ function guard(name,ctx){
     }
     case "OFFICE":{
       if(!P&&tokens.has("hr"))return hrStaffCheck(before,after);
+      if(roleChanged(before,after))return "Roles (class in-charge, duties, office role) are given by the admin. Ask the admin to change them.";
       if(staffIds(before)!==staffIds(after))return "New staff join only after the director approves. Use Staff → Add new employee.";
       if(changed(before,after).some(c=>c.a.basic!==c.b.basic||!same(c.a.pay,c.b.pay)))return "Salary changes need the director's approval.";
       return null;

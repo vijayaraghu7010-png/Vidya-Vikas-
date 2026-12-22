@@ -19,7 +19,7 @@ public class Migrations {
 
     @PostConstruct
     public void run() {
-        st.locked(() -> { director(); examWork(); admin(); hostel(); sign(); session(); pet(); });
+        st.locked(() -> { director(); admin(); hostel(); sign(); session(); pet(); });
     }
     private static String ts() { return J.iso(); }
 
@@ -55,17 +55,7 @@ public class Migrations {
         System.out.println("Director approvals set up.");
     }
 
-    /** v67: the exam cell login is closed; someone must hold the Exam work duty. Once: give it to the exam timetable in-charge. */
-    void examWork() {
-        if (st.meta("mig_examwork") != null) return;
-        List<JsonNode> T = st.list("TEACHERS");
-        if (T.stream().noneMatch(t -> J.t(t.path("duties"), "ew"))) {
-            JsonNode t = T.stream().filter(x -> !J.t(x, "left") && J.t(x.path("duties"), "et")).findFirst()
-                .orElse(T.stream().filter(x -> !J.t(x, "left") && !J.t(x, "ct")).findFirst().orElse(null));
-            if (t != null) { J.objOf((ObjectNode) t, "duties").put("ew", true); st.save("TEACHERS"); System.out.println("Exam work duty given to " + J.s(t, "id") + " " + J.s(t, "n")); }
-        }
-        st.setMeta("mig_examwork", ts());
-    }
+    /* v67's one-time "give the Exam work duty to someone" step is removed (22 Dec 2026): roles change only when the admin changes them. */
 
     private Set<String> staffIds() {
         Set<String> ids = new HashSet<>();

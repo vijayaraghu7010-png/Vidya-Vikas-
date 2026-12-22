@@ -331,14 +331,14 @@ PAGES.staffview={name:"Faculty and staff",icon:"staff",mod:"staff",title:"Facult
     if(S.role==="principal")h=h.replace(/(<div class="subtabs"[^>]*>[\s\S]*?)(<\/div>)/,`$1<button type="button" role="tab" data-ui="sftab:v21duty" aria-selected="${t==="v21duty"}">Faculty duties</button>$2`);
     if(t!=="v21duty")return h;
     const tabsOnly=(h.match(/^<div class="subtabs"[\s\S]*?<\/div>/)||[""])[0];
-    return tabsOnly+`${note("Duties add screens to a faculty's own login","Class in-charge: attendance, fee reminders, class circular, parent meetings. Timetable in-charge: timetable and substitution. Observer: chooses a staff member, scores them and sends it to the principal.","teal")}
-      ${table(["Faculty","Subjects","Class in-charge of","Timetable in-charge","Observer"],TEACHERS.map(t=>`<tr><td><b>${esc(t.n)}</b><div class="sub mono">${t.id}</div></td><td class="sub">${t.subs.join(", ")}</td>
-        <td><select aria-label="Class in-charge of" data-chg="dutyCt" data-id="${t.id}">${opts([["","—"],...CLASSES.map(c=>[c,c+(STAFF.find(x=>x.ct===c&&x.id!==t.id)?" (taken)":"")])],t.ct||"")}</select></td>
-        ${["tt","obs"].map(k=>`<td><input type="checkbox" aria-label="${DUTY_INFO[k][0]}" data-chg="dutySet" data-id="${t.id}" data-k="${k}"${(t.duties||{})[k]?" checked":""}></td>`).join("")}</tr>`),980)}`;
+    const du=x=>[x.duties&&x.duties.adm&&"Admission desk",x.duties&&x.duties.ew&&"Exam work",typeof ttLabel==="function"&&ttLabel(x),x.duties&&x.duties.obs&&"Observer"].filter(Boolean);
+    return tabsOnly+`${note("Roles are given by the admin","Class in-charge, duties and office roles stay as the admin sets them. Only the admin can change or remove them (Admin → Class management → Staff roles).","teal")}
+      ${table(["Faculty","Subjects","Class in-charge of","Duties"],TEACHERS.filter(x=>!x.left).map(x=>`<tr><td><b>${esc(x.n)}</b><div class="sub mono">${x.id}</div></td><td class="sub">${esc((x.subs||[]).join(", "))}</td>
+        <td>${x.ct?esc(cl(x.ct)):'<span class="sub">—</span>'}</td><td>${du(x).map(esc).join(", ")||'<span class="sub">—</span>'}</td></tr>`),900)}`;
   };
 }
-ACT.dutySet=(d,el)=>{const t=TEACHERS.find(x=>x.id===d.id);t.duties={...(t.duties||{}),[d.k]:el.checked};audit(`${el.checked?"Gave":"Removed"} duty ${DUTY_INFO[d.k][0]} ${el.checked?"to":"from"} ${t.n}`,"Staff only");toast(DUTY_INFO[d.k][0]+(el.checked?" given to ":" removed from ")+t.n);render(true);};
-ACT.dutyCt=(d,el)=>{const t=TEACHERS.find(x=>x.id===d.id),c=el.value;if(c&&TEACHERS.some(x=>x.ct===c&&x.id!==t.id)){toast(cl(c)+" already has a class in-charge. Remove it there first.");render(true);return;}if(c)t.ct=c;else delete t.ct;audit(`Class in-charge of ${c||"none"}: ${t.n}`,"Staff only");toast(c?t.n+" is now class in-charge of "+c:"Class in-charge duty removed");render(true);};
+ACT.dutySet=(d,el)=>{if(S.role!=="office"||S.okey!=="admin"){render(true);return;}const t=TEACHERS.find(x=>x.id===d.id);t.duties={...(t.duties||{}),[d.k]:el.checked};audit(`${el.checked?"Gave":"Removed"} duty ${DUTY_INFO[d.k][0]} ${el.checked?"to":"from"} ${t.n}`,"Staff only");toast(DUTY_INFO[d.k][0]+(el.checked?" given to ":" removed from ")+t.n);render(true);};
+ACT.dutyCt=(d,el)=>{if(S.role!=="office"||S.okey!=="admin"){render(true);return;}const t=TEACHERS.find(x=>x.id===d.id),c=el.value;if(c&&TEACHERS.some(x=>x.ct===c&&x.id!==t.id)){toast(cl(c)+" already has a class in-charge. Remove it there first.");render(true);return;}if(c)t.ct=c;else delete t.ct;audit(`Class in-charge of ${c||"none"}: ${t.n}`,"Staff only");toast(c?t.n+" is now class in-charge of "+c:"Class in-charge duty removed");render(true);};
 
 /* ---------- question papers inbox (principal) ---------- */
 const QP_STATUS={draft:["Draft","mute"],forwarded:["With HR office","info"],approved:["Approved (earlier)","ok"],returned:["Returned (earlier)","warn"]};
