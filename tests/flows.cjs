@@ -24,8 +24,10 @@ const fresh=async p=>{await p.evaluate(()=>pollOnce());await wait(500);};
   // question paper (v59): the teacher forwards the final paper to the HR office; no principal approval
   const t1=await login(b,"teacher","EMP-131","teacher123");
   await go(t1,"tqpaper",{qpk:"10-A|English"});
-  const blocked=await t1.evaluate(()=>{const q=QPAPERS["10-A|English"];return q.status;});
-  ok("QP: seeded 10-A English is with the HR office",blocked==="forwarded");
+  await t1.evaluate(()=>{if(QP["10-A|English"])ACT.qpFwd();});await flush(t1);
+  await fresh(pr);
+  const blocked=await pr.evaluate(()=>{const q=QPAPERS["10-A|English"];return q&&q.status;});
+  ok("QP: teacher forwards 10-A English to the HR office",blocked==="forwarded",String(blocked));
   await fresh(pr);await go(pr,"qpapers");
   await pr.evaluate(()=>{ACT.qpView({k:"10-A|English"});});await wait(200);
   ok("QP: principal only views (no approve form)",await pr.evaluate(()=>!document.querySelector('form[data-form="qpDecide"]')));
@@ -72,12 +74,13 @@ const fresh=async p=>{await p.evaluate(()=>pollOnce());await wait(500);};
   const writes=await d.evaluate(()=>document.querySelectorAll('#root .pad form[data-form], #root .pad [data-act="arrCollect"], #root .pad [data-act="qpFwd"]').length);
   ok("director: pages render with no forms",d.errs.length===0&&writes===0,d.errs[0]||"forms: "+writes);
 
-  // accountant: voucher and mess expense save
+  // the accountant portal is gone (v52): the principal records a bus voucher, the director (view only) sees it
   const ac=await login(b,"office","EMP-215","office123");
-  await ac.evaluate(()=>{FORM.voucher({date:"2026-12-03",bus:"R1",type:"Fuel",amount:"4200",approvedBy:"Principal",note:"Diesel"});});await flush(ac);
-  await fresh(pr);ok("accountant voucher reaches the principal",await pr.evaluate(()=>VOUCHERS.some(v=>v.amount===4200&&v.date==="2026-12-03")));
+  ok("accountant portal is closed",await ac.evaluate(()=>!S.role));
+  await pr.evaluate(()=>{FORM.voucher({date:"2026-12-03",bus:"R1",type:"Fuel",amount:"4200",approvedBy:"Principal",note:"Diesel"});});await flush(pr);
+  await fresh(d);ok("principal's voucher reaches the director",await d.evaluate(()=>VOUCHERS.some(v=>v.amount===4200&&v.date==="2026-12-03")));
 
-  const all=[pr,t1,et,par,tt,pc,d,ac].flatMap(p=>p.errs);
+  const all=[pr,t1,et,par,tt,pc,d].flatMap(p=>p.errs);
   ok("no page errors in any login",all.length===0,all.slice(0,3).join(" | "));
   await b.close();console.log(fails?fails+" failed":"all passed");process.exit(fails?1:0);
 })();
