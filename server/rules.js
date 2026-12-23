@@ -384,12 +384,13 @@ function adminGuard(name,{ops,before,after,MEM,next}){
       for(const [c,days] of Object.entries(after))for(const [d,ps] of Object.entries(days||{}))for(const [p,x] of Object.entries(ps||{})){
         const y=((before[c]||{})[d]||{})[p];if(JSON.stringify(x)===JSON.stringify(y))continue;
         if(!x||!y||x.sub!==y.sub||!!x.extra!==!!y.extra)return "Only the timetable in-charge changes the timetable.";
-        if(x.t!=null&&!(MEM.TEACHERS||[]).some(t=>t.id===x.t))return "Choose a teacher from the staff list.";}
+        if(x.t!=null&&!((next&&next.TEACHERS)||MEM.TEACHERS||[]).some(t=>t.id===x.t))return "Choose a teacher from the staff list.";}
       return null;}
     case "ASSIGN":{
       for(const [k,v] of Object.entries(after)){if(before[k]===v)continue;
         if(!/^[A-Z0-9]+-[A-Z]\|.+$/.test(k))return "Unknown class or subject.";
-        if(!(MEM.TEACHERS||[]).some(t=>t.id===v))return "Choose a teacher from the staff list.";}
+        /* v90: a teacher added in this same save counts (the admin adds a teacher with their classes) */
+        if(!((next&&next.TEACHERS)||MEM.TEACHERS||[]).some(t=>t.id===v))return "Choose a teacher from the staff list.";}
       return null;}
     default:return "The admin login keeps student and staff records and boards. "+name.toLowerCase().replace(/_/g," ")+" is changed by the person in charge of it.";
   }

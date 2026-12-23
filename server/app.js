@@ -664,7 +664,8 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
         const promoTokens=promoRun?new Set([...tokens].filter(t=>t!=="admin").concat(["principal","staff"])):null;
         const before={},next={};
         /* question papers first, approvals last (they look at purchases made in the same save) */
-        const rank=n=>n==="SECTIONS"?-2:n==="QPAPERS"?-1:n==="APPROVALS"?1:n==="TODAY_REG_AN"?0.5:0;
+        /* v90: staff before the subject allotment and timetable (a teacher added in the same save is checked first) */
+        const rank=n=>n==="SECTIONS"?-2:n==="TEACHERS"?-1.5:n==="QPAPERS"?-1:n==="APPROVALS"?1:n==="TODAY_REG_AN"?0.5:0;
         const order=Object.entries(changes).sort((a,b)=>rank(a[0])-rank(b[0]));
         for(const [name,ops] of order){
           if(!(name in MEM)||name==="EMAILS"){rejected[name]="This record can't be changed here.";continue;}

@@ -232,8 +232,29 @@ FORM.psSend=async d=>{
 {const ov=PAGES.profile.view;PAGES.profile.view=function(){
   const st=VVPUSH.state(),txt=st==="granted"?"On for this phone":st==="denied"?"Blocked in this phone's settings":st==="unsupported"?"Not supported on this browser":st==="ios-browser"?"Add the app to the home screen first":"Off";
   return ov.apply(this,arguments)+block("App and notifications",card(`<div class="rows"><div><span>Notifications</span><b>${txt}</b></div></div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${st==="default"||st==="denied"?`<button type="button" class="btn primary sm" data-act="pnOn">Turn on notifications</button>`:""}${st==="granted"?`<button type="button" class="btn sm" data-act="pnTest">Send me a test</button>`:""}<a class="btn sm" href="/get-app.html">Get the app</a></div>`));
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${st==="default"||st==="denied"?`<button type="button" class="btn primary sm" data-act="pnOn">Turn on notifications</button>`:""}${st==="granted"?`<button type="button" class="btn sm" data-act="pnTest">Send me a test</button>`:""}<a class="btn sm" href="/get-app.html">Get the app</a></div>${st==="granted"?closedHelp():""}`));
 };}
+/* v90 · notifications with the app closed: the phone must let Chrome (or Edge) work in the background */
+function closedHelp(){
+  const ua=navigator.userAgent,and=/Android/i.test(ua),ios=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),
+    edge=/Edg\//.test(ua),win=/Windows/i.test(ua),app=(document.referrer||"").startsWith("android-app://")||matchMedia("(display-mode: standalone)").matches;
+  const steps=and?[
+      `Open the phone's <b>Settings → Apps → ${app?"Vidyaa Vikas":"Chrome"}</b> → <b>Notifications</b>: allow them.`,
+      `In the same place open <b>Battery</b> (or <b>App battery usage</b>) and choose <b>Unrestricted</b>${app?". Do the same for <b>Chrome</b>, because Chrome delivers the app's notifications":""}.`,
+      `On Xiaomi, Redmi, Vivo, Oppo, Realme and OnePlus phones also turn on <b>Autostart</b> (or <b>Allow background activity</b>) for ${app?"Vidyaa Vikas and Chrome":"Chrome"}.`,
+      `If the phone's cleaner or battery saver closes apps, keep ${app?"Vidyaa Vikas and Chrome":"Chrome"} out of it (lock ${app?"them":"it"} in the recent-apps list).`]
+    :ios?[`Notifications on iPhone work only from the app on the home screen (Share → <b>Add to Home Screen</b>), not from Safari.`,
+      `In <b>Settings → Notifications → Vidyaa Vikas</b> allow notifications and turn off Focus for it if needed.`]
+    :win?[`${edge?"Edge":"Chrome"} shows school notifications only while it is running. In ${edge?"Edge: <b>Settings → System and performance → Continue running background extensions and apps when Microsoft Edge is closed</b>":"Chrome: <b>Settings → System → Continue running background apps when Google Chrome is closed</b>"}: turn it on.`,
+      `In Windows <b>Settings → System → Notifications</b> allow ${edge?"Microsoft Edge":"Google Chrome"}, and turn off Do not disturb.`]
+    :[`Keep the browser allowed to run in the background, and allow its notifications in the computer's settings.`];
+  return `<details class="pn-closed"><summary>Not getting notifications when the app is closed?</summary>
+    <ol>${steps.map(x=>`<li>${x}</li>`).join("")}</ol>
+    <p class="sub">Then check it: press the button, close the app at once, and wait about 15 seconds. The school's server sends every message straight away; when the phone blocks the browser in the background, the message waits until the app is opened.</p>
+    <button type="button" class="btn sm" data-act="pnTestLater">Test with the app closed</button></details>`;}
+ACT.pnTestLater=async()=>{try{await subscribe();const r=await apiCall("POST","/api/push/test",{later:true});
+  toast(r.n?"Now close the app. The test arrives in about 15 seconds.":"This phone is not registered yet. Press Turn on notifications first");}catch(e){toast(e.message||"Not sent");}};
+READ_ACTS.add("pnTestLater");
 ACT.pnOn=async(d,btn)=>{await turnOn(btn&&btn.tagName==="BUTTON"?btn:null);render(true);};
 ACT.pnTest=async()=>{try{await subscribe();const r=await apiCall("POST","/api/push/test");toast(r.n?"Test sent. It arrives in a few seconds.":"This phone is not registered yet");}catch(e){toast(e.message||"Not sent");}};
 ["pnOn","pnTest"].forEach(a=>READ_ACTS.add(a));

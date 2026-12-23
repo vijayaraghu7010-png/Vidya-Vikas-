@@ -350,6 +350,11 @@ module.exports=function makePush({D,bg,log=console.log}){
       const old=s(b.old);if(old&&old!==s(b.sub&&b.sub.endpoint))await unsubscribe(old);json(res,200,{ok:true});return true;}
     if(route==="POST /api/push/unsubscribe"){const b=await body(req,4096);await unsubscribe(s(b.endpoint));json(res,200,{ok:true});return true;}
     if(route==="POST /api/push/test"){const aim=Aim();if(sess.role==="student")aim.sids.add(sess.uid);else aim.uids.add(sess.uid);
+      /* v90: "later" sends it 15 s after the answer, so the person can close the app first and see that it still arrives */
+      let b={};try{b=await body(req,1024);}catch(e){}
+      if(b&&b.later){const n=Object.values(await subs()).filter(x=>matches(x,aim,new Map())).length;
+        bg(new Promise(r=>setTimeout(r,15000)).then(()=>send(aim,"🔔 It works with the app closed","School messages will reach this phone even when the app is not open.","home",sess.uid,true,null)).catch(e=>log("[push] "+e.message)));
+        json(res,200,{ok:true,n,later:true});return true;}
       const row=await send(aim,"🔔 Notifications are on","This phone will get school messages from Vidyaa Vikas.","home",sess.uid,true,null);json(res,200,{ok:true,n:row.n});return true;}
     if(route==="GET /api/push/admin"){if(!need())return true;const a=auto();let fam=0,staff=0;Object.values(await subs()).forEach(x=>{if(s(x.role)==="student")fam++;else staff++;});
       json(res,200,{rules:AUTO.map(([k,when,who])=>({k,when,who,on:a[k]!==false})),log:await logRows(),phones:{all:fam+staff,family:fam,staff}});return true;}

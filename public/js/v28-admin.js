@@ -226,6 +226,33 @@ const PE="Physical Education";
 const ALL_SUBS=()=>[...new Set([...Object.values(SUBJECTS).flat(),PE])].sort();
 const OFF_ROLES=()=>Object.entries(OFFICE_ROLES).filter(([k])=>k!=="admin"&&k!=="exam").map(([k,v])=>[k,v.t]);
 const DUTIES=[["ew","Exam work","Runs exams: exam list, exam timetable, halls, results and exam circulars"],["tt","Timetable in-charge","Makes the class timetable and substitutions"],["obs","Observer","Observes and rates classes"]];
+/* v90 · the classes a teacher teaches, per subject (saved into the subject allotment and the timetable) */
+const pairsOf=id=>CLASSES.flatMap(c=>subsOfClass(c).filter(s=>(ASSIGN[c+"|"+s]||teacherFor(c,s))===id).map(s=>c+"|"+s));
+function classPicker(t){
+  const mine=new Set(t.subs||[]),have=new Set(t.id?pairsOf(t.id):[]);
+  const grp=s=>{const cls=CLASSES.filter(c=>subsOfClass(c).includes(s)).sort(clsSort);if(!cls.length)return "";
+    return `<div class="sf-cgrp" data-sub="${esc(s)}"${mine.has(s)?"":" hidden"}><b>${esc(SUBN(s))}</b><div class="checks ec-cls">${cls.map(c=>{const k=c+"|"+s,cur=ASSIGN[k]||teacherFor(c,s),o=cur&&cur!==t.id?TEACHERS.find(x=>x.id===cur):null;
+      return `<label><input type="checkbox" name="cls_${esc(k)}"${have.has(k)?" checked":""}> ${c}<small class="sub">&nbsp;${o?"· now "+esc(o.n):cur===t.id?"":"· no teacher"}</small></label>`;}).join("")}</div></div>`;};
+  return `<div class="field full sf-classes"><span class="flabel">Classes they teach</span>${ALL_SUBS().map(grp).join("")}
+    <p class="sub sf-cnone"${[...mine].length?" hidden":""} style="margin:0">Tick a subject above to choose its classes.</p>
+    <p class="sub" style="margin:4px 0 0">Ticked classes are given to this teacher in the subject allotment and the timetable. A class you untick goes to another teacher of that subject.</p></div>`;}
+ACT.sfSubTog=(ds,el)=>{const f=el.form;if(!f)return;const sub=el.name.slice(4);
+  f.querySelectorAll(".sf-cgrp").forEach(g=>{if(g.dataset.sub===sub)g.hidden=!el.checked;});
+  const none=f.querySelector(".sf-cnone");if(none)none.hidden=[...f.querySelectorAll('input[name^="sub_"]')].some(x=>x.checked);};
+/* applies the ticked classes; returns what changed, in words */
+function applyClasses(t,d){
+  const subs=new Set(t.subs||[]),out=[],kept=[];
+  const want=new Set(Object.keys(d).filter(k=>k.startsWith("cls_")&&d[k]===true).map(k=>k.slice(4)).filter(k=>subs.has(k.split("|")[1])));
+  const have=new Set(pairsOf(t.id));
+  const give=(k,id)=>{const [c,s]=k.split("|");ASSIGN[k]=id;cellsOf(c,s).forEach(([dd,p])=>{const x=GRID[c][dd][p];x.t=s===PE&&busyAt(id,dd,p,c)?null:id;});};
+  const add=[...want].filter(k=>!have.has(k)).sort(clsSort);
+  add.forEach(k=>give(k,t.id));
+  const drop=[...have].filter(k=>!want.has(k)).sort(clsSort);
+  drop.forEach(k=>{const s=k.split("|")[1];const o=TEACHERS.filter(x=>x.id!==t.id&&!x.left&&(x.subs||[]).includes(s)).sort((a,b)=>loadOf(a.id)-loadOf(b.id))[0];
+    if(o){give(k,o.id);out.push(k.replace("|"," ")+" → "+o.n);}else kept.push(k.replace("|"," "));});
+  if(add.length)out.unshift("now teaches "+add.map(k=>k.replace("|"," ")).join(", "));
+  if(kept.length)toast(`No other teacher teaches ${kept.join(", ")}, so it stays with ${t.n}. Add a teacher for it, then change it here or in Subject allotment`);
+  return out;}
 function roleFields(t,isT){
   if(!isT){
     if(t.okey==="principal"||t.okey==="admin")return `<div class="field full"><span class="flabel">Role</span><p class="sub" style="margin:0">${t.okey==="principal"?"Principal":"Admin"} · this role is not changed here</p></div>`;
@@ -233,7 +260,8 @@ function roleFields(t,isT){
   }
   const mine=new Set(t.subs||[]),ctOwner=c=>TEACHERS.find(x=>x.ct===c&&x.id!==t.id);
   return `<div class="field"><label for="sf-board">Board</label><select id="sf-board" name="board">${opts(BOARD_OPTS,t.id?boardOfT(t):"both")}</select></div>
-    <div class="field full"><span class="flabel">Subjects they teach</span><div class="checks ec-cls">${ALL_SUBS().map(x=>`<label><input type="checkbox" name="sub_${esc(x)}"${mine.has(x)?" checked":""}> ${esc(x)}</label>`).join("")}</div></div>
+    <div class="field full"><span class="flabel">Subjects they teach</span><div class="checks ec-cls">${ALL_SUBS().map(x=>`<label><input type="checkbox" name="sub_${esc(x)}" data-chg="sfSubTog"${mine.has(x)?" checked":""}> ${esc(x)}</label>`).join("")}</div></div>
+    ${classPicker(t)}
     <div class="field full"><label for="sf-ct">Class in-charge (class teacher)</label><select id="sf-ct" name="ct">${opts([["","Not a class teacher"],...CLASSES.slice().sort(clsSort).map(c=>{const o=ctOwner(c);return [c,c+" · "+BNAME(c)+(o?" · now "+o.n:" · no class teacher")];})],t.ct||"")}</select><p class="sub" style="margin:4px 0 0">A class has one class teacher. Choosing a class that has one moves the duty to this person.</p></div>
     <div class="field full"><span class="flabel">Extra duties</span><div class="ad-duties">${DUTIES.map(([k,l,h])=>`<label class="ec-opt"><input type="checkbox" name="duty_${k}"${(t.duties||{})[k]?" checked":""}><span><b>${l}</b><small>${h}</small></span></label>`).join("")}</div></div>`;
 }
@@ -271,7 +299,7 @@ FORM.adsSave=d=>{if(!ADM())return;const t=staffOf(S.ui.adsId);if(!t)return;const
   if(T&&!ALL_SUBS().some(x=>d["sub_"+x])){toast("Choose at least one subject");return;}
   const keys=["n","phone","email","qual","addr","emName","emPhone","police","tet","tetTill"].filter(k=>k in d);
   const ch=keys.filter(k=>String(t[k]||"")!==String(d[k]||"").trim());ch.forEach(k=>{t[k]=String(d[k]||"").trim();});
-  const roles=applyRole(t,d,T);
+  const roles=applyRole(t,d,T);if(T)roles.push(...applyClasses(t,d));
   closeModal();audit(`Updated staff ${t.id} ${t.n}: ${[...roles,...(ch.length?["details: "+ch.join(", ")]:[])].join("; ")||"no change"}`,"Staff only");
   toast(roles.length||ch.length?"Saved"+(roles.length?" · "+roles[roles.length-1]:""):"Nothing changed");save();};
 /* ---------- add a new staff member ---------- */
@@ -295,10 +323,11 @@ FORM.adsAdd=d=>{if(!ADM())return;const T=S.ui.adsNewK!=="office";
   const base={id,n:String(d.n).trim(),qual:String(d.qual||"").trim()||"—",joined:String(d.joined||"").trim()||"—",basic,police:String(d.police||"").trim()||"Pending",phone:String(d.phone||"").trim(),email:String(d.email||"").trim(),
     addr:String(d.addr||"").trim(),emName:String(d.emName||"").trim(),emPhone:String(d.emPhone||"").trim()};
   let rec;
-  if(T){rec={...base,subs:[],exp:Math.max(0,parseInt(d.exp,10)||0),tet:String(d.tet||"").trim()||"—",tetTill:String(d.tetTill||"").trim()||"—",train:0,duties:{tt:false,et:false,obs:false},ct:null};applyRole(rec,d,true);TEACHERS.push(rec);}
+  if(T){rec={...base,subs:[],exp:Math.max(0,parseInt(d.exp,10)||0),tet:String(d.tet||"").trim()||"—",tetTill:String(d.tetTill||"").trim()||"—",train:0,duties:{tt:false,et:false,obs:false},ct:null};applyRole(rec,d,true);TEACHERS.push(rec);const cl=applyClasses(rec,d);if(cl.length)rec._cl=cl[0];}
   else{rec={...base,okey:d.okey};OFFICE.push(rec);}
   LEAVE_BAL[id]={CL:12,SL:12,EL:0};
-  closeModal();audit(`Added ${T?"faculty":"office staff"} ${id} ${rec.n}${T?" · "+rec.subs.join(", ")+(rec.ct?" · class teacher "+rec.ct:""):" · "+OFFICE_ROLES[rec.okey].t}`,"Staff only");
+  const cl=rec._cl||"";delete rec._cl;
+  closeModal();audit(`Added ${T?"faculty":"office staff"} ${id} ${rec.n}${T?" · "+rec.subs.join(", ")+(rec.ct?" · class teacher "+rec.ct:"")+(cl?" · "+cl:""):" · "+OFFICE_ROLES[rec.okey].t}`,"Staff only");
   const how=T?"Faculty tab":rec.okey==="exam"?"no login of their own (exam work is a duty the admin gives to a teacher)":"Office staff tab";
   openModal(()=>modalFrame("Staff added",`<p><b>${esc(rec.n)}</b> is added as ${T?"faculty":esc(OFFICE_ROLES[rec.okey].t)}.</p><div class="rows"><div><span>Staff ID</span><b class="mono">${id}</b></div><div><span>Login</span><b>${id} · ${T?"teacher123":"office123"} · ${how}</b></div></div><p class="sub">Ask them to change the password after the first login. The director and principal are told by email.${T?" Subject classes are given in the timetable (subject allotment).":""}</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adsNew">Add another</button>`}));
   save();};

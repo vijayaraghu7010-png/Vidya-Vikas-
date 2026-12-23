@@ -4562,3 +4562,14 @@ body:has(#overlay>*) .vv-pn,body:has(#overlay>*) .vv-install{display:none}
 .profhero label.btn{display:inline-flex;flex-direction:row;align-items:center;gap:6px;cursor:pointer}
 .profhero label.btn .ic-cam{width:15px;height:15px}
 .profhero .prof-rm{display:inline-block;margin-top:6px;font-size:13px;color:var(--red,#c0392b)}
+
+/* v90 · staff form: classes per subject */
+.sf-classes .sf-cgrp{margin:6px 0 10px}
+.sf-classes .sf-cgrp>b{display:block;font-size:13px;margin-bottom:4px}
+.sf-classes .sf-cgrp small{color:var(--muted,#6b6b6b);font-size:11px}
+
+/* v90 · notifications with the app closed */
+.pn-closed{margin-top:12px;border-top:1px solid var(--line,#e6e2da);padding-top:10px}
+.pn-closed summary{cursor:pointer;font-weight:600;font-size:13px}
+.pn-closed ol{margin:8px 0 6px 18px;padding:0;font-size:13px;line-height:1.5}
+.pn-closed li{margin:4px 0}

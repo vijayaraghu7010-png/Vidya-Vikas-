@@ -33,7 +33,7 @@ PAGES.tqpaper.view=function(){
   return h.replace(/(<span class="flabel" style="display:block;margin-top:14px">Chapters to cover)/,blk+"$1");
 };
 const l3=t=>"Term "+t;
-ACT.qpTerm=d=>{const k=V.curKey(),x=V.ctxOf(k),t=d.t;
+ACT.qpTerm=d=>{const k=V.curKey();if(!k)return;const x=V.ctxOf(k),t=d.t;
   S.ui.qpterm=S.ui.qpterm||{};S.ui.qpterm[k]=t;
   S.ui.qbch=S.ui.qbch||{};const idx=share(x.i.chapters.length,t);if(idx.length)S.ui.qbch[k]=idx;
   if(typeof qpTopics==="function"){S.ui.qpt=S.ui.qpt||{};const tp=qpTopics(x.c,x.s).map(z=>z.n),ti=share(tp.length,t);if(ti.length)S.ui.qpt[k]=ti.map(i=>tp[i]);}

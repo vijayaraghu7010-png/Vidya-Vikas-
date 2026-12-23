@@ -38,7 +38,8 @@ const base=PAGES.tqpaper.view;
 PAGES.tqpaper.view=function(){
   let h=base.apply(this,arguments);
   if(S.role!=="teacher"||(S.ui.qbt&&S.ui.qbt!=="make"))return h;
-  const k=V.curKey(),busy=QP_BUSY[k]==="ai",x=V.ctxOf(k),D=dOf(x.b),cur=diffNow();
+  const k=V.curKey();if(!k)return h; /* v90: a new teacher with no classes yet */
+  const busy=QP_BUSY[k]==="ai",x=V.ctxOf(k),D=dOf(x.b),cur=diffNow();
   /* drafts made with the earlier version: relabel without the AI's name */
   {const P0=QP[k];if(P0&&P0.qs)P0.qs.forEach(q=>{if(q.src&&/gemini/i.test(q.src))q.src=q.src.replace(/\s*·?\s*written by gemini\s*·?\s*/i," · ").replace(/gemini|\bAI written\b|\bAI\b/ig,"").replace(/^\s*·\s*|\s*·\s*$/g,"").trim()||"Check it";});
    if(P0&&P0.patName&&/gemini/i.test(P0.patName))P0.patName=P0.patName.replace(/\s*·\s*written by gemini/i,"");}
@@ -56,7 +57,7 @@ PAGES.tqpaper.view=function(){
 };
 const srcOf=k=>(k?k+" · ":"")+"check it";
 ACT.qgGen=async()=>{
-  const k=V.curKey();
+  const k=V.curKey();if(!k)return;
   const st=QPAPERS[k];if(st&&st.status==="forwarded"){toast("This paper is with the HR office. Take it back first to change it.");return;}
   const p=plan(k);
   if(!p.chapters.length){toast("Choose at least one chapter");return;}
