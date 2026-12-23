@@ -59,7 +59,7 @@ T.view=function(){
     :v==="track"?(open.length?`<div class="lv-list">${open.map(reqCard).join("")}</div>`:card(`<p class="sub" style="margin:0">No request is waiting. Requests you send show here with each step until they are decided.</p>`))
     :`${month.length?`<div class="lv-list">${month.map(reqCard).join("")}</div>`:card(`<p class="sub" style="margin:0">No request was decided in ${monthName(ym)} yet.</p>`)}
       <p class="sub" style="margin-top:8px">History shows ${monthName(ym)} only and clears itself when the month ends. The office keeps the leave register.</p>`;
-  return `<div class="grid g4">${stat("Casual leave left",b.CL??0)}${stat("Sick leave left",b.SL??0)}${stat("Half-day permissions",halfs,"this month")}${stat("Training hours",(u.train||0)+" / "+TRAINING_TARGET,"this year",{bar:pct(u.train||0,TRAINING_TARGET)})}</div>
+  return `<div class="grid g3">${stat("Casual leave left",b.CL??0)}${stat("Sick leave left",b.SL??0)}${stat("Half-day permissions",halfs,"this month")}</div>
     ${tabs}${block(v==="apply"?"New request":v==="track"?"Request tracker":"History · "+monthName(ym),body)}`;
 };
 ACT.lvType=(d,el)=>{const f=el.form;if(f){S.ui.lvfrom=f.from.value;S.ui.lvreason=f.reason.value;}S.ui.lvty=el.value;render(true);};

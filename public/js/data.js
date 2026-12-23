@@ -631,7 +631,7 @@ const MODULE_INFO=[
   ["fees","Fees & accounts","Fee structure, online payment, receipts, dues and reminders, expenses","green"],
   ["parents","Parents & messages","Notices, SMS / WhatsApp / app, parent chat, parent meetings, events and consent","pink"],
   ["safety","Safety & transport","Gate and visitors, pickup control, bus routes and GPS, health room, incidents","red"],
-  ["staff","Staff","Staff records, attendance and leave, payroll, duty roster, training hours","orange"],
+  ["staff","Staff","Staff records, attendance and leave, payroll, duty roster","orange"],
   ["services","Services & reports","Library, stores and stock, helpdesk, rooms and labs","teal"],
   ["hostel","Hostel (optional)","Rooms, roll-call and outpass approval. Only for schools with a hostel","mute"]
 ];

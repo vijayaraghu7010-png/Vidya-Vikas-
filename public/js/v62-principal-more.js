@@ -55,7 +55,7 @@ forP("admissions",function(){
       ${s.admBy||s.docs?(n?`<span class="v62-warn">${n} document${n>1?"s":""} missing</span>`:`<span class="v62-ok">Documents complete</span>`):""}</div></article>`;};
   return `${kp}${filt}<p class="sub">${L.length} of ${all.length} new students · the admission cell adds them; open a card for the full record.</p>
     ${L.length?`<div class="v62-stus">${L.map(cardOf).join("")}</div>`:note(all.length?"No new student matches":"No new students yet",all.length?"Change the search or the class.":"Students admitted this school year appear here.","blue")}`;
-},{title:"New admissions",sub:"Students who joined the school this year. Open a card for the full record."});
+},{title:"New admissions",sub:"Students who joined the school this year. Tap Details for the full record."});
 
 /* ---------- Students: toppers, lowest and discipline ---------- */
 const avgMap=()=>{const m=new Map(),EX=new Map((EXAMS||[]).map(e=>[e.id,e]));

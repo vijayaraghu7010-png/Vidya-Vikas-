@@ -449,7 +449,7 @@ PAGES.profile={name:"My profile",icon:"user",title:"My profile",sub:"Your detail
       +block("Parents",card(rows([["Father",u.father],["Mother",u.mother],["Phone",u.phone]])));}
   else{name=u.n;role=roleLabel();idl=u.id;staffContact(u);
     det=block("Contact",card(rows([["Phone",u.phone],["Email",u.email],["Home address",u.addr||"Not added"],["Emergency contact",u.emName?u.emName+(u.emPhone?" · "+u.emPhone:""):"Not added"]])))+block("Work",card(rows([["Employee ID",u.id],["Role",role],["Subjects",u.subs&&u.subs.join(", ")],["Class teacher of",u.ct&&cl(u.ct)],["Experience",u.exp&&u.exp+" years"],["Joined",u.joined]])))
-      +block("Qualifications",card(rows([["Qualification",u.qual],["Police check",u.police],["Training hours this year",u.train]])));}
+      +block("Qualifications",card(rows([["Qualification",u.qual],["Police check",u.police]])));}
   return `<div class="profhero card">${photoBlock(name)}<div style="min-width:0"><h2>${esc(name)}</h2><p class="sub">${esc(role)} · ${esc(idl)}</p>
       ${canPhoto()&&myPhoto()?`<button type="button" class="linkbtn prof-rm" data-act="photoRemove">Remove photo</button>`:""}</div>${kid&&!S.parent?"":`<button class="btn primary profedit" data-act="profEdit">✎ Edit profile</button>`}</div>
     ${kid&&!S.parent?`<p class="sub" style="margin-top:10px">To change these details, ask your parent to log in and edit the family profile.</p>`:""}

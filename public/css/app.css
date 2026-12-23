@@ -4608,3 +4608,29 @@ body:has(#overlay>*) .vv-pn,body:has(#overlay>*) .vv-install{display:none}
 .ct-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ct-in{width:84px;padding:8px;border:1px solid var(--line,#d8d2c4);border-radius:10px;font:inherit;text-align:center}
 .ct-in.bad{border-color:#b3261e;background:#fdecea}
+
+/* ===== v93 · principal: absent pop-up, admissions list, teaching plan maker ===== */
+.ab-list{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
+.ab-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--surface-2,rgba(0,0,0,.035))}
+.ab-roll{min-width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:#f3dede;color:#8a2a2a}
+.ab-tel a{font-weight:600;white-space:nowrap}
+.na-list{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;border:1px solid var(--line,rgba(0,0,0,.08));background:var(--card,#fff)}
+.na-row{display:flex;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--line,rgba(0,0,0,.07))}
+.na-row:first-child{border-top:0}
+.na-n{min-width:28px;color:var(--muted,#777);font-variant-numeric:tabular-nums}
+.sd{display:flex;flex-direction:column;gap:14px;max-height:68vh;overflow:auto}
+.sd-sec h3{margin:0 0 6px;font-size:.95rem}
+.sd-sec dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 16px}
+.sd-sec dl>div{display:flex;flex-direction:column;padding:6px 0;border-bottom:1px dashed var(--line,rgba(0,0,0,.08))}
+.sd-sec dt{font-size:.78rem;color:var(--muted,#777)}
+.sd-sec dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.lpm-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
+.lpm-t{display:block;padding:10px 0}
+.lpm-rows{display:flex;flex-direction:column;gap:8px}
+.lpm-row{display:grid;grid-template-columns:150px minmax(0,1.3fr) minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--surface-2,rgba(0,0,0,.03))}
+.lpm-row.done{grid-template-columns:150px 1fr;opacity:.8}
+.lpm-when{display:flex;flex-direction:column}.lpm-when small{color:var(--muted,#777)}
+.lpm-row select,.lpm-row input{width:100%;min-width:0}
+@media (max-width:700px){.lpm-row{grid-template-columns:1fr}.na-row{flex-wrap:wrap}}
+.na-row>.grow{flex:1;min-width:0}
+@media (max-width:420px){.lv-steps li,.rp-steps li{min-width:0;padding:0 2px}.lv-steps small,.rp-steps small{font-size:10px}}

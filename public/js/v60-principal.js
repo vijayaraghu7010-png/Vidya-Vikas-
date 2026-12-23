@@ -373,20 +373,20 @@ PAGES.pana={name:"Performance analytics",icon:"chart",mod:"core",title:"Student 
     if(!window.VZ)return note("Charts missing","The chart kit didn't load. Reload the page.","red");
     const years=[curYear(),...new Set([...STUDENTS,...(typeof ALUMNI!=="undefined"?ALUMNI:[])].flatMap(s=>(s.hist||[]).filter(h=>h.marks).map(h=>h.y)))].filter((v,i,a)=>a.indexOf(v)===i);
     const y=years.includes(S.ui.paY)?S.ui.paY:years[0],v=["all","cls","sub","cmp","stu"].includes(S.ui.paV)?S.ui.paV:"all";
-    let R=rowsFor(y);const sem=S.ui.paS||"",exf=S.ui.paE||"";
-    if(sem)R=R.filter(r=>String(r.sem)===sem);if(exf)R=R.filter(r=>r.ex===exf);
+    let R=rowsFor(y);const bdf=["CBSE","State board"].includes(S.ui.paB)?S.ui.paB:"",exf=S.ui.paE||"";
+    if(bdf)R=R.filter(r=>(boardOf(r.cls)==="CBSE"?"CBSE":"State board")===bdf);if(exf)R=R.filter(r=>r.ex===exf);
     const clsAll=[...new Set(R.map(r=>r.cls))].sort(byNum),grades=[...new Set(clsAll.map(c=>c.split("-")[0]))].sort(byNum);
     const g=grades.includes(S.ui.paG)?S.ui.paG:"",secs=clsAll.filter(c=>!g||c.split("-")[0]===g);
     const sec=secs.includes(S.ui.paC)?S.ui.paC:"";const subsAll=[...new Set(R.map(r=>r.sub))].sort();const sub=subsAll.includes(S.ui.paU)?S.ui.paU:"";
     const tabsH=`<div class="seg ad-seg pv-vt" role="group" aria-label="View">${[["all","Whole school"],["cls","One class"],["sub","One subject"],["cmp","Compare classes"],["stu","One student"]].map(([k,l])=>`<button class="segbtn${v===k?" on":""}" data-ui="paV:${k}" aria-pressed="${v===k}">${l}</button>`).join("")}</div>`;
     const F=`<div class="pv-filt pv-af">
       <div class="field"><label for="pa-y">Academic year</label><select id="pa-y" data-set="paY">${opts(years,y)}</select></div>
-      <div class="field"><label for="pa-s">Semester</label><select id="pa-s" data-set="paS">${opts([["","Whole year"],["1","Semester 1 (Jun – Nov)"],["2","Semester 2 (Dec – Apr)"]],sem)}</select></div>
+      <div class="field"><label for="pa-b">Board</label><select id="pa-b" data-set="paB">${opts([["","Both boards"],["CBSE","CBSE"],["State board","State board"]],bdf)}</select></div>
       <div class="field"><label for="pa-e">Exam</label><select id="pa-e" data-set="paE">${opts([["","All exams"],...(EXAMS||[]).map(e=>[e.id,e.name])],exf)}</select></div>
       ${v!=="stu"?`<div class="field"><label for="pa-g">Class</label><select id="pa-g" data-set="paG">${opts([["","All classes"],...grades.map(x=>[x,x==="UKG"?"UKG":"Class "+x])],g)}</select></div>
       <div class="field"><label for="pa-c">Section</label><select id="pa-c" data-set="paC">${opts([["","All sections"],...secs.map(c=>[c,c])],sec)}</select></div>
       <div class="field"><label for="pa-u">Subject</label><select id="pa-u" data-set="paU">${opts([["","All subjects"],...subsAll.map(s=>[s,s])],sub)}</select></div>`:""}</div>`;
-    if(!R.length)return tabsH+F+note("No marks for these filters","Choose another year, semester or exam. Marks appear here as teachers enter them.","blue");
+    if(!R.length)return tabsH+F+note("No marks for these filters","Choose another year, board or exam. Marks appear here as teachers enter them.","blue");
     let Rf=R.filter(r=>(!g||r.cls.split("-")[0]===g)&&(!sec||r.cls===sec)&&(!sub||r.sub===sub));
     let out="";
     if(v==="all"){const bc=grp(Rf,r=>r.cls),bs=grp(Rf,r=>r.sub);
