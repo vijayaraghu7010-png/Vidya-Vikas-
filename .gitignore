@@ -26,3 +26,6 @@ docs/
 # keys for the paper-writing services (never in git)
 *.key
 
+
+# full textbook text for the paper writer (built from the school's PDFs; not for the public repo)
+server/books/

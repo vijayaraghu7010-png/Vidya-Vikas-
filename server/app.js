@@ -39,6 +39,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   setTimeout(()=>{Promise.resolve(D.ready&&D.ready()).catch(()=>{}).then(()=>BRAIN.warm()).catch(()=>{});},0);
   const VOICE=require("./voice.js")({D,MEM,push});
   const BOOKS=require("./qpbooks.js")({D});
+  const TNBOOKS=require("./tnbooks.js");
   const SYSV=()=>MEM.SYS||{};
 
   /* ---------------- one-time changes to the data (run once per store, marked in the shared settings) ---------------- */
@@ -497,7 +498,9 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       const me=(MEM.TEACHERS||[]).find(t=>t.id===sess.uid)||{},as=(MEM.ASSIGN||{})[cls+"|"+sub];
       const mine=sess.role==="principal"||(sess.role==="teacher"&&(as?as===sess.uid:((me.subs||[]).includes(sub)&&(me.sec||[]).includes(cls))));
       if(!mine){json(res,403,{error:"You can make papers only for the classes and subjects you teach."});return;}
-      const bk=await BOOKS.material(b.board==="CBSE"?"CBSE":"Matric",String(b.grade||cls.split("-")[0]),sub,String(b.term||"all"),Array.isArray(b.chapters)?b.chapters:[],9000);
+      const bdk=b.board==="CBSE"?"CBSE":"Matric",grk=String(b.grade||cls.split("-")[0]),chs=Array.isArray(b.chapters)?b.chapters:[];
+      /* v94: a book the admin uploaded comes first; otherwise the school's own textbook built into the server */
+      const bk=await BOOKS.material(bdk,grk,sub,String(b.term||"all"),chs,9000)||TNBOOKS.material(bdk,grk,sub,chs,10000);
       /* v92: writing takes seconds; it runs after the lock is let go, so nobody else waits for it */
       req._after=async()=>{
         const r=await QPAI.write(b,bk);
