@@ -1,6 +1,6 @@
 "use strict";
 /* =====================================================================
-   v87 · Phone notifications (Web Push, free: no outside account) — Node version of Push.java (v89)
+   v87 · Phone notifications (Web Push, free: no outside account) (v89)
    Phones that turned notifications on are kept in the setting "push_subs" with the login that turned them on.
    Messages the app already writes to MSG_LOG ("Your child was marked absent", circulars, results...) become
    notifications, plus approvals, admissions, exam duty, bus changes, voice notes and a daily attendance summary.

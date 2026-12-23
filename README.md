@@ -13,7 +13,7 @@ npm install --omit=dev
 npm start                                   # http://localhost:8090, data in data/kv.db
 npm run lan -- --port=8092                  # also reachable from phones on the same Wi-Fi
 npm start -- --data=my-data                 # keep the data in another folder
-npm run import -- data/erp.db --data=data   # once: copy an old erp.db (Java or old Node server) into data/kv.db
+npm run import -- data/erp.db --data=data   # once: copy an old erp.db (from an older version) into data/kv.db
 ```
 
 On Windows you can also double-click `Start Vidyaa Vikas ERP.bat` (it installs what is needed and copies `data/erp.db` the first time).
@@ -49,7 +49,6 @@ Demo logins are shown on the login page.
 - `server/push.js`: phone notifications (web-push)
 - `server/rules.js`: what each login may see and change. Every save is checked again here, so a browser cannot skip a rule
 - `api/index.js`: the Vercel function; `server/server.js`: the same server on a computer
-- `backend/`: the earlier Spring Boot server (no longer used)
 - `public/`: the app (plain browser scripts, no build step). Later `v*.js` files extend the earlier ones
 - `tests/`: browser checks with puppeteer-core (all logins, phone layouts, readability)
 
