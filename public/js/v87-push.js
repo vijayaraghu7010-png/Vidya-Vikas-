@@ -17,17 +17,18 @@ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="
 const GO={
   parent:{home:"phome",att:"patt",hw:"phw",results:"presult",examtt:"pexamtt",notices:"pnotices",ptm:"pnotices",fees:"pfees",bus:"pbus",leave:"phome"},
   student:{home:"shome",att:"shome",hw:"shw",results:"sresult",examtt:"sexamtt",notices:"snotices",timetable:"stime"},
-  teacher:{home:"tday",att:"tattend",hw:"thomework",marks:"tmarks",examtt:"texamtt",work:"tworks",timetable:"ttimetable",leave:"tleave",notices:"tcirc",voice:"voice",obs:"tobs",approvals:"tleave"},
-  principal:{home:"dash",att:"attendance",approvals:"approvals",admissions:"admissions",work:"otherworks",notices:"circulars",voice:"voice",examtt:"exams",results:"exams",timetable:"timetable",leave:"approvals"},
-  director:{home:"dirdash",att:"attendance",approvals:"dirdash",notices:"circulars",results:"examresults"},
-  office:{home:null,approvals:"approvals",admissions:"admissions",voice:"voice",examtt:"ectt",results:"ecresults",notices:"eccirc"}
+  teacher:{home:"tday",att:"tattend",hw:"thomework",marks:"tmarks",examtt:"texamtt",work:"tworks",timetable:"ttimetable",leave:"tleave",notices:"tcirc",voice:"voice",obs:"tobs",approvals:"tleave",ptm:["tptm","tday"]},
+  principal:{home:"dash",att:"attendance",approvals:"approvals",admissions:"admissions",work:"otherworks",notices:"circulars",voice:"voice",examtt:["exams","dash"],results:["exams","pana"],timetable:"timetable",leave:"approvals",ptm:"pmeet",obs:"obsall"},
+  director:{home:"dirdash",att:["dattend","dirdash"],approvals:["dirapprovals","dirdash"],admissions:["dadmit","dirdash"],notices:"circulars",results:["dresults","examresults"],voice:"voice"},
+  office:{home:["addash","hrec","acnew"],approvals:["approvals","addash"],admissions:["admissions","acnew"],voice:"voice",examtt:"ectt",results:"ecresults",notices:"eccirc"}
 };
+/* v90: a place may list several pages; the first one this login's menu has is opened */
 function pageFor(key){
   if(!S.role)return null;
   const rk=S.role==="student"?(S.parent?"parent":"student"):S.role;
   const ids=menu().flatMap(([,x])=>x).concat(["profile"]);
-  const id=(GO[rk]||{})[key]||key;
-  return id&&ids.includes(id)?id:null;
+  const want=(GO[rk]||{})[key]||key;
+  return [].concat(want).find(id=>id&&ids.includes(id))||null;
 }
 let pending=null;
 function openKey(key){
