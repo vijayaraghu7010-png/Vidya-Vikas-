@@ -229,7 +229,7 @@ const DUTIES=[["ew","Exam work","Runs exams: exam list, exam timetable, halls, r
 function roleFields(t,isT){
   if(!isT){
     if(t.okey==="principal"||t.okey==="admin")return `<div class="field full"><span class="flabel">Role</span><p class="sub" style="margin:0">${t.okey==="principal"?"Principal":"Admin"} · this role is not changed here</p></div>`;
-    return `<div class="field full"><label for="sf-okey">Office role</label><select id="sf-okey" name="okey">${opts(OFF_ROLES(),t.okey||"front")}</select><p class="sub" style="margin:4px 0 0">The role decides which screens they see after logging in. Exam work staff log in at /examcell.</p></div>`;
+    return `<div class="field full"><label for="sf-okey">Office role</label><select id="sf-okey" name="okey">${opts(OFF_ROLES(),t.okey||"front")}</select><p class="sub" style="margin:4px 0 0">The role decides which screens they see after logging in. Exam work is not an office role: give a teacher the Exam work duty.</p></div>`;
   }
   const mine=new Set(t.subs||[]),ctOwner=c=>TEACHERS.find(x=>x.ct===c&&x.id!==t.id);
   return `<div class="field"><label for="sf-board">Board</label><select id="sf-board" name="board">${opts(BOARD_OPTS,t.id?boardOfT(t):"both")}</select></div>
@@ -299,7 +299,7 @@ FORM.adsAdd=d=>{if(!ADM())return;const T=S.ui.adsNewK!=="office";
   else{rec={...base,okey:d.okey};OFFICE.push(rec);}
   LEAVE_BAL[id]={CL:12,SL:12,EL:0};
   closeModal();audit(`Added ${T?"faculty":"office staff"} ${id} ${rec.n}${T?" · "+rec.subs.join(", ")+(rec.ct?" · class teacher "+rec.ct:""):" · "+OFFICE_ROLES[rec.okey].t}`,"Staff only");
-  const how=T?"Faculty tab":rec.okey==="exam"?"Exam work page (/examcell)":"Office staff tab";
+  const how=T?"Faculty tab":rec.okey==="exam"?"no login of their own (exam work is a duty the admin gives to a teacher)":"Office staff tab";
   openModal(()=>modalFrame("Staff added",`<p><b>${esc(rec.n)}</b> is added as ${T?"faculty":esc(OFFICE_ROLES[rec.okey].t)}.</p><div class="rows"><div><span>Staff ID</span><b class="mono">${id}</b></div><div><span>Login</span><b>${id} · ${T?"teacher123":"office123"} · ${how}</b></div></div><p class="sub">Ask them to change the password after the first login. The director and principal are told by email.${T?" Subject classes are given in the timetable (subject allotment).":""}</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adsNew">Add another</button>`}));
   save();};
 ACT.adsCsv=()=>{csvDownload("staff.csv",["ID","Name","Type","Role or subjects","Phone","Email","Qualification","Joined","Emergency contact","Emergency phone"],
