@@ -36,6 +36,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   const SMS=require("./sms.js")({D,MEM,save});
   const QPAI=require("./qpai.js");
   const BRAIN=require("./aibrain.js");BRAIN.use({get:k=>D.metaGet(k),set:(k,v)=>D.setMeta(k,v)});
+  setTimeout(()=>{Promise.resolve(D.ready&&D.ready()).catch(()=>{}).then(()=>BRAIN.warm()).catch(()=>{});},0);
   const VOICE=require("./voice.js")({D,MEM,push});
   const BOOKS=require("./qpbooks.js")({D});
   const SYSV=()=>MEM.SYS||{};
@@ -497,10 +498,13 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       const mine=sess.role==="principal"||(sess.role==="teacher"&&(as?as===sess.uid:((me.subs||[]).includes(sub)&&(me.sec||[]).includes(cls))));
       if(!mine){json(res,403,{error:"You can make papers only for the classes and subjects you teach."});return;}
       const bk=await BOOKS.material(b.board==="CBSE"?"CBSE":"Matric",String(b.grade||cls.split("-")[0]),sub,String(b.term||"all"),Array.isArray(b.chapters)?b.chapters:[],9000);
-      const r=await QPAI.write(b,bk);
-      if(r.err){json(res,r.err.startsWith("Paper writing is not set up")?503:400,{error:r.err});return;}
-      hist(sess,"change","Question paper","Generated "+r.questions.length+" questions for "+cls+" "+sub+" ("+(b.diff||"Mixed")+")",null,ip);
-      json(res,200,{questions:r.questions,asked:r.asked,short:r.short,book:bk?bk.names:null});return;
+      /* v92: writing takes seconds; it runs after the lock is let go, so nobody else waits for it */
+      req._after=async()=>{
+        const r=await QPAI.write(b,bk);
+        if(r.err){json(res,r.err.startsWith("Paper writing is not set up")?503:r.wait?429:400,{error:r.err,wait:r.wait||undefined});return;}
+        hist(sess,"change","Question paper","Generated "+r.questions.length+" questions for "+cls+" "+sub+" ("+(b.diff||"Mixed")+")",null,ip);
+        json(res,200,{questions:r.questions,asked:r.asked,short:r.short,book:bk?bk.names:null});};
+      return;
     }
     /* v80: the admin sees and sets the paper-writing services (keys are never sent back) */
     if(route==="GET /api/admin/writers"||route==="POST /api/admin/writers"){
@@ -846,6 +850,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
         await D.pull(req.method==="POST");
         await api(req,res,url);
       },req.method+" "+url.pathname);
+      if(req._after)await req._after();
     }catch(e){
       if(e.code===409){await D.pull(true).catch(()=>{});}
       if(!res.headersSent)json(res,e.code===413?413:e.code===400?400:e.code===409?409:500,{error:e.code===413?"That is too large.":e.code===400?(e.message&&e.message!=="Bad JSON"?e.message:"Bad request."):e.code===409?e.message:"Something went wrong on the server."});

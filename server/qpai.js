@@ -48,28 +48,39 @@ async function write(b,book){
   const tail=[LANG[sub]||"",b.note?`Teacher's note: ${S(b.note,400)}`:""].filter(Boolean).join("\n\n");
   /* small batches of about 6 questions, all written at the same time: each comes back in a few seconds.
      Batches of one section look at different chapters so they don't repeat each other. */
-  const jobs=[];sections.forEach(x=>{const parts=Math.max(1,Math.ceil(x.n/8));let left=x.n;
+  /* v92: smaller parts (long answers take longer to write), all sent at once; a slow part is raced by a second model */
+  const per=x=>x.m>=5?2:x.m>=3?4:x.m>=2?8:10;   /* fewer requests: the free plan allows 15 a minute for each model */
+  const jobs=[];sections.forEach(x=>{const parts=Math.max(1,Math.ceil(x.n/per(x)));let left=x.n;
     for(let j=0;j<parts;j++){const n=Math.ceil(left/(parts-j));left-=n;
       const focus=parts>1&&chapters.length>1?chapters.filter((_,ci)=>ci%parts===j%parts):chapters;
       jobs.push({x,n,ask:x.m<=2?n+1:n,focus:focus.length?focus:chapters,part:j,parts});}});
   const one=async job=>{const x=job.x;
     const prompt=head+(job.parts>1?`\n\nFor this batch use mainly these chapters: ${job.focus.join("; ")}.`:"")+`\n\nWrite only this part of the paper (use "section": ${x.i} for every question):\n${x.t}${x.d?" ("+x.d+")":""}: exactly ${job.ask} question${job.ask>1?"s":""} of ${x.m} mark${x.m>1?"s":""} each, ${TYPE[x.type]}.`+(tail?"\n\n"+tail:"");
-    const r=await brain.askJSON(SYSTEM,prompt,{maxTokens:Math.min(6000,500+job.ask*(x.m>=4?300:130)),deadline,tag:"qpaper"});
+    const need=Math.max(1,Math.ceil(job.n*0.6));
+    const r=await brain.askJSON(SYSTEM,prompt,{maxTokens:Math.min(6000,400+job.ask*(x.m>=5?320:x.m>=3?200:130)),deadline,tag:"qpaper",
+      check:d=>d&&Array.isArray(d.questions)&&d.questions.filter(q=>q&&String(q.question||"").trim().length>3).length>=need});
+    if(process.env.QP_DEBUG)console.log(`[qp] sec ${x.i} ×${job.ask} (${x.m}m) → ${r.err?"ERR "+r.err:(r.data.questions||[]).length+" q"} via ${r.model||"-"} in ${r.ms||"-"} ms (at ${Date.now()-t0} ms)`);
     return {...r,sec:x.i,want:job.ask};};
   const res=await Promise.all(jobs.map(one));
   /* one top-up round: ask again only for what is still missing in each section */
   const have={};res.forEach(x=>{const n=x.data&&Array.isArray(x.data.questions)?Math.min(x.want,x.data.questions.length):0;have[x.sec]=(have[x.sec]||0)+n;});
   const miss=sections.filter(x=>(have[x.i]||0)<x.n).map(x=>({x,n:x.n-(have[x.i]||0),ask:x.n-(have[x.i]||0)+1,focus:chapters,part:0,parts:1}));
-  if(miss.length&&!res.every(x=>x.err==="nokey")&&deadline-Date.now()>9000){res.push(...await Promise.all(miss.map(one)));}
+  if(miss.length&&!res.every(x=>x.err==="nokey")&&deadline-Date.now()>6000){res.push(...await Promise.all(miss.map(one)));}
   const bad=res.find(r=>r.err);
-  if(bad&&res.every(r=>r.err))return {err:bad.err==="nokey"?"Paper writing is not set up on the school server yet.":"The paper could not be written right now. Please try again in a minute."};
+  if(bad&&res.every(r=>r.err)){if(bad.err==="nokey")return {err:"Paper writing is not set up on the school server yet."};
+    const busy=res.every(r=>/429|quota|busy|503|demand/i.test(String(r.err)));const w=brain.waitHint();
+    return {err:busy?`Paper writing is busy right now (the free limit for this minute is used up). Please try again in about ${w<60?w+" seconds":"a minute"}.`:"The paper could not be written right now. Please try again in a minute.",wait:busy?w:null};}
+  const words=t=>String(t||"").toLowerCase().replace(/\(.*?\)/g," ").split(/[^a-z0-9\u0900-\u0bff]+/).filter(w=>w.length>2&&!/^(the|and|of|for|with|chapter|lesson|unit|part)$/.test(w));
+  const chW=chapters.map(words);
+  const onSyllabus=q=>{const w=words(q.chName);if(!w.length||/^\d+$/.test(String(q.chName).trim()))return true;
+    const i=chW.findIndex(cw=>cw.some(x=>w.includes(x)));if(i<0)return false;q.chName=chapters[i].replace(/\s*\(only:.*$/,"");return true;};
   const r={model:(res.find(x=>x.svc)||{}).svc,data:{questions:res.flatMap(x=>x.data&&Array.isArray(x.data.questions)?x.data.questions.slice(0,x.want).map(q=>({...q,section:x.sec})):[])}};
   const list=r.data.questions.map(q=>{
     const sec=sections.find(x=>x.i===+q.section)||sections.find(x=>x.m===+q.marks)||sections[0];
     const opts=Array.isArray(q.options)?q.options.map(o=>clean(S(o,200))).filter(Boolean).slice(0,4):null;
     const kind=D.kinds.find(k=>k.toLowerCase()===String(q.kind||"").toLowerCase())||D.kinds[0];
     return {kind,sec:sec.i,type:sec.type,marks:sec.m,q:clean(S(q.question,1200)),opts:sec.type==="mcq"&&opts&&opts.length>=2?opts:undefined,a:clean(S(q.answer,600))||"—",chName:S(q.chapter,120)};
-  }).filter(q=>q.q.length>3);
+  }).filter(q=>q.q.length>3&&onSyllabus(q));
   /* no repeated question, then exactly the asked number per section (the spares fill any gap) */
   const seen=new Set(),uniq=list.filter(q=>{const k=q.q.toLowerCase().replace(/[^a-z0-9\u0900-\u0bff]+/g," ").trim();if(seen.has(k))return false;seen.add(k);return true;});
   const out=[];sections.forEach(x=>{out.push(...uniq.filter(q=>q.sec===x.i).slice(0,x.n));});

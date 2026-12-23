@@ -69,7 +69,10 @@ ACT.qgGen=async()=>{
     /* v80: the server answers within its time limit; what is still missing is asked for again (up to 2 more times) */
     const term=(S.ui.qpterm&&S.ui.qpterm[k])||"all";
     const body={cls:p.x.c,sub:p.x.s,grade:p.x.g,board:p.x.b,exam,diff,term,chapters:p.chapters,sections:p.sections,note:S.ui.qpnote};
-    const r=await apiCall("POST","/api/ai/qpaper",body);
+    /* v92: when the free limit for this minute is used up, wait the few seconds the server says and try once more */
+    let r;try{r=await apiCall("POST","/api/ai/qpaper",body);}
+    catch(e){const w=e.status===429&&+((/about (\d+) seconds/.exec(e.message)||[])[1]);if(!(w&&w<=30))throw e;
+      toast(`Paper writing is busy · trying again in ${w} seconds`);await new Promise(z=>setTimeout(z,w*1000+300));r=await apiCall("POST","/api/ai/qpaper",body);}
     for(let round=0;round<2&&r.short&&r.short.length;round++){
       const want=r.short.filter(x=>x.n>0);if(!want.length)break;
       const secs=want.map(x=>({...p.sections[x.i],n:x.n}));
