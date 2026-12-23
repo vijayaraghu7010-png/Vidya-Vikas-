@@ -277,6 +277,8 @@ const ACHIEVE=(()=>{const pick=(cls,i)=>(STUDENTS.filter(s=>s.cls===cls)[i]||{})
     ["9-B",2,"Chess (under-17)","Zone","Third place","5 Aug 2026","Vidyaa Vikas hall"],["7-A",3,"Yoga","State","Participation","18 Oct 2026","Chennai"],["12-A",4,"Volleyball (boys)","District","Winner","2 Nov 2026","District stadium"]]
     .map(([c,i,event,level,pos,date,venue],n)=>({id:"ACH-"+(n+1),sid:pick(c,i),event,level,pos,date,venue,by:null,at:date})).filter(a=>a.sid);})();
 const OD_FORMS=[];
+/* v91 · class tests a teacher conducts: CTESTS = [{id,by,cls,sub,title,date,max,marks:{sid:number|"AB"},status:"draft"|"published",pubAt,at}] */
+const CTESTS=[];
 
 /* the class teacher's part of the student record sheet (v54): details the admission record doesn't have yet,
    health observation, sports and activities, and remarks. ASSESS[sid] = {caste,community,religion,lang,emis,fQual,mQual,

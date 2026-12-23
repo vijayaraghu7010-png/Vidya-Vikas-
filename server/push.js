@@ -114,6 +114,8 @@ module.exports=function makePush({D,bg,log=console.log}){
     if(who.role==="student"){const mine=famOfStudent(who.uid);if(a.fams.has(mine))b.fams.add(mine);return b;}
     if(who.role==="teacher"){
       const my=new Set();teachers().filter(x=>x.id===who.uid).forEach(x=>{if(x.ct)my.add(String(x.ct));(x.sec||[]).forEach(c=>my.add(String(c)));});
+      /* v91: and every class they are given in the subject allotment (a teacher added later has no "sec") */
+      Object.entries((D.MEM&&D.MEM.ASSIGN)||{}).forEach(([k,v])=>{if(v===who.uid)my.add(String(k).split("|")[0]);});
       const ok=famsOfClasses(my,[]);a.fams.forEach(f=>{if(ok.has(f))b.fams.add(f);});a.uids.forEach(u=>b.uids.add(u));
     }
     return b;

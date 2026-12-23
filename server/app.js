@@ -261,7 +261,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     ROSTER:"Duty roster",BOOKS:"Library",ISSUES:"Library",STOCK:"Stores",PURCHASES:"Purchases",TICKETS:"Help desk",BOOKINGS:"Room booking",HOSTEL:"Hostel",APPROVALS:"Approvals",MODULES:"Settings",CHECKLIST:"Checklist",
     ASSEMBLY:"Assembly",CAL:"Calendar",QP:"Question papers",QPAPERS:"Question papers",QEXAMS:"Exam names",MEETINGS:"Meetings",DATAREQ:"Data requests",EXAM_TT:"Exam timetable",WORK_HANDOVERS:"Work handover",OTHER_WORKS:"Other works",OBSERVATIONS:"Observation",
     WORKERS:"Support staff",SATT:"Staff attendance",SATT_MONTH:"Staff attendance",PAYRUNS:"Salary",PAYPLAN:"Salary plan",DIR_TASKS:"Director tasks",TBILLS:"Transport bills",FEE_PLAN:"Fee structure",SYS:"System settings",OLDDATA:"Old records",HSTL:"Hostel",GATELOG:"Gate register",GATE_REPORTS:"Gate register",TEAMS:"Teams",SPORT_ITEMS:"Sports items",SIGNS:"Principal's signature",SBILLS:"Sports bills",
-    BUS_PAPERS:"Bus papers",VOUCHERS:"Transport vouchers",MESS:"Mess",FEE_REMIND_LOG:"Fee reminders",MAIL_SETUP:"Settings",MSG_LOG:"Messages",EMAILS:"Email"};
+    BUS_PAPERS:"Bus papers",CTESTS:"Class tests",VOUCHERS:"Transport vouchers",MESS:"Mess",FEE_REMIND_LOG:"Fee reminders",MAIL_SETUP:"Settings",MSG_LOG:"Messages",EMAILS:"Email"};
   const QUIET=new Set(["SEQ","READ_BY","CERT_SEQ","AUDIT","MSG_LOG","EMAILS"]);
   function hist(sess,kind,area,text,detail,ip,nameOverride){
     D.hist({at:Date.now(),uid:sess?sess.uid:"",name:nameOverride||(sess?whoAmI(sess).name:""),role:roleOf(sess),kind,area:area||"",text:String(text||"").slice(0,600),detail:detail?(JSON.stringify(detail).length<=4000?detail:JSON.stringify(detail).slice(0,4000)):null,ip:ip||""});

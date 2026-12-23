@@ -85,6 +85,10 @@ function redact(name,v,sess,MEM){
           Object.entries(m).forEach(([key,c])=>{if(key===mine||!["parent","student"].includes(c.r))o[id][key]=c;else o[id]["f"+(++k)]={r:"family",at:c.at};});});
         return o;}
       case "OD_FORMS":return v.filter(e=>(e.sids||[]).some(kid)).map(e=>({...e,sids:e.sids.filter(kid)}));
+      case "CTESTS":return (v||[]).filter(t=>t.status==="published"&&f.classes.has(t.cls)).map(t=>{const all=Object.values(t.marks||{}).filter(x=>typeof x==="number"),m={};
+        Object.keys(t.marks||{}).forEach(id=>{if(kid(id))m[id]=t.marks[id];});
+        return {id:t.id,cls:t.cls,sub:t.sub,title:t.title,date:t.date,max:t.max,status:t.status,pubAt:t.pubAt,marks:m,
+          avg:all.length?Math.round(all.reduce((a,b)=>a+b,0)/all.length*10)/10:null,high:all.length?Math.max(...all):null,n:all.length};});
       case "TC_REQ":return v.filter(e=>kid(e.sid));
       case "CERTS":return v.filter(e=>kid(e.sid));
       case "ISSUES":return v.filter(e=>kid(e.sid));
@@ -207,7 +211,7 @@ const W={
   OTHER_WORKS:["principal","teacher"],OBSERVATIONS:["principal","teacher"],
   BUS_PAPERS:["accounts","principal","transport"],VOUCHERS:["accounts","principal"],MESS:["accounts","principal"],
   FEE_REMIND_LOG:["ci","accounts","principal"],MAIL_SETUP:["principal"],SEQ:["any"],
-  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],ADM_REQ:["front","principal","ci"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal"],SBILLS:["pet","accounts","principal"]
+  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],ADM_REQ:["front","principal","ci"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],CTESTS:["teacher","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal"],SBILLS:["pet","accounts","principal"]
 };
 const onlyAppends=ops=>ops.every(o=>o.o==="arradd"&&!(o.p||[]).length);
 const keyOf=el=>isObj(el)?el.v:el;
@@ -727,6 +731,26 @@ function guard(name,ctx){
         if(a.status==="submitted"&&!(a.reply&&(String(a.reply.text||"").trim()||a.reply.file)))return "Add the data (a note or a file) before submitting.";
         if(a.reply&&a.reply.by&&a.reply.by!==uid&&!same(a.reply,b.reply))return "Reply in your own name.";
         if(JSON.stringify(a).length>40000)return "The reply is too long.";}
+      return null;}
+    case "CTESTS":{
+      /* v91 · class tests: a teacher keeps their own tests, for classes and subjects they teach */
+      if(!Array.isArray(after)||after.length>5000)return "The class test list is not right.";
+      const asg=cur("ASSIGN")||{},studs=MEM.STUDENTS||[];
+      for(const c of changed(before,after)){
+        if(!c.a){if(P||(c.b&&c.b.by===uid))continue;return "You can remove only your own tests.";}
+        if(c.b&&!P&&c.b.by!==uid)return "You can change only your own tests.";
+        const t=c.a;if(!P&&t.by!==uid)return "Add tests in your own name.";
+        if(!/^[A-Z0-9]+-[A-Z]$/.test(String(t.cls))||!String(t.sub||"").trim())return "Choose the class and subject.";
+        if(!P&&asg[t.cls+"|"+t.sub]!==uid)return "You can hold tests only for your own classes and subjects.";
+        const ti=String(t.title||"").trim();if(ti.length<2||ti.length>80)return "A test name is 2 to 80 letters.";
+        const max=+t.max;if(!(max>0&&max<=500)||Math.round(max*2)!==max*2)return "Maximum marks are 1 to 500.";
+        if(!["draft","published"].includes(t.status))return "The test status is not right.";
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date||"")))return "Choose the test date.";
+        for(const [sid,m] of Object.entries(t.marks||{})){
+          const st=studs.find(x=>x.id===sid);if(!st||st.cls!==t.cls)return "A mark is for a student who is not in "+t.cls+".";
+          if(m!=="AB"&&!(typeof m==="number"&&m>=0&&m<=max&&Math.round(m*2)===m*2))return "Marks are 0 to "+max+" (halves allowed) or AB for absent.";}
+        if(JSON.stringify(t).length>30000)return "This test is too big.";
+      }
       return null;}
     case "QEXAMS":{
       /* exam names added by teachers for their question papers */
