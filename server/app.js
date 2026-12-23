@@ -445,9 +445,12 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     if(route==="POST /api/avatar/remove"){await kv.one(["HDEL",P+"avatars",lockKeyOf(sess)]);hist(sess,"change","Profile","Removed own profile photo",null,ip);json(res,200,{data:null});return;}
     if(route==="POST /api/logout"){hist(sess,"login","Login","Logged out",null,ip);await D.sessDel([sess.token]);json(res,200,{ok:true},{"Set-Cookie":"vv_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"});return;}
     if(route==="GET /api/me"){json(res,200,{me:whoAmI(sess)});return;}
-    if(route==="GET /api/state"){json(res,200,{rev:D.REVNO,data:stateFor(sess,Object.keys(MEM)),extra:extrasFor(sess),me:whoAmI(sess)});return;}
+    /* v90: online there are several server copies; a page load always reads the newest records first */
+    if(route==="GET /api/state"){await D.pull(true);json(res,200,{rev:D.REVNO,data:stateFor(sess,Object.keys(MEM)),extra:extrasFor(sess),me:whoAmI(sess)});return;}
     if(route==="GET /api/changes"){
       const since=+(url.searchParams.get("since")||0);
+      /* the page already has a newer change than this copy knows (it was saved through another copy): read it first */
+      if(since>D.REVNO)await D.pull(true);
       const names=Object.keys(D.REV).filter(n=>D.REV[n]>since);
       json(res,200,{rev:D.REVNO,data:stateFor(sess,names),extra:names.includes("MARKS")||names.includes("STUDENTS")?extrasFor(sess):undefined});return;
     }

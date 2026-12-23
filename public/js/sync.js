@@ -108,6 +108,7 @@ async function syncFlush(force){
   SYNC.busy=true;
   try{
     const r=await apiCall("POST","/api/sync",{changes});
+    SYNC.saved=(SYNC.saved||0)+1;
     Object.entries(sent).forEach(([n,v])=>{SYNC.snap[n]=v;});
     const before={};Object.keys(r.data||{}).forEach(n=>{before[n]=JSON.stringify(storeGet(n));});
     if(r.extra)SYNC.extra=r.extra;
@@ -144,8 +145,12 @@ document.addEventListener("focusout",()=>{if(SYNC.pendingRender){SYNC.pendingRen
 async function pollOnce(){
   if(!S.role||SYNC.busy||SYNC.polling||document.hidden)return;
   SYNC.polling=true;
+  /* v90: online several server copies answer; an answer that started before one of this page's saves ended,
+     or that is older than what the page has, could bring back what was just changed (e.g. an approval). Drop it. */
+  const seq=SYNC.saved||0,asked=SYNC.rev;
   try{
     const r=await apiCall("GET","/api/changes?since="+SYNC.rev);
+    if(SYNC.busy||(SYNC.saved||0)!==seq||(+r.rev||0)<asked)return;
     if(SYNC.offline){SYNC.offline=false;queueFlush();render(true);}
     const dirty=new Set(dirtyNames());
     const data={};Object.entries(r.data||{}).forEach(([n,v])=>{if(!dirty.has(n))data[n]=v;});
@@ -156,7 +161,7 @@ async function pollOnce(){
       applyRemote(data);
       if(changed)softRender();
     }
-    if(!dirty.size)SYNC.rev=r.rev;
+    if(!dirty.size)SYNC.rev=Math.max(SYNC.rev,+r.rev||0);
   }catch(e){if((e.status===0||e.status>=500)&&!SYNC.offline){SYNC.offline=true;render(true);}}
   finally{SYNC.polling=false;}
 }
