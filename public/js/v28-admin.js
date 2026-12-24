@@ -376,42 +376,54 @@ const loadBar=n=>`<span class="al-load"><i style="width:${Math.min(100,n/MAXP*10
 function missing(){const out=[];CLASSES.slice().sort(clsSort).forEach(c=>subsOfClass(c).forEach(s=>{const cur=ASSIGN[c+"|"+s]||teacherFor(c,s);if(!cur||!TEACHERS.some(t=>t.id===cur))if(cellsOf(c,s).length)out.push([c,s]);}));return out;}
 PAGES.adallot={name:"Subject allotment",icon:"grid",mod:"core",title:"Subject allotment",sub:"Who teaches which subject in each class. Tap a subject to change its teacher.",
   view(){
+    /* v95 · clean layout, same look as the staff window */
     const v=tab("alv","class")==="byt"?"byt":"class";
-    const tabs=`<div class="seg ad-seg al-seg">${[["class","By class"],["byt","By teacher"]].map(([k,l])=>`<button class="segbtn${v===k?" on":""}" data-ui="alv:${k}" aria-pressed="${v===k}">${l}</button>`).join("")}</div>`;
+    const seg=(items,cur,attr)=>`<div class="sfx-seg al-sw" role="radiogroup">${items.map(([k,l])=>`<label><input class="vh" type="radio" name="${attr.name}" value="${k}"${attr.extra||""}${cur===k?" checked":""}><span>${l}</span></label>`).join("")}</div>`;
+    const viewSw=`<div class="sfx-seg al-sw" role="group" aria-label="View">${[["class","By class"],["byt","By teacher"]].map(([k,l])=>`<label><input class="vh" type="radio" name="alv" value="${k}" data-chg="alV"${v===k?" checked":""}><span>${l}</span></label>`).join("")}</div>`;
     const miss=missing();
-    const missNote=miss.length?`<div class="al-miss"><b>${miss.length} subject${miss.length>1?"s have":" has"} no teacher</b><div class="al-chips">${miss.slice(0,12).map(([c,s])=>`<button class="btn sm" data-act="alPick" data-c="${c}" data-s="${esc(s)}">${c} · ${esc(SUBN(s))}</button>`).join("")}${miss.length>12?`<span class="sub">and ${miss.length-12} more</span>`:""}</div></div>`:"";
+    const missNote=miss.length?`<div class="alx-miss"><div><b>${miss.length} subject${miss.length>1?"s have":" has"} no teacher</b><span>Tap one to choose a teacher</span></div><div class="alx-chips">${miss.slice(0,12).map(([c,s])=>`<button class="alx-chip" data-act="alPick" data-c="${c}" data-s="${esc(s)}">${c} · ${esc(SUBN(s))}</button>`).join("")}${miss.length>12?`<span class="sub">+${miss.length-12} more</span>`:""}</div></div>`:"";
+    const ord=(a,b)=>(b.startsWith("UKG")-a.startsWith("UKG"))||clsSort(a,b);
     if(v==="byt"){
-      const list=TEACHERS.slice().sort((a,b)=>a.n.localeCompare(b.n)),tid=list.some(t=>t.id===S.ui.alt)?S.ui.alt:list[0].id,t=list.find(x=>x.id===tid),b=boardOfT(t);
-      const subs=t.subs||[],cls=CLASSES.slice().sort(clsSort).filter(c=>b==="both"||boardOf(c)===b);
-      const groups=subs.map(s=>{const tiles=cls.filter(c=>subsOfClass(c).includes(s)).map(c=>{const cur=ASSIGN[c+"|"+s]||teacherFor(c,s),mine=cur===t.id;
-        return `<button type="button" class="ad-ctile${mine?" on":""}" data-act="alTile" data-c="${c}" data-s="${esc(s)}" aria-pressed="${mine}"><b>${c}</b><small>${mine?"✓ Teaching":cur?esc(nameOf(cur)):"No teacher"}</small></button>`;}).join("");
-        return `<div class="card ad-grp"><h3>${esc(SUBN(s))}</h3>${tiles?`<div class="ad-ctiles">${tiles}</div>`:'<p class="sub">No class on this board has this subject.</p>'}</div>`;}).join("");
+      const list=TEACHERS.filter(t=>!t.left).sort((a,b)=>a.n.localeCompare(b.n)),tid=list.some(t=>t.id===S.ui.alt)?S.ui.alt:list[0].id,t=list.find(x=>x.id===tid),b=boardOfT(t);
+      const subs=t.subs||[],cls=CLASSES.slice().sort(ord).filter(c=>b==="both"||boardOf(c)===b);
+      const groups=subs.map(s=>{const L=cls.filter(c=>subsOfClass(c).includes(s));let mineN=0;
+        const tiles=L.map(c=>{const cur=ASSIGN[c+"|"+s]||teacherFor(c,s),mine=cur===t.id;if(mine)mineN++;
+          return `<button type="button" class="sfx-tile${mine?" on":cur?"":" free"}" data-act="alTile" data-c="${c}" data-s="${esc(s)}" aria-pressed="${mine}" title="${c} · ${mine?"teaching":cur?esc(nameOf(cur)):"no teacher"}"><b>${c}</b><small>${mine?"Teaching":cur?esc(nameOf(cur)):"No teacher"}</small></button>`;}).join("");
+        return `<div class="sfx-card"><div class="sf-cgh"><div><b>${esc(SUBN(s))}</b><span class="sfx-cnt">${mineN?mineN+" class"+(mineN>1?"es":""):"No class yet"}</span></div></div>${tiles?`<div class="sfx-tiles">${tiles}</div>`:'<p class="sfx-hint">No class on this board has this subject.</p>'}</div>`;}).join("");
       const odd=Object.keys(ASSIGN).filter(k=>ASSIGN[k]===t.id&&b!=="both"&&boardOf(k.split("|")[0])!==b);
       const n=loadOf(t.id);
-      return page(tabs+missNote+`<div class="ad-bar"><div class="field"><label for="ui-alt">Teacher</label><select id="ui-alt" data-chg="alT">${list.map(x=>`<option value="${x.id}"${x.id===tid?" selected":""}>${esc(x.n)} · ${loadOf(x.id)} periods</option>`).join("")}</select></div>
-        <div class="field"><label for="ui-altb">Teaches in</label><select id="ui-altb" data-chg="alTB" data-id="${t.id}">${opts(BOARD_OPTS,b)}</select></div></div>
-        <div class="card al-who"><span class="al-av">${ini(t.n)}</span><div class="grow"><b>${esc(t.n)}</b><div class="sub">${subs.map(x=>esc(SUBN(x))).join(", ")||"No subjects yet"}${t.ct?" · class teacher of "+t.ct:""}</div>${loadBar(n)}</div><button class="btn" data-act="alSubs" data-id="${t.id}">Change subjects</button></div>
-        <p class="al-help">Green classes are ${esc(t.n.split(" ").pop())}'s. <b>Tap a class</b> to give it to them; tap a green one to hand it to someone else.</p>
+      return page(`<div class="alx-bar">${viewSw}<div class="field alx-pick"><label class="vh" for="ui-alt">Teacher</label><select id="ui-alt" data-chg="alT">${list.map(x=>`<option value="${x.id}"${x.id===tid?" selected":""}>${esc(x.n)} · ${loadOf(x.id)} periods</option>`).join("")}</select></div></div>
+        ${missNote}
+        <section class="alx-who"><span class="sfx-av">${ini(t.n)}</span><div class="alx-wm"><h2>${esc(t.n)}</h2><p>${esc(t.id)}${t.ct?" · class teacher of "+esc(t.ct):""}</p>
+          <div class="alx-sp">${subs.map(x=>`<span>${esc(SUBN(x))}</span>`).join("")||'<span class="none">No subjects yet</span>'}</div></div>
+          <div class="alx-load"><b>${n}</b><small>periods a week</small>${loadBar(n)}</div>
+          <div class="alx-wa"><span class="sfx-l">Teaches in</span>${seg([["both","Both boards"],["CBSE","CBSE"],["Matric","State Board"]],b,{name:"altb",extra:` data-chg="alTB" data-id="${t.id}"`})}<button class="btn" data-act="alSubs" data-id="${t.id}">Change subjects</button></div></section>
         ${odd.length?note("Classes on the other board",esc(t.n)+" still teaches "+odd.map(k=>k.replace("|"," ")).join(", ")+". Give those classes to someone else, or set Teaches in to Both boards.","red"):""}
-        ${subs.length?groups:note("No subjects","Give this teacher subjects first in Staff and roles.","blue")}`);
+        ${subs.length?`<div class="alx-head"><p class="sfx-hint"><b>Tap a class</b> to give it to ${esc(t.n.split(" ")[0])}. Tap a filled one to hand it to someone else.</p><div class="sfx-legend"><span><i class="on"></i>Teaching</span><span><i></i>Another teacher</span><span><i class="free"></i>No teacher</span></div></div><div class="alx-groups">${groups}</div>`:note("No subjects","Give this teacher subjects first with Change subjects.","blue")}`);
     }
-    const all=CLASSES.slice().sort(clsSort),c=all.includes(S.ui.alc)?S.ui.alc:all[0],ix=all.indexOf(c);
+    const cb=["CBSE","Matric"].includes(S.ui.alcb)?S.ui.alcb:"both";
+    const all=CLASSES.slice().sort(ord).filter(x=>cb==="both"||(boardOf(x)==="CBSE"?"CBSE":"Matric")===cb),c=all.includes(S.ui.alc)?S.ui.alc:all[0],ix=all.indexOf(c);
     const cards=subsOfClass(c).map(s=>{const cur=ASSIGN[c+"|"+s]||teacherFor(c,s),t=TEACHERS.find(x=>x.id===cur),n=cellsOf(c,s).length;
       const free=s===PE?cellsOf(c,s).filter(([d,p])=>!GRID[c][d][p].t).length:0;
-      return `<button type="button" class="card al-card${t?"":" none"}" data-act="alPick" data-c="${c}" data-s="${esc(s)}" aria-label="Change the ${esc(SUBN(s))} teacher of ${c}">
-        <div class="al-sub"><b>${esc(SUBN(s))}</b><small>${n} period${n===1?"":"s"} a week${s===PE?" · Games":""}</small></div>
-        <div class="al-t">${t?`<span class="al-av">${ini(t.n)}</span><span class="grow"><b>${esc(t.n)}</b><small>${loadOf(t.id)} periods a week in all</small></span>`:`<span class="al-av none">?</span><span class="grow"><b>No teacher yet</b><small>Tap to choose</small></span>`}<span class="al-go">Change</span></div>
-        ${free?`<small class="al-warn">${free} Games period${free>1?"s":""} without a P.E.T</small>`:""}</button>`;}).join("");
+      return `<button type="button" class="alx-card${t?"":" none"}" data-act="alPick" data-c="${c}" data-s="${esc(s)}" aria-label="Change the ${esc(SUBN(s))} teacher of ${c}">
+        <div class="alx-ch"><b>${esc(SUBN(s))}</b><span class="alx-per">${n} a week${s===PE?" · Games":""}</span></div>
+        <div class="alx-t">${t?`<span class="sfx-av sm">${ini(t.n)}</span><span class="alx-tn"><b>${esc(t.n)}</b><small>${loadOf(t.id)} periods a week in all</small></span>`:`<span class="sfx-av sm none">?</span><span class="alx-tn"><b>No teacher yet</b><small>Tap to choose one</small></span>`}<span class="alx-go">${t?"Change":"Choose"}</span></div>
+        ${free?`<small class="alx-warn">${free} Games period${free>1?"s":""} without a P.E.T</small>`:""}</button>`;}).join("");
     const none=subsOfClass(c).filter(s=>{const cur=ASSIGN[c+"|"+s]||teacherFor(c,s);return !cur||!TEACHERS.some(t=>t.id===cur);}).length;
-    return page(tabs+missNote+`<div class="al-cls"><button class="btn" data-act="alStep" data-n="-1"${ix?"":" disabled"} aria-label="Previous class">‹</button>
-        <div class="field"><label for="al-c">Class</label><select id="al-c" data-chg="alC">${all.map(x=>`<option value="${x}"${x===c?" selected":""}>${x} · ${BNAME(x)}</option>`).join("")}</select></div>
+    const ct=TEACHERS.find(x=>x.ct===c);
+    return page(`<div class="alx-bar">${viewSw}${seg([["both","All boards"],["CBSE","CBSE"],["Matric","State Board"]],cb,{name:"alcb",extra:' data-chg="alCB"'})}</div>
+      ${missNote}
+      <section class="alx-cls"><div class="alx-step"><button class="btn" data-act="alStep" data-n="-1"${ix>0?"":" disabled"} aria-label="Previous class">‹</button>
+        <div class="field"><label class="vh" for="al-c">Class</label><select id="al-c" data-chg="alC">${all.map(x=>`<option value="${x}"${x===c?" selected":""}>${x} · ${BNAME(x)}</option>`).join("")}</select></div>
         <button class="btn" data-act="alStep" data-n="1"${ix<all.length-1?"":" disabled"} aria-label="Next class">›</button></div>
-      <p class="al-help"><b>${c}</b> · ${subsOfClass(c).length} subjects${none?` · <span style="color:var(--red)">${none} without a teacher</span>`:" · every subject has a teacher"}. Tap a subject to change its teacher.</p>
-      <div class="al-grid">${cards}</div>
-      ${note("What happens when you change a teacher","The new teacher takes every period of that subject in this class's timetable at once. If they are already busy at one of those periods, you are told first.","blue")}`);
+        <div class="alx-stats"><span><b>${subsOfClass(c).length}</b> subjects</span><span class="${none?"bad":"good"}">${none?`<b>${none}</b> without a teacher`:"Every subject has a teacher"}</span><span>Class teacher <b>${ct?esc(ct.n):"none"}</b></span></div></section>
+      <div class="alx-grid">${cards}</div>
+      <p class="sfx-hint alx-foot">When you change a teacher, the new one takes every period of that subject in this class's timetable at once. If they are busy at one of those periods, you are told first.</p>`);
   }};
+ACT.alV=(d,el)=>{S.ui.alv=el.value;render(true);};
+ACT.alCB=(d,el)=>{S.ui.alcb=el.value;render(true);};
 ACT.alC=(d,el)=>{S.ui.alc=el.value;render(true);};
-ACT.alStep=d=>{const all=CLASSES.slice().sort(clsSort),i=all.indexOf(all.includes(S.ui.alc)?S.ui.alc:all[0])+(+d.n);if(all[i]){S.ui.alc=all[i];render(true);}};
+ACT.alStep=d=>{const cb=["CBSE","Matric"].includes(S.ui.alcb)?S.ui.alcb:"both",all=CLASSES.slice().sort((a,b)=>(b.startsWith("UKG")-a.startsWith("UKG"))||clsSort(a,b)).filter(x=>cb==="both"||(boardOf(x)==="CBSE"?"CBSE":"Matric")===cb),i=all.indexOf(all.includes(S.ui.alc)?S.ui.alc:all[0])+(+d.n);if(all[i]){S.ui.alc=all[i];render(true);}};
 /* choose a teacher: the best choices first (teaches the subject, free at those periods, fewer periods) */
 ACT.alPick=d=>{const c=d.c,s=d.s;S.ui.alPickAll=false;S.ui.alPk=[c,s];openModal(pickModal);};
 ACT.alPickAll=()=>{S.ui.alPickAll=true;openModal(pickModal);};
