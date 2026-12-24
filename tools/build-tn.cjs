@@ -82,7 +82,7 @@ const fileFor=key=>{const [b,g,s]=key.split("|");return path.join(OUT,`${b}-${g}
 const index={},report=[];
 for(const bk of SPEC){if(only&&!bk.key.startsWith(only))continue;
   const chapters=[];let bad=0,unit=0;
-  for(const part of bk.parts){const P=pagesOf(part.file),st=locate(P,part.ch,part),chapters0=chapters,mine=[];{const chapters=mine;
+  let pi=-1;for(const part of bk.parts){pi++;const P=pagesOf(part.file),st=locate(P,part.ch,part),chapters0=chapters,mine=[];{const chapters=mine;
     const pos=st.map(x=>x<-1?-x-2:x);
     part.ch.forEach((name,i)=>{let s=pos[i];if(st[i]<-1)report.push(`  ? ${bk.key} · weak start for ${name} (page ${s+1})`);
       if(s<0){bad++;report.push(`  ✗ ${bk.key} · not found: ${name}`);chapters.push({name:(part.prefix||"")+name,subs:[],text:"",term:part.term});return;}
@@ -91,18 +91,21 @@ for(const bk of SPEC){if(only&&!bk.key.startsWith(only))continue;
     /* English: the prose, poem and supplementary of a unit make one lesson, as in the book's units (and in the Class 10 list) */
     if(part.group){for(let j=0;j<mine.length;j+=part.group){const g=mine.slice(j,j+part.group),bare=x=>x.name.replace(/^[A-Za-z]+\s*:\s*/,"");
         chapters0.push({name:`Unit ${++unit}: `+g.map(bare).join(" · "),subs:g.map(x=>x.name),text:g.map(x=>"### "+x.name+"\n"+x.text).join("\n\n"),term:part.term,pages:[(g[0].pages||[0])[0],(g[g.length-1].pages||[0,0])[1]]});}}
-    else chapters0.push(...mine);}
+    else chapters0.push(...mine);
+    chapters0.forEach(c=>{if(c.part==null)c.part=pi;});}
   /* the same name in two term books ("Geometry"): add the term */
   const cnt={};chapters.forEach(c=>{cnt[c.name]=(cnt[c.name]||0)+1;});chapters.forEach(c=>{if(cnt[c.name]>1&&c.term)c.name+=` (Term ${c.term})`;});
   const chars=chapters.reduce((a,c)=>a+c.text.length,0);
   report.push(`${bad?"!":"✓"} ${bk.key}: ${chapters.length} chapters, ${Math.round(chars/1000)}k chars`+(CHECK?"\n"+chapters.map(c=>`     ${c.pages?String(c.pages[0]).padStart(3)+"-"+String(c.pages[1]).padEnd(3):"  ?    "} ${c.name} · ${c.subs.length} subtopics${c.subs.length?": "+c.subs.slice(0,4).join(" | "):""}`).join("\n"):""));
-  index[bk.key]={book:"Samacheer Kalvi · "+bk.title,ch:chapters.map(c=>c.name),sub:Object.fromEntries(chapters.map((c,i)=>[i,c.subs]).filter(x=>x[1].length)),term:chapters.some(c=>c.term)?chapters.map(c=>c.term||0):undefined};
+  /* a book in parts (Volume 1 and 2; Bio-Botany and Bio-Zoology): which part each chapter is in, for the paper page */
+  const parts=bk.parts.length>1&&!bk.parts.some(x=>x.term)?bk.parts.map((x,i)=>x.prefix?"Bio-"+x.prefix.replace(/:\s*$/,""):"Volume "+(i+1)):null;
+  index[bk.key]={...(parts?{parts,part:chapters.map(c=>c.part)}:{}),book:"Samacheer Kalvi · "+bk.title,ch:chapters.map(c=>c.name),sub:Object.fromEntries(chapters.map((c,i)=>[i,c.subs]).filter(x=>x[1].length)),term:chapters.some(c=>c.term)?chapters.map(c=>c.term||0):undefined};
   if(!CHECK){fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(fileFor(bk.key),zlib.gzipSync(JSON.stringify({book:"Tamil Nadu "+bk.title,chapters:chapters.map(({name,subs,text,term})=>({name,subs,text,term}))}),{level:9}));}}
 console.log(report.join("\n"));
 if(!CHECK&&!only){
   const js=`/* v96 · State Board chapters and subtopics from the Tamil Nadu textbooks (built by tools/build-tn.cjs; do not edit by hand).
    These replace the starter lists of v57 for the State Board; a school's own saved list still comes first. */
 (function(){const B=window.SYL_BOOKS=window.SYL_BOOKS||{};const T=${JSON.stringify(index)};
-Object.entries(T).forEach(([k,v])=>{const o=B[k]||{},ex0=o.ex&&o.ex[0];B[k]=Object.assign(o,{book:v.book,ch:v.ch,sub:v.sub});if(v.term)B[k].term=v.term;
+Object.entries(T).forEach(([k,v])=>{const o=B[k]||{},ex0=o.ex&&o.ex[0];B[k]=Object.assign(o,{book:v.book,ch:v.ch,sub:v.sub});if(v.term)B[k].term=v.term;if(v.parts){B[k].parts=v.parts;B[k].part=v.part;}
   if(ex0){B[k].ex={};v.ch.forEach((_,n)=>{B[k].ex[n]=ex0.slice();});}});})();\n`;
   fs.writeFileSync(path.join(ROOT,"public","js","v96-tn-syllabus.js"),js);console.log("wrote v96-tn-syllabus.js",Math.round(js.length/1024)+"KB");}

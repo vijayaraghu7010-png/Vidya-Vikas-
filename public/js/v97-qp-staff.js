@@ -51,6 +51,19 @@ function readyPanel(k){
     ${others.length?`<span class="flabel">Your other papers</span><div class="qx-oth">${others.map(o=>{const y=V.ctxOf(o),[st,tone]=statusOf(o);
       return `<button type="button" data-act="qxPick" data-k="${esc(o)}"><b>${esc(cl(y.c))} · ${esc(y.s)}</b><span class="qx-st t-${tone}">${esc(st)}</span></button>`;}).join("")}</div>`:""}</div>`;}
 
+/* terms are only for classes 1–7 (UKG too); from class 8 the paper follows the book */
+const termClass=x=>/^(UKG|LKG|[1-7])$/.test(String(x.g));
+const partsOf=x=>{const b=window.SYL_BOOKS&&SYL_BOOKS[(x.b==="CBSE"?"CBSE":"Matric")+"|"+x.g+"|"+x.s];
+  return b&&b.parts&&b.part&&b.part.length===x.i.chapters.length&&b.ch.every((c,i)=>c===x.i.chapters[i])?b:null;};
+const partNow=k=>(S.ui.qxPart&&S.ui.qxPart[k])||"all";
+function bookBlock(k,x){
+  const pb=partsOf(x),n=x.i.chapters.length,pn=partNow(k);
+  const idx=pb&&pn!=="all"?pb.part.map((v,i)=>v===+pn?i:-1).filter(i=>i>=0):[...Array(n).keys()];
+  const rng=idx.length?(idx[0]+1)+"–"+(idx[idx.length-1]+1):"—";
+  return `<span class="flabel" style="display:block;margin-top:14px">Book</span>
+    <div class="qx-book"><b>${x.i.book?esc(x.i.book):"Book not named yet"}</b><span>${n} chapters · ${bdName(x.b)}${x.i.book?"":" · add the book and its chapters in Syllabus"}</span></div>
+    ${pb?`<div class="seg qt-terms" role="group" aria-label="Part of the book">${pb.parts.map((l,i)=>`<button type="button" data-act="qxPart" data-p="${i}" aria-pressed="${pn===String(i)}">${esc(l)}</button>`).join("")}<button type="button" data-act="qxPart" data-p="all" aria-pressed="${pn==="all"}">Whole book</button></div>`:""}
+    <p class="sub qt-note">${pb&&pn!=="all"?`${esc(pb.parts[+pn])}: chapters ${rng} of ${n}.`:`Questions from the whole book, chapters 1–${n}.`}</p>`;}
 const base=PAGES.tqpaper.view;
 PAGES.tqpaper.sub="Your classes and papers: pick a class, choose what to ask, then check every question and download.";
 PAGES.tqpaper.view=function(){
@@ -59,10 +72,12 @@ PAGES.tqpaper.view=function(){
   const k=V.curKey(),x=V.ctxOf(k);
   /* classes with term books open on the current term, once */
   S.ui.qpterm=S.ui.qpterm||{};S.ui.qxTermSet=S.ui.qxTermSet||{};
-  if(!S.ui.qxTermSet[k]){S.ui.qxTermSet[k]=1;const tm=termBook(x);
+  if(!S.ui.qxTermSet[k]){S.ui.qxTermSet[k]=1;const tm=termClass(x)&&termBook(x);
     if(tm&&!S.ui.qpterm[k]){const t=termNow(),idx=tm.map((v,i)=>v===+t?i:-1).filter(i=>i>=0);
       if(idx.length){S.ui.qpterm[k]=t;S.ui.qbch=S.ui.qbch||{};S.ui.qbch[k]=idx;}}}
+  if(!termClass(x))S.ui.qpterm[k]="all";
   let h=base.apply(this,arguments);
+  if(!termClass(x))h=h.replace(/<span class="flabel" style="display:block;margin-top:14px">Term<\/span>[\s\S]*?<p class="sub qt-note">[\s\S]*?<\/p>/,bookBlock(k,x));
   /* the tiles replace the class dropdowns */
   h=h.replace(/<div class="field"><label for="ui-qpk">[\s\S]*?<\/select><\/div>/,"");
   h=h.replace(/<div class="row"><div class="field"><label for="ui-qpk">[\s\S]*?<\/select><\/div><\/div>/,"");
@@ -73,5 +88,8 @@ PAGES.tqpaper.view=function(){
 };
 ACT.qxPick=d=>{if(!pairsK().includes(d.k))return;S.ui.qpk=d.k;render(true);
   const el=document.querySelector('.qx-tile[aria-pressed="true"]');if(el&&el.scrollIntoView)el.scrollIntoView({block:"nearest",inline:"nearest"});};
-READ_ACTS.add("qxPick");
+ACT.qxPart=d=>{const k=V.curKey(),x=V.ctxOf(k),pb=partsOf(x);if(!pb&&d.p!=="all")return;
+  S.ui.qxPart=S.ui.qxPart||{};S.ui.qxPart[k]=d.p;S.ui.qbch=S.ui.qbch||{};
+  S.ui.qbch[k]=d.p==="all"?x.i.chapters.map((_,i)=>i):pb.part.map((v,i)=>v===+d.p?i:-1).filter(i=>i>=0);render(true);};
+READ_ACTS.add("qxPick");READ_ACTS.add("qxPart");
 })();
