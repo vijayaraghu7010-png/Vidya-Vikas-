@@ -6,7 +6,7 @@
    taught, the parts around the subtopics already done). Kept out of git; deployed with the server. */
 const fs=require("fs"),path=require("path"),zlib=require("zlib");
 const DIR=path.join(__dirname,"books"),cache=new Map();
-const norm=s=>String(s||"").toLowerCase().normalize("NFC").replace(/^(history|geography|civics|economics)\s*:\s*/,"").replace(/[^a-z0-9\u0b80-\u0bff]+/g," ").trim();
+const norm=s=>String(s||"").toLowerCase().normalize("NFC").replace(/^(history|geography|civics|economics|science|social science)\s*:\s*/,"").replace(/[^a-z0-9\u0b80-\u0bff]+/g," ").trim();
 const file=(b,g,s)=>path.join(DIR,`${b}-${g}-${s}`.toLowerCase().replace(/[^a-z0-9-]+/g,"_")+".json.gz");
 function load(b,g,s){const f=file(b,g,s);if(cache.has(f))return cache.get(f);
   let v=null;try{v=JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString("utf8"));v.chapters.forEach(c=>{c.key=norm(c.name);});}catch(e){v=null;}

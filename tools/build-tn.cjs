@@ -14,11 +14,48 @@ const words=s=>norm(s).split(" ").filter(w=>w.length>2&&!["and","the","for","wit
 const JUNK=/\.indd|www\.tntextbooks\.in|^\s*\d{2}[-/]\d{2}[-/]\d{4}\s+\d{1,2}:\d{2}/;
 const CUE=/learning\s+objectives?|learning\s+outcomes?|chapter\s+outline|warm\s*up|\bunit\b|\bchapter\b|\blesson\b|introduction/i;
 const ENDS=/practical|glossary|answers?\b|appendix|annexure|references?\b|acknowledg|competitive/i;
-function pagesOf(file){const f=path.join(SRC,"raw",file+".txt");if(!fs.existsSync(f))throw new Error("missing "+f);return fs.readFileSync(f,"utf8").split("\f");}
+/* a scanned book, or a Tamil book whose text layer is unreadable, is read from its OCR text (docs/books-src/ocr) */
+function pagesOf(file){const o=path.join(SRC,"ocr",file+".txt"),f=fs.existsSync(o)?o:path.join(SRC,"raw",file+".txt");if(!fs.existsSync(f))throw new Error("missing "+f);return fs.readFileSync(f,"utf8").split("\f");}
 const tocOf=P=>{const n=Math.min(25,P.length);
   for(let i=0;i<n;i++)if(/^\s*(C\s*O\s*N\s*T\s*E\s*N\s*T\s*S?|Table of Contents)\s*$/im.test(P[i]))return i;
   for(let i=0;i<n;i++)if(/C\s*O\s*N\s*T\s*E\s*N\s*T\s*S|\bContents\b|Table of Contents/i.test(P[i]))return i;return -1;};
 const footer=p=>(p.match(/[^\s]*\.indd/)||[""])[0];
+/* subtopics read from OCR text: drop the noise around them ("Odd and Even numbers oii ae [", "(2)") and single stray words */
+const isOcr=file=>fs.existsSync(path.join(SRC,"ocr",file+".txt"));
+function ocrClean(list,file){if(!isOcr(file))return list;
+  return list.map(x=>x.replace(/\s*[\(\[]\d+[\)\]]/g,"").replace(/(\s+([^\sA-Za-z]+|[a-z]{1,3}))+\s*$/,"").replace(/[^A-Za-z)!?.]+$/,"").trim())
+    .filter(x=>x.split(/\s+/).length>=2&&!/[|\[\]{}<>@#%]/.test(x));}
+/* books whose lesson titles cannot be found in the OCR text (Tamil): printed start pages from the contents page (pg),
+   and the gap between printed and PDF page numbers found by matching the titles on the candidate pages */
+const ltoks=t=>(t.normalize("NFC").match(/[\p{L}\p{M}]{3,}/gu)||[]).map(w=>w.toLowerCase());
+function pgStarts(P,part){
+  const toc=P.findIndex((p,i)=>i<20&&/பொருளடக்கம்|contents?\b/i.test(p)),o0=toc>=0?toc:4;let best=null;
+  for(let off=part.off!=null?part.off:o0;off<=(part.off!=null?part.off:o0+12);off++){let sc=0;
+    part.pg.forEach((g,i)=>{const pi=g-1+off;if(pi>=P.length)return sc-=9;const head=new Set(ltoks(P[pi].split("\n").slice(0,18).join(" ")));
+      const T=ltoks(part.ch[i]);if(T.length)sc+=T.filter(w=>head.has(w)).length/T.length;});
+    if(!best||sc>best.sc+1e-9)best={off,sc};}
+  const st=part.pg.map(g=>g-1+best.off);if(part.end)st.lastEnd=part.end-1+best.off;
+  if(part.off==null&&best.sc<part.pg.length*0.25)report.push(`  ? ${part.file} · page offset ${best.off} matched few titles (${best.sc.toFixed(1)}/${part.pg.length})`);
+  return st;}
+/* OCR chapter text: drop print footers and lines that are mostly picture noise (fewer than 60% letters, or under 4 letters) */
+function ocrText(t,file){if(!isOcr(file))return t;
+  return t.split("\n").filter(l=>{if(/indd\b/i.test(l))return false;const L=(l.match(/[\p{L}\p{M}]/gu)||[]).length,n=l.replace(/\s/g,"").length;
+    return n===0||(L>=4&&L/n>=0.6);}).join("\n").replace(/\n{3,}/g,"\n\n");}
+/* primary books: the unit number in each page's .indd footer ("1st Std_English_Unit 3_Term 3.indd") */
+const unitOf=p=>{const m=/([^\n]*(?:indd|\.ndd)\b[^\n]*)/i.exec(p);if(!m)return null;m[1]=m[1].replace(/((?:unit|chap)[\s_\-.]*)0?[lLI|]{1,2}\.?(?=indd)/i,"$11.");
+  const u=/(?:unit|lesson|chapter|chap|ch|U|L)[\s_\-.]*0?(\d{1,2})(?!\d)/i.exec(m[1].replace(/Term[\s_\-]*\d/ig,"").replace(/\d+(st|nd|rd|th)\s*Std/ig,""));return u?+u[1]:null;};
+function unitStarts(P,n){
+  /* runs of pages with the same unit number; each unit is its longest run (a stray footer on the preface is ignored) */
+  const runs=[];P.forEach((p,i)=>{const u=unitOf(p);if(u==null||u>n)return;const r=runs[runs.length-1];if(r&&r.u===u&&i-r.e<=3)r.e=i;else runs.push({u,s:i,e:i});});
+  const best={};runs.forEach(r=>{if(!best[r.u]||r.e-r.s>best[r.u].e-best[r.u].s)best[r.u]=r;});
+  const t0=tocOf(P)+1;
+  if(!best[1]&&Object.keys(best).length===n-1&&best[2]){   /* unit 1 printed without a footer: it opens at the first "Learning objectives" page */
+    let s1=-1;for(let i=Math.max(0,t0);i<best[2].s;i++)if(/learning\s+(objectives|outcomes)/i.test(P[i])){s1=i;break;}
+    if(s1<0&&t0>0)s1=t0;if(s1>=0)best[1]={u:1,s:s1,e:s1};}
+  const g=Object.values(best).sort((a,b)=>a.u-b.u);if(g.length!==n)return null;
+  g.forEach(x=>{if(t0>0&&x.s<t0)x.s=t0;});
+  for(let i=1;i<g.length;i++)if(g[i].s<=g[i-1].s)return null;
+  const st=g.map(x=>x.s),L=g[g.length-1];st.lastEnd=Math.max(...runs.filter(r=>r.u===L.u&&r.s>=L.s).map(r=>r.e))+1;return st;}
 /* where each chapter starts: the first page after the previous one whose top has the title and an opening cue */
 const STRONG=/learning\s+objectives?|learning\s+outcomes?|chapter\s+outline|warm\s*up|after\s+(studying|the\s+completion\s+of|learning)\s+this|will\s+be\s+able\s+to|lesson\s+outline|in\s+this\s+(unit|chapter|lesson),?\s+(the\s+)?students/i;
 const toks=s=>norm(s).split(" ").filter(w=>w.length>1&&!["and","the","of","in","to","for","with","its","from","into","an"].includes(w));
@@ -30,7 +67,7 @@ function locate(P,titles,opt={}){
   const cue=P.map(p=>{const h=p.split("\n").map(l=>l.trim()).filter(Boolean).slice(0,4).join(" ");
     if(/^(ict\s+corner|activity|evaluation|exercise|answers?)\b/i.test(h))return -1;
     return /^(unit|chapter|lesson)\s*[-–:]?\s*([0-9]{1,2}|[ivx]{1,4})\b/i.test(h)||STRONG.test(p.slice(0,3500))?1:CUE.test(p.slice(0,600))?.3:0;});
-  const T=titles.map(r=>toks(r.replace(/^(prose|poem|supplementary|botany|zoology|play|history|geography|civics|economics)\s*:\s*/i,"")));
+  const T=titles.map(r=>toks(r.replace(/^(prose|poem|supplementary|botany|zoology|play|history|geography|civics|economics|science|social science)\s*:\s*/i,"")));
   /* a picture opening whose only text at the top is the chapter number ("2 / Al-Khwarizmi") */
   const lone=P.map(p=>{const l=p.split("\n").map(x=>x.trim()).filter(Boolean);return /^\d{1,2}$/.test(l[0]||"")&&!/^\d/.test(l[1]||"")&&p.replace(/\s+/g," ").length<2500&&!/Example|Exercise|Solution|Answer/i.test(l.slice(0,8).join(" "))?+l[0]:0;});
   const sc=(i,p)=>{if(p<t0||p>=N)return -1e9;const w=T[i],f=w.length?w.filter(x=>top[p].has(x)).length/w.length:0;
@@ -82,12 +119,12 @@ const fileFor=key=>{const [b,g,s]=key.split("|");return path.join(OUT,`${b}-${g}
 const index={},report=[];
 for(const bk of SPEC){if(only&&!bk.key.startsWith(only))continue;
   const chapters=[];let bad=0,unit=0;
-  let pi=-1;for(const part of bk.parts){pi++;const P=pagesOf(part.file),st=locate(P,part.ch,part),chapters0=chapters,mine=[];{const chapters=mine;
+  let pi=-1;for(const part of bk.parts){pi++;const P=pagesOf(part.file),uu=part.units?unitStarts(P,part.ch.length):null,us=uu||(part.pg?pgStarts(P,part):null),st=us||(part.units&&report.push(`  ✗ ${bk.key} · footer units do not match ${part.file}`),locate(P,part.ch,part)),chapters0=chapters,mine=[];{const chapters=mine;
     const pos=st.map(x=>x<-1?-x-2:x);
     part.ch.forEach((name,i)=>{let s=pos[i];if(st[i]<-1)report.push(`  ? ${bk.key} · weak start for ${name} (page ${s+1})`);
       if(s<0){bad++;report.push(`  ✗ ${bk.key} · not found: ${name}`);chapters.push({name:(part.prefix||"")+name,subs:[],text:"",term:part.term});return;}
-      const nx=pos.slice(i+1).find(x=>x>=0),e=nx!=null?nx:endOf(P,s),text=clean(P.slice(s,e).join("\n"));
-      chapters.push({name:(part.prefix||"")+name,subs:(part.subs&&part.subs[i])||subsOf(text).map(titleCase),text,term:part.term,pages:[s+1,e]});});}
+      const nx=pos.slice(i+1).find(x=>x>=0),e=nx!=null?nx:(st.lastEnd||endOf(P,s)),text=clean(ocrText(P.slice(s,e).join("\n"),part.file));
+      chapters.push({name:(part.prefix||"")+name,subs:(part.subs&&part.subs[i])||ocrClean(subsOf(text).map(titleCase),part.file),text,term:part.term,pages:[s+1,e]});});}
     /* English: the prose, poem and supplementary of a unit make one lesson, as in the book's units (and in the Class 10 list) */
     if(part.group){for(let j=0;j<mine.length;j+=part.group){const g=mine.slice(j,j+part.group),bare=x=>x.name.replace(/^[A-Za-z]+\s*:\s*/,"");
         chapters0.push({name:`Unit ${++unit}: `+g.map(bare).join(" · "),subs:g.map(x=>x.name),text:g.map(x=>"### "+x.name+"\n"+x.text).join("\n\n"),term:part.term,pages:[(g[0].pages||[0])[0],(g[g.length-1].pages||[0,0])[1]]});}}
