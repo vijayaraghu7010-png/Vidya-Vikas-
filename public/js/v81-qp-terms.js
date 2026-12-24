@@ -10,7 +10,11 @@ if(!PAGES.tqpaper||!window.vvQP)return;
 const V=window.vvQP;
 const TERMS=[["1","Term 1"],["2","Term 2"],["3","Term 3"],["all","All terms"]];
 const termOf=k=>(S.ui.qpterm&&S.ui.qpterm[k])||"all";
-const share=(n,t)=>t==="all"?[...Array(n).keys()]:[...Array(n).keys()].filter(i=>Math.min(2,Math.floor(i*3/n))===+t-1);
+/* which chapters a term covers: the term each chapter's book belongs to (classes 1–7 have three term books),
+   or else the year's chapters split in three */
+const termsOf=x=>{const b=window.SYL_BOOKS&&SYL_BOOKS[(x.b==="CBSE"?"CBSE":"Matric")+"|"+x.g+"|"+x.s];
+  return b&&b.term&&b.term.length===x.i.chapters.length&&b.ch.every((c,i)=>c===x.i.chapters[i])?b.term:null;};
+const share=(n,t,tm)=>t==="all"?[...Array(n).keys()]:tm?[...Array(n).keys()].filter(i=>tm[i]===+t):[...Array(n).keys()].filter(i=>Math.min(2,Math.floor(i*3/n))===+t-1);
 const BK={};  /* books known for "board|grade|sub" */
 async function booksFor(x){const key=x.b+"|"+x.g+"|"+x.s;if(BK[key]!==undefined)return;BK[key]=null;
   try{const j=await apiCall("GET","/api/qpbooks?board="+encodeURIComponent(x.b==="CBSE"?"CBSE":"Matric")+"&grade="+encodeURIComponent(x.g)+"&sub="+encodeURIComponent(x.s));BK[key]=j.books||[];}catch(e){BK[key]=[];}
@@ -25,17 +29,17 @@ PAGES.tqpaper.view=function(){
   const x=V.ctxOf(k),t=termOf(k),key=x.b+"|"+x.g+"|"+x.s;
   if(BK[key]===undefined)setTimeout(()=>booksFor(x),0);
   const bks=(BK[key]||[]).filter(b=>t==="all"||b.term===t||b.term==="all");
-  const n=x.i.chapters.length,idx=share(n,t);
+  const n=x.i.chapters.length,tm=termsOf(x),idx=share(n,t,tm);
   const blk=`<span class="flabel" style="display:block;margin-top:14px">Term</span>
     <div class="seg qt-terms" role="group" aria-label="Term">${TERMS.map(([v,l])=>`<button type="button" data-act="qpTerm" data-t="${v}" aria-pressed="${t===v}">${l}</button>`).join("")}</div>
-    <p class="sub qt-note">${t==="all"?"Questions from every chapter of the year.":`${l3(t)}: chapters ${idx.length?(idx[0]+1)+"–"+(idx[idx.length-1]+1):"—"} of ${n}.`}
+    <p class="sub qt-note">${t==="all"?"Questions from every chapter of the year.":`${l3(t)}: ${tm?`the Term ${t} book, chapters ${idx.length?(idx[0]+1)+"–"+(idx[idx.length-1]+1):"—"}`:`chapters ${idx.length?(idx[0]+1)+"–"+(idx[idx.length-1]+1):"—"}`} of ${n}.`}
       ${bks.length?` Written from the school's book: <b>${[...new Set(bks.map(b=>b.name))].map(esc).join(", ")}</b>.`:""}</p>`;
   return h.replace(/(<span class="flabel" style="display:block;margin-top:14px">Chapters to cover)/,blk+"$1");
 };
 const l3=t=>"Term "+t;
 ACT.qpTerm=d=>{const k=V.curKey();if(!k)return;const x=V.ctxOf(k),t=d.t;
   S.ui.qpterm=S.ui.qpterm||{};S.ui.qpterm[k]=t;
-  S.ui.qbch=S.ui.qbch||{};const idx=share(x.i.chapters.length,t);if(idx.length)S.ui.qbch[k]=idx;
+  S.ui.qbch=S.ui.qbch||{};const idx=share(x.i.chapters.length,t,termsOf(x));if(idx.length)S.ui.qbch[k]=idx;
   if(typeof qpTopics==="function"){S.ui.qpt=S.ui.qpt||{};const tp=qpTopics(x.c,x.s).map(z=>z.n),ti=share(tp.length,t);if(ti.length)S.ui.qpt[k]=ti.map(i=>tp[i]);}
   render(true);};
 
