@@ -56,8 +56,11 @@ const tm=t=>{const [h,m]=t.split(":").map(Number);return (h%12||12)+":"+String(m
 const nowP=()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes();for(let i=0;i<PERIODS.length;i++){const s=PERIODS[i][1].split(":").map(Number),st=s[0]*60+s[1],nx=PERIODS[i+1]?PERIODS[i+1][1].split(":").map(Number):[s[0],s[1]+45],en=nx[0]*60+nx[1];if(m>=st&&m<en)return PERIODS[i][0];}return "";};
 forP("timetable",function(){
   const mode=S.ui.ttM==="t"?"t":"c",day=DAYS.includes(S.ui.ttD)?S.ui.ttD:TODAY.day,live=day===TODAY.day?nowP():"";
-  const cls=CLASSES.slice().sort(byNum),c=cls.includes(S.ui.ttC)?S.ui.ttC:cls[0];
-  const T=TEACHERS.filter(t=>!t.left).sort((a,b)=>a.n.localeCompare(b.n)),tid=T.some(t=>t.id===S.ui.ttT)?S.ui.ttT:(T[0]||{}).id;
+  const bdOf=x=>(typeof boardOf==="function"&&boardOf(x)==="CBSE")?"CBSE":"State board",bd=["CBSE","State board"].includes(S.ui.ttB)?S.ui.ttB:"";
+  const cls=CLASSES.filter(x=>!bd||bdOf(x)===bd).sort(byNum),c=cls.includes(S.ui.ttC)?S.ui.ttC:cls[0];
+  const tBd=id=>CLASSES.some(k=>bdOf(k)===bd&&DAYS.some(d=>Object.values((GRID[k]||{})[d]||{}).some(x=>x&&x.t===id)));
+  const T=TEACHERS.filter(t=>!t.left&&(!bd||tBd(t.id))).sort((a,b)=>a.n.localeCompare(b.n)),tid=T.some(t=>t.id===S.ui.ttT)?S.ui.ttT:(T[0]||{}).id;
+  const bSel=`<div class="field sp-tt-b"><label for="sp-tb">Board</label><select id="sp-tb" data-set="ttB">${opts([["","Both boards"],["CBSE","CBSE"],["State board","State board"]],bd)}</select></div>`;
   const cellC=p=>{const x=((GRID[c]||{})[day]||{})[p];return x?{a:x.sub,b:x.t?nm(x.t):"",free:false}:{a:"Free",b:"",free:true};};
   const cellT=p=>{for(const k of CLASSES){const x=((GRID[k]||{})[day]||{})[p];if(x&&x.t===tid)return {a:x.sub,b:cl(k),free:false};}return {a:"Free period",b:"",free:true};};
   const cell=mode==="c"?cellC:cellT;
@@ -66,13 +69,13 @@ forP("timetable",function(){
   const busy=mode==="t"?PER.filter(([p])=>!cellT(p).free).length:0;
   return `<div class="sp-tt">
     <div class="seg ad-seg" role="group" aria-label="Show">${[["c","A class"],["t","A teacher"]].map(([k,l])=>`<button class="segbtn${mode===k?" on":""}" data-ui="ttM:${k}" aria-pressed="${mode===k}">${l}</button>`).join("")}</div>
-    <div class="sp-tt-pick">${mode==="c"?`<div class="field"><label for="sp-tc">Class</label><select id="sp-tc" data-set="ttC">${opts(cls.map(x=>[x,cl(x)]),c)}</select></div>`
+    <div class="sp-tt-pick">${bSel}${mode==="c"?`<div class="field"><label for="sp-tc">Class</label><select id="sp-tc" data-set="ttC">${opts(cls.map(x=>[x,cl(x)]),c)}</select></div>`
       :`<div class="field"><label for="sp-tt">Teacher</label><select id="sp-tt" data-set="ttT">${opts(T.map(t=>[t.id,t.n+" · "+(t.subs||[]).join(", ")]),tid)}</select></div>`}</div>
     <div class="sp-days" role="group" aria-label="Day">${DAYS.map(d=>`<button type="button" class="pv-chip${d===day?" on":""}" data-ui="ttD:${d}" aria-pressed="${d===day}">${d}${d===TODAY.day?" · today":""}</button>`).join("")}</div>
-    <h3 class="sp-tt-h">${esc(mode==="c"?cl(c):nm(tid))} · ${esc(day)}${mode==="t"?` <small>${busy} of ${PER.length} periods teaching</small>`:""}</h3>
-    <ol class="sp-tt-list">${rows}</ol>
+    ${!cls.length&&mode==="c"||!T.length&&mode==="t"?note("Nothing on this board","No "+(mode==="c"?"class":"teacher")+" on "+bd+". Choose another board.","blue"):`<h3 class="sp-tt-h">${esc(mode==="c"?cl(c):nm(tid))} · ${esc(day)}${mode==="t"?` <small>${busy} of ${PER.length} periods teaching</small>`:""}</h3>
+    <ol class="sp-tt-list">${rows}</ol>`}
     <p class="sub">The timetable in-charge makes changes. This is the same timetable the teachers and students see.</p></div>`;
-},{title:"Timetable",sub:"Pick a class or a teacher, then a day."});
+},{title:"Timetable",sub:"Pick a board, a class or a teacher, then a day."});
 
 /* ---------- Transport: tracking only ---------- */
 forP("transport",function(){return PAGES.trtrack?PAGES.trtrack.view.call(PAGES.trtrack):note("Bus tracking","Bus tracking is not available.","blue");},
