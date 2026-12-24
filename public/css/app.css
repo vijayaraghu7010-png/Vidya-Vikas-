@@ -4634,3 +4634,5 @@ body:has(#overlay>*) .vv-pn,body:has(#overlay>*) .vv-install{display:none}
 @media (max-width:700px){.lpm-row{grid-template-columns:1fr}.na-row{flex-wrap:wrap}}
 .na-row>.grow{flex:1;min-width:0}
 @media (max-width:420px){.lv-steps li,.rp-steps li{min-width:0;padding:0 2px}.lv-steps small,.rp-steps small{font-size:10px}}
+/* staff edit: All classes tick */
+.sf-cgh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 4px}.sf-all{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer}

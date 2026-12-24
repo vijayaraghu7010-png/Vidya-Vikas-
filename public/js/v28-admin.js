@@ -231,11 +231,15 @@ const pairsOf=id=>CLASSES.flatMap(c=>subsOfClass(c).filter(s=>(ASSIGN[c+"|"+s]||
 function classPicker(t){
   const mine=new Set(t.subs||[]),have=new Set(t.id?pairsOf(t.id):[]);
   const grp=s=>{const cls=CLASSES.filter(c=>subsOfClass(c).includes(s)).sort(clsSort);if(!cls.length)return "";
-    return `<div class="sf-cgrp" data-sub="${esc(s)}"${mine.has(s)?"":" hidden"}><b>${esc(SUBN(s))}</b><div class="checks ec-cls">${cls.map(c=>{const k=c+"|"+s,cur=ASSIGN[k]||teacherFor(c,s),o=cur&&cur!==t.id?TEACHERS.find(x=>x.id===cur):null;
-      return `<label><input type="checkbox" name="cls_${esc(k)}"${have.has(k)?" checked":""}> ${c}<small class="sub">&nbsp;${o?"· now "+esc(o.n):cur===t.id?"":"· no teacher"}</small></label>`;}).join("")}</div></div>`;};
+    const allOn=cls.every(c=>have.has(c+"|"+s));
+    return `<div class="sf-cgrp" data-sub="${esc(s)}"${mine.has(s)?"":" hidden"}><div class="sf-cgh"><b>${esc(SUBN(s))}</b><label class="sf-all"><input type="checkbox" data-chg="sfAllTog"${allOn?" checked":""}> All classes</label></div><div class="checks ec-cls">${cls.map(c=>{const k=c+"|"+s,cur=ASSIGN[k]||teacherFor(c,s),o=cur&&cur!==t.id?TEACHERS.find(x=>x.id===cur):null;
+      return `<label><input type="checkbox" name="cls_${esc(k)}" data-chg="sfClsTog"${have.has(k)?" checked":""}> ${c}<small class="sub">&nbsp;${o?"· now "+esc(o.n):cur===t.id?"":"· no teacher"}</small></label>`;}).join("")}</div></div>`;};
   return `<div class="field full sf-classes"><span class="flabel">Classes they teach</span>${ALL_SUBS().map(grp).join("")}
     <p class="sub sf-cnone"${[...mine].length?" hidden":""} style="margin:0">Tick a subject above to choose its classes.</p>
     <p class="sub" style="margin:4px 0 0">Ticked classes are given to this teacher in the subject allotment and the timetable. A class you untick goes to another teacher of that subject.</p></div>`;}
+/* "All classes" ticks or unticks every class of that subject; it follows the single boxes */
+ACT.sfAllTog=(ds,el)=>{const g=el.closest(".sf-cgrp");if(!g)return;g.querySelectorAll('.ec-cls input[name^="cls_"]').forEach(x=>{x.checked=el.checked;});};
+ACT.sfClsTog=(ds,el)=>{const g=el.closest(".sf-cgrp"),a=g&&g.querySelector(".sf-all input");if(a)a.checked=[...g.querySelectorAll('.ec-cls input[name^="cls_"]')].every(x=>x.checked);};
 ACT.sfSubTog=(ds,el)=>{const f=el.form;if(!f)return;const sub=el.name.slice(4);
   f.querySelectorAll(".sf-cgrp").forEach(g=>{if(g.dataset.sub===sub)g.hidden=!el.checked;});
   const none=f.querySelector(".sf-cnone");if(none)none.hidden=[...f.querySelectorAll('input[name^="sub_"]')].some(x=>x.checked);};
