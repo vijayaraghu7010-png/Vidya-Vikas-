@@ -234,19 +234,22 @@ function classPicker(t){
   const bdOf=c=>boardOf(c)==="CBSE"?"CBSE":"Matric",show=(c,k)=>tb==="both"||bdOf(c)===tb||have.has(k);
   const grp=s=>{const cls=CLASSES.slice().sort((a,b)=>(b.startsWith("UKG")-a.startsWith("UKG"))||clsSort(a,b)),vis=cls.filter(c=>show(c,c+"|"+s));
     const allOn=vis.length&&vis.every(c=>have.has(c+"|"+s));
-    return `<div class="sf-cgrp" data-sub="${esc(s)}"${mine.has(s)?"":" hidden"}><div class="sf-cgh"><b>${esc(SUBN(s))}</b><label class="sf-all"><input type="checkbox" data-chg="sfAllTog"${allOn?" checked":""}> All classes</label></div><div class="checks ec-cls">${cls.map(c=>{const k=c+"|"+s,has=subsOfClass(c).includes(s),cur=has?(ASSIGN[k]||teacherFor(c,s)):ASSIGN[k],o=cur&&cur!==t.id?TEACHERS.find(x=>x.id===cur):null;
-      return `<label data-bd="${bdOf(c)}"${show(c,k)?"":" hidden"}><input type="checkbox" name="cls_${esc(k)}" data-chg="sfClsTog"${have.has(k)?" checked":""}> ${c}<small class="sub">&nbsp;${o?"· now "+esc(o.n):cur===t.id?"":has?"· no teacher":"· new subject here"}</small></label>`;}).join("")}</div></div>`;};
-  return `<div class="field full sf-classes"><span class="flabel">Classes they teach</span>${ALL_SUBS().map(grp).join("")}
-    <p class="sub sf-cnone"${[...mine].length?" hidden":""} style="margin:0">Tick a subject above to choose its classes.</p>
-    <p class="sub" style="margin:4px 0 0">Ticked classes are given to this teacher in the subject allotment and the timetable. A class you untick goes to another teacher of that subject. "New subject here" adds the subject to that class; the timetable in-charge then gives it periods.</p></div>`;}
+    const n=cls.filter(c=>have.has(c+"|"+s)).length;
+    return `<div class="sf-cgrp sfx-card" data-sub="${esc(s)}"${mine.has(s)?"":" hidden"}><div class="sf-cgh"><div><b>${esc(SUBN(s))}</b><span class="sfx-cnt">${n?n+" class"+(n>1?"es":""):"No class yet"}</span></div><label class="sf-all"><input type="checkbox" data-chg="sfAllTog"${allOn?" checked":""}><span>All classes</span></label></div><div class="sfx-tiles">${cls.map(c=>{const k=c+"|"+s,has=subsOfClass(c).includes(s),cur=has?(ASSIGN[k]||teacherFor(c,s)):ASSIGN[k],o=cur&&cur!==t.id?TEACHERS.find(x=>x.id===cur):null;
+      const who=o?esc(o.n):cur===t.id?"This teacher":has?"No teacher":"New subject",cl2=!has&&!have.has(k)?" new":!o&&cur!==t.id?" free":"";
+      return `<label class="sfx-tile${cl2}" data-bd="${bdOf(c)}"${show(c,k)?"":" hidden"} title="${esc(c)} · ${who}"><input class="vh" type="checkbox" name="cls_${esc(k)}" data-chg="sfClsTog"${have.has(k)?" checked":""}><b>${c}</b><small>${who}</small></label>`;}).join("")}</div></div>`;};
+  return `<div class="sf-classes"><div class="sfx-legend"><span><i class="on"></i>Teaches</span><span><i></i>Another teacher</span><span><i class="free"></i>No teacher</span><span><i class="new"></i>New subject for that class</span></div>${ALL_SUBS().map(grp).join("")}
+    <p class="sfx-empty sf-cnone"${[...mine].length?" hidden":""}>Choose a subject above to pick its classes.</p>
+    <p class="sfx-hint">Picked classes go to this teacher in the subject allotment and the timetable. A class you drop goes to another teacher of that subject. A new subject gets its periods from the timetable in-charge.</p></div>`;}
 /* the Board choice shows that board's classes (ticked ones stay) */
 ACT.sfBoardTog=(ds,el)=>{const f=el.form;if(!f)return;const b=el.value;
-  f.querySelectorAll(".sf-cgrp .ec-cls label[data-bd]").forEach(l=>{const i=l.querySelector("input");l.hidden=!(b==="both"||l.dataset.bd===b||i.checked);});
-  f.querySelectorAll(".sf-cgrp").forEach(g=>ACT.sfClsTog({},g.querySelector('.ec-cls input[name^="cls_"]')||g));};
+  f.querySelectorAll(".sf-cgrp .sfx-tiles label[data-bd]").forEach(l=>{const i=l.querySelector("input");l.hidden=!(b==="both"||l.dataset.bd===b||i.checked);});
+  f.querySelectorAll(".sf-cgrp").forEach(g=>ACT.sfClsTog({},g.querySelector('.sfx-tiles input[name^="cls_"]')||g));};
 /* "All classes" ticks or unticks every class in view for that subject; it follows the single boxes */
-const sfVis=g=>[...g.querySelectorAll('.ec-cls label:not([hidden]) input[name^="cls_"]')];
-ACT.sfAllTog=(ds,el)=>{const g=el.closest(".sf-cgrp");if(!g)return;sfVis(g).forEach(x=>{x.checked=el.checked;});};
-ACT.sfClsTog=(ds,el)=>{const g=el&&el.closest(".sf-cgrp"),a=g&&g.querySelector(".sf-all input");if(a){const v=sfVis(g);a.checked=!!v.length&&v.every(x=>x.checked);}};
+const sfVis=g=>[...g.querySelectorAll('.sfx-tiles label:not([hidden]) input[name^="cls_"]')];
+ACT.sfAllTog=(ds,el)=>{const g=el.closest(".sf-cgrp");if(!g)return;sfVis(g).forEach(x=>{x.checked=el.checked;});ACT.sfClsTog({},el);};
+ACT.sfClsTog=(ds,el)=>{const g=el&&el.closest(".sf-cgrp"),a=g&&g.querySelector(".sf-all input");if(a){const v=sfVis(g);a.checked=!!v.length&&v.every(x=>x.checked);}
+  const c=g&&g.querySelector(".sfx-cnt");if(c){const n=g.querySelectorAll('input[name^="cls_"]:checked').length;c.textContent=n?n+" class"+(n>1?"es":""):"No class yet";}};
 ACT.sfSubTog=(ds,el)=>{const f=el.form;if(!f)return;const sub=el.name.slice(4);
   f.querySelectorAll(".sf-cgrp").forEach(g=>{if(g.dataset.sub===sub)g.hidden=!el.checked;});
   const none=f.querySelector(".sf-cnone");if(none)none.hidden=[...f.querySelectorAll('input[name^="sub_"]')].some(x=>x.checked);};
@@ -265,25 +268,30 @@ function applyClasses(t,d){
   if(add.length)out.unshift("now teaches "+add.map(k=>k.replace("|"," ")).join(", "));
   if(kept.length)toast(`No other teacher teaches ${kept.join(", ")}, so it stays with ${t.n}. Add a teacher for it, then change it here or in Subject allotment`);
   return out;}
+const sfSec=(h,sub,body)=>`<section class="sfx-sec"><header><h3>${h}</h3>${sub?`<p>${sub}</p>`:""}</header>${body}</section>`;
 function roleFields(t,isT){
   if(!isT){
-    if(t.okey==="principal"||t.okey==="admin")return `<div class="field full"><span class="flabel">Role</span><p class="sub" style="margin:0">${t.okey==="principal"?"Principal":"Admin"} · this role is not changed here</p></div>`;
-    return `<div class="field full"><label for="sf-okey">Office role</label><select id="sf-okey" name="okey">${opts(OFF_ROLES(),t.okey||"front")}</select><p class="sub" style="margin:4px 0 0">The role decides which screens they see after logging in. Exam work is not an office role: give a teacher the Exam work duty.</p></div>`;
+    if(t.okey==="principal"||t.okey==="admin")return sfSec("Role","",`<p class="sfx-hint" style="margin:0">${t.okey==="principal"?"Principal":"Admin"} · this role is not changed here</p>`);
+    return sfSec("Role","Which screens they see after logging in",`<div class="sfx-f"><label class="sfx-l" for="sf-okey">Office role</label><select id="sf-okey" name="okey">${opts(OFF_ROLES(),t.okey||"front")}</select><p class="sfx-hint">Exam work is not an office role: give a teacher the Exam work duty.</p></div>`);
   }
   const mine=new Set(t.subs||[]),ctOwner=c=>TEACHERS.find(x=>x.ct===c&&x.id!==t.id);
-  return `<div class="field"><label for="sf-board">Board</label><select id="sf-board" name="board" data-chg="sfBoardTog">${opts(BOARD_OPTS,t.id?boardOfT(t):"both")}</select></div>
-    <div class="field full"><span class="flabel">Subjects they teach</span><div class="checks ec-cls">${ALL_SUBS().map(x=>`<label><input type="checkbox" name="sub_${esc(x)}" data-chg="sfSubTog"${mine.has(x)?" checked":""}> ${esc(x)}</label>`).join("")}</div></div>
-    ${classPicker(t)}
-    <div class="field full"><label for="sf-ct">Class in-charge (class teacher)</label><select id="sf-ct" name="ct">${opts([["","Not a class teacher"],...CLASSES.slice().sort(clsSort).map(c=>{const o=ctOwner(c);return [c,c+" · "+BNAME(c)+(o?" · now "+o.n:" · no class teacher")];})],t.ct||"")}</select><p class="sub" style="margin:4px 0 0">A class has one class teacher. Choosing a class that has one moves the duty to this person.</p></div>
-    <div class="field full"><span class="flabel">Extra duties</span><div class="ad-duties">${DUTIES.map(([k,l,h])=>`<label class="ec-opt"><input type="checkbox" name="duty_${k}"${(t.duties||{})[k]?" checked":""}><span><b>${l}</b><small>${h}</small></span></label>`).join("")}</div></div>`;
+  const tb=t.id?boardOfT(t):"both";
+  return sfSec("Teaching","Board and the subjects they teach",`
+      <div class="sfx-f"><span class="sfx-l" id="sfx-bl">Board</span><div class="sfx-seg" role="radiogroup" aria-labelledby="sfx-bl">${[["both","Both boards"],["CBSE","CBSE"],["Matric","State Board"]].map(([v,l])=>`<label><input class="vh" type="radio" name="board" value="${v}" data-chg="sfBoardTog"${tb===v?" checked":""}><span>${l}</span></label>`).join("")}</div></div>
+      <div class="sfx-f"><span class="sfx-l">Subjects</span><div class="sfx-pills">${ALL_SUBS().map(x=>`<label><input class="vh" type="checkbox" name="sub_${esc(x)}" data-chg="sfSubTog"${mine.has(x)?" checked":""}><span>${esc(x)}</span></label>`).join("")}</div></div>`)
+    +sfSec("Classes","Pick the classes for each subject",classPicker(t))
+    +sfSec("Class teacher and duties","",`
+      <div class="sfx-f"><label class="sfx-l" for="sf-ct">Class teacher of</label><select id="sf-ct" name="ct">${opts([["","Not a class teacher"],...CLASSES.slice().sort((a,b)=>(b.startsWith("UKG")-a.startsWith("UKG"))||clsSort(a,b)).map(c=>{const o=ctOwner(c);return [c,c+" · "+BNAME(c)+(o?" · now "+o.n:" · free")];})],t.ct||"")}</select><p class="sfx-hint">A class has one class teacher. Picking a class that has one moves the duty here.</p></div>
+      <div class="sfx-duties">${DUTIES.map(([k,l,h])=>`<label><input class="vh" type="checkbox" name="duty_${k}"${(t.duties||{})[k]?" checked":""}><span class="sfx-sw" aria-hidden="true"></span><span><b>${l}</b><small>${h}</small></span></label>`).join("")}</div>`);
 }
 const contactFields=(t,isT)=>`${F("sf-n","Full name",t.n," required")}${F("sf-phone","Phone",t.phone,' inputmode="tel"')}${F("sf-email","Email",t.email,' type="email"')}${F("sf-qual","Qualification",t.qual)}
     ${F("sf-addr","Address",t.addr)}${F("sf-emName","Emergency contact name",t.emName)}${F("sf-emPhone","Emergency contact phone",t.emPhone,' inputmode="tel"')}${F("sf-police","Police verification (month year)",t.police)}`;
 ACT.adsEdit=d=>{const t=staffOf(d.id);if(!t)return;S.ui.adsId=t.id;const T=TEACHERS.includes(t);
-  openModal(()=>modalFrame("Edit "+esc(t.n),`<form data-form="adsSave" class="formgrid">
-    <div class="field full ad-sec-h"><b>Role</b></div>${roleFields(t,T)}
-    <div class="field full ad-sec-h"><b>Details</b></div>${contactFields(t,T)}
-    <div class="field full"><button class="btn primary">Save changes</button></div></form>`,{sub:t.id+(T?" · Faculty":" · Office")+" · pay is changed only with the director's approval"}));};
+  const ini=String(t.n||"").split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2).join("").toUpperCase();
+  openModal(()=>modalFrame(`<span class="sfx-av" aria-hidden="true">${esc(ini)}</span><span>${esc(t.n)}</span>`,`<form data-form="adsSave" class="sfx">
+    ${roleFields(t,T)}
+    ${sfSec("Contact details","",`<div class="formgrid">${contactFields(t,T)}</div>`)}
+    <div class="sfx-foot"><span class="sfx-note">Pay is changed only with the director's approval</span><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn primary">Save changes</button></div></form>`,{sub:`<span class="sfx-id">${esc(t.id)}</span> · ${T?"Faculty":"Office staff"}`}));};
 function checkContact(d){
   if(!String(d.n||"").trim())return "Enter the name";
   if(d.phone&&!PHONE.test(d.phone.trim()))return "The phone number doesn't look right";
@@ -317,13 +325,13 @@ FORM.adsSave=d=>{if(!ADM())return;const t=staffOf(S.ui.adsId);if(!t)return;const
 /* ---------- add a new staff member ---------- */
 ACT.adsNew=()=>{S.ui.adsNewK=S.ui.adsNewK||"teacher";if(S.page!=="adstaff")go("adstaff");openModal(()=>{const k=S.ui.adsNewK,T=k==="teacher",t={okey:"front",duties:{}};
   return modalFrame("Add staff",`<div class="seg ad-kind">${[["teacher","Faculty (teacher)"],["office","Office staff"]].map(([v,l])=>`<button type="button" class="segbtn${k===v?" on":""}" data-act="adsNewK" data-v="${v}" aria-pressed="${k===v}">${l}</button>`).join("")}</div>
-    <form data-form="adsAdd" class="formgrid">
-    <div class="field full ad-sec-h"><b>Details</b></div>${contactFields(t,T)}
-    <div class="field full ad-sec-h"><b>Role</b></div>${roleFields(t,T)}
-    ${T?F("sf-exp","Years of experience","",' type="number" min="0"'):""}
+    <form data-form="adsAdd" class="sfx">
+    ${sfSec("Contact details","",`<div class="formgrid">${contactFields(t,T)}</div>`)}
+    ${roleFields(t,T)}
+    ${sfSec("Joining and pay","Pay changes after joining need the director's approval",`<div class="formgrid">${T?F("sf-exp","Years of experience","",' type="number" min="0"'):""}
     ${F("sf-joined","Joins (month year)",new Date(DEMO_NOW).toLocaleDateString("en-IN",{month:"short",year:"numeric"}))}
-    ${F("sf-basic","Monthly basic pay (₹)","",' type="number" min="0" step="100" required')}
-    <div class="field full"><button class="btn primary">Add ${T?"teacher":"office staff"}</button></div></form>`,{sub:"A staff ID is given automatically · the password is the demo one until they change it"});});};
+    ${F("sf-basic","Monthly basic pay (₹)","",' type="number" min="0" step="100" required')}</div>`)}
+    <div class="sfx-foot"><span class="sfx-note">A staff ID is given automatically</span><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn primary">Add ${T?"teacher":"office staff"}</button></div></form>`,{sub:"A staff ID is given automatically · the password is the demo one until they change it"});});};
 ACT.adsNewK=d=>{S.ui.adsNewK=d.v;render(true);};
 FORM.adsAdd=d=>{if(!ADM())return;const T=S.ui.adsNewK!=="office";
   const bad=checkContact(d);if(bad){toast(bad);return;}
