@@ -229,17 +229,24 @@ const DUTIES=[["ew","Exam work","Runs exams: exam list, exam timetable, halls, r
 /* v90 · the classes a teacher teaches, per subject (saved into the subject allotment and the timetable) */
 const pairsOf=id=>CLASSES.flatMap(c=>subsOfClass(c).filter(s=>(ASSIGN[c+"|"+s]||teacherFor(c,s))===id).map(s=>c+"|"+s));
 function classPicker(t){
-  const mine=new Set(t.subs||[]),have=new Set(t.id?pairsOf(t.id):[]);
-  const grp=s=>{const cls=CLASSES.filter(c=>subsOfClass(c).includes(s)).sort(clsSort);if(!cls.length)return "";
-    const allOn=cls.every(c=>have.has(c+"|"+s));
-    return `<div class="sf-cgrp" data-sub="${esc(s)}"${mine.has(s)?"":" hidden"}><div class="sf-cgh"><b>${esc(SUBN(s))}</b><label class="sf-all"><input type="checkbox" data-chg="sfAllTog"${allOn?" checked":""}> All classes</label></div><div class="checks ec-cls">${cls.map(c=>{const k=c+"|"+s,cur=ASSIGN[k]||teacherFor(c,s),o=cur&&cur!==t.id?TEACHERS.find(x=>x.id===cur):null;
-      return `<label><input type="checkbox" name="cls_${esc(k)}" data-chg="sfClsTog"${have.has(k)?" checked":""}> ${c}<small class="sub">&nbsp;${o?"· now "+esc(o.n):cur===t.id?"":"· no teacher"}</small></label>`;}).join("")}</div></div>`;};
+  /* v95 · every class UKG to 12 under each subject; the Board choice above filters them (ticked classes always stay in view) */
+  const mine=new Set(t.subs||[]),have=new Set(t.id?pairsOf(t.id):[]),tb=t.id?boardOfT(t):"both";
+  const bdOf=c=>boardOf(c)==="CBSE"?"CBSE":"Matric",show=(c,k)=>tb==="both"||bdOf(c)===tb||have.has(k);
+  const grp=s=>{const cls=CLASSES.slice().sort((a,b)=>(b.startsWith("UKG")-a.startsWith("UKG"))||clsSort(a,b)),vis=cls.filter(c=>show(c,c+"|"+s));
+    const allOn=vis.length&&vis.every(c=>have.has(c+"|"+s));
+    return `<div class="sf-cgrp" data-sub="${esc(s)}"${mine.has(s)?"":" hidden"}><div class="sf-cgh"><b>${esc(SUBN(s))}</b><label class="sf-all"><input type="checkbox" data-chg="sfAllTog"${allOn?" checked":""}> All classes</label></div><div class="checks ec-cls">${cls.map(c=>{const k=c+"|"+s,has=subsOfClass(c).includes(s),cur=has?(ASSIGN[k]||teacherFor(c,s)):ASSIGN[k],o=cur&&cur!==t.id?TEACHERS.find(x=>x.id===cur):null;
+      return `<label data-bd="${bdOf(c)}"${show(c,k)?"":" hidden"}><input type="checkbox" name="cls_${esc(k)}" data-chg="sfClsTog"${have.has(k)?" checked":""}> ${c}<small class="sub">&nbsp;${o?"· now "+esc(o.n):cur===t.id?"":has?"· no teacher":"· new subject here"}</small></label>`;}).join("")}</div></div>`;};
   return `<div class="field full sf-classes"><span class="flabel">Classes they teach</span>${ALL_SUBS().map(grp).join("")}
     <p class="sub sf-cnone"${[...mine].length?" hidden":""} style="margin:0">Tick a subject above to choose its classes.</p>
-    <p class="sub" style="margin:4px 0 0">Ticked classes are given to this teacher in the subject allotment and the timetable. A class you untick goes to another teacher of that subject.</p></div>`;}
-/* "All classes" ticks or unticks every class of that subject; it follows the single boxes */
-ACT.sfAllTog=(ds,el)=>{const g=el.closest(".sf-cgrp");if(!g)return;g.querySelectorAll('.ec-cls input[name^="cls_"]').forEach(x=>{x.checked=el.checked;});};
-ACT.sfClsTog=(ds,el)=>{const g=el.closest(".sf-cgrp"),a=g&&g.querySelector(".sf-all input");if(a)a.checked=[...g.querySelectorAll('.ec-cls input[name^="cls_"]')].every(x=>x.checked);};
+    <p class="sub" style="margin:4px 0 0">Ticked classes are given to this teacher in the subject allotment and the timetable. A class you untick goes to another teacher of that subject. "New subject here" adds the subject to that class; the timetable in-charge then gives it periods.</p></div>`;}
+/* the Board choice shows that board's classes (ticked ones stay) */
+ACT.sfBoardTog=(ds,el)=>{const f=el.form;if(!f)return;const b=el.value;
+  f.querySelectorAll(".sf-cgrp .ec-cls label[data-bd]").forEach(l=>{const i=l.querySelector("input");l.hidden=!(b==="both"||l.dataset.bd===b||i.checked);});
+  f.querySelectorAll(".sf-cgrp").forEach(g=>ACT.sfClsTog({},g.querySelector('.ec-cls input[name^="cls_"]')||g));};
+/* "All classes" ticks or unticks every class in view for that subject; it follows the single boxes */
+const sfVis=g=>[...g.querySelectorAll('.ec-cls label:not([hidden]) input[name^="cls_"]')];
+ACT.sfAllTog=(ds,el)=>{const g=el.closest(".sf-cgrp");if(!g)return;sfVis(g).forEach(x=>{x.checked=el.checked;});};
+ACT.sfClsTog=(ds,el)=>{const g=el&&el.closest(".sf-cgrp"),a=g&&g.querySelector(".sf-all input");if(a){const v=sfVis(g);a.checked=!!v.length&&v.every(x=>x.checked);}};
 ACT.sfSubTog=(ds,el)=>{const f=el.form;if(!f)return;const sub=el.name.slice(4);
   f.querySelectorAll(".sf-cgrp").forEach(g=>{if(g.dataset.sub===sub)g.hidden=!el.checked;});
   const none=f.querySelector(".sf-cnone");if(none)none.hidden=[...f.querySelectorAll('input[name^="sub_"]')].some(x=>x.checked);};
@@ -248,11 +255,12 @@ function applyClasses(t,d){
   const subs=new Set(t.subs||[]),out=[],kept=[];
   const want=new Set(Object.keys(d).filter(k=>k.startsWith("cls_")&&d[k]===true).map(k=>k.slice(4)).filter(k=>subs.has(k.split("|")[1])));
   const have=new Set(pairsOf(t.id));
-  const give=(k,id)=>{const [c,s]=k.split("|");ASSIGN[k]=id;cellsOf(c,s).forEach(([dd,p])=>{const x=GRID[c][dd][p];x.t=s===PE&&busyAt(id,dd,p,c)?null:id;});};
+  const give=(k,id)=>{const [c,s]=k.split("|");addSubToClass(c,s);ASSIGN[k]=id;cellsOf(c,s).forEach(([dd,p])=>{const x=GRID[c][dd][p];x.t=s===PE&&busyAt(id,dd,p,c)?null:id;});};
   const add=[...want].filter(k=>!have.has(k)).sort(clsSort);
   add.forEach(k=>give(k,t.id));
   const drop=[...have].filter(k=>!want.has(k)).sort(clsSort);
-  drop.forEach(k=>{const s=k.split("|")[1];const o=TEACHERS.filter(x=>x.id!==t.id&&!x.left&&(x.subs||[]).includes(s)).sort((a,b)=>loadOf(a.id)-loadOf(b.id))[0];
+  drop.forEach(k=>{const [c0,s]=k.split("|");
+    if(extraSub(c0,s)){delete ASSIGN[k];SUBJECTS[c0].splice(SUBJECTS[c0].indexOf(s),1);if(TTQ[c0])delete TTQ[c0][s];out.push(s+" taken off "+c0);return;}const o=TEACHERS.filter(x=>x.id!==t.id&&!x.left&&(x.subs||[]).includes(s)).sort((a,b)=>loadOf(a.id)-loadOf(b.id))[0];
     if(o){give(k,o.id);out.push(k.replace("|"," ")+" → "+o.n);}else kept.push(k.replace("|"," "));});
   if(add.length)out.unshift("now teaches "+add.map(k=>k.replace("|"," ")).join(", "));
   if(kept.length)toast(`No other teacher teaches ${kept.join(", ")}, so it stays with ${t.n}. Add a teacher for it, then change it here or in Subject allotment`);
@@ -263,7 +271,7 @@ function roleFields(t,isT){
     return `<div class="field full"><label for="sf-okey">Office role</label><select id="sf-okey" name="okey">${opts(OFF_ROLES(),t.okey||"front")}</select><p class="sub" style="margin:4px 0 0">The role decides which screens they see after logging in. Exam work is not an office role: give a teacher the Exam work duty.</p></div>`;
   }
   const mine=new Set(t.subs||[]),ctOwner=c=>TEACHERS.find(x=>x.ct===c&&x.id!==t.id);
-  return `<div class="field"><label for="sf-board">Board</label><select id="sf-board" name="board">${opts(BOARD_OPTS,t.id?boardOfT(t):"both")}</select></div>
+  return `<div class="field"><label for="sf-board">Board</label><select id="sf-board" name="board" data-chg="sfBoardTog">${opts(BOARD_OPTS,t.id?boardOfT(t):"both")}</select></div>
     <div class="field full"><span class="flabel">Subjects they teach</span><div class="checks ec-cls">${ALL_SUBS().map(x=>`<label><input type="checkbox" name="sub_${esc(x)}" data-chg="sfSubTog"${mine.has(x)?" checked":""}> ${esc(x)}</label>`).join("")}</div></div>
     ${classPicker(t)}
     <div class="field full"><label for="sf-ct">Class in-charge (class teacher)</label><select id="sf-ct" name="ct">${opts([["","Not a class teacher"],...CLASSES.slice().sort(clsSort).map(c=>{const o=ctOwner(c);return [c,c+" · "+BNAME(c)+(o?" · now "+o.n:" · no class teacher")];})],t.ct||"")}</select><p class="sub" style="margin:4px 0 0">A class has one class teacher. Choosing a class that has one moves the duty to this person.</p></div>
@@ -343,6 +351,13 @@ const cellsOf=(c,s)=>{const out=[];DAYS.forEach(d=>PIDS.forEach(p=>{const x=GRID
 const loadOf=id=>{let n=0;CLASSES.forEach(c=>DAYS.forEach(d=>PIDS.forEach(p=>{const x=GRID[c][d][p];if(x&&x.t===id)n++;})));return n;};
 const busyAt=(id,d,p,cls)=>CLASSES.find(o=>o!==cls&&GRID[o][d][p]&&GRID[o][d][p].t===id);
 const subsOfClass=c=>[...SUBJECTS[c],PE];
+/* v95 · a subject given to a class from Staff and roles that the class didn't have; ASSIGN keeps it, so it comes back after each load */
+const BASE_SUBS={};CLASSES.forEach(c=>{BASE_SUBS[c]=new Set(SUBJECTS[c]||[]);});
+function addSubToClass(c,s){if(s===PE||!SUBJECTS[c]||SUBJECTS[c].includes(s))return;SUBJECTS[c].push(s);TTQ[c]=TTQ[c]||{};if(TTQ[c][s]==null)TTQ[c][s]=0;}
+const extraSub=(c,s)=>s!==PE&&!(BASE_SUBS[c]&&BASE_SUBS[c].has(s))&&!(SENIOR(c)&&STUDENTS.some(x=>x.cls===c&&subsOf(x).includes(s)))&&!cellsOf(c,s).length;
+function mergeAssignedSubs(){Object.keys(ASSIGN).forEach(k=>{const [c,s]=k.split("|");if(ASSIGN[k]&&CLASSES.includes(c))addSubToClass(c,s);});}
+{const od=deriveAll;deriveAll=function(){const r=od.apply(this,arguments);try{mergeAssignedSubs();}catch(e){console.error(e);}return r;};}
+try{mergeAssignedSubs();}catch(e){}
 const BOARD_OPTS=[["Matric","State Board"],["CBSE","CBSE"],["both","Both boards"]];
 const bLabel=b=>b==="CBSE"?"CBSE":b==="Matric"?"State Board":"Both boards";
 const boardOfT=t=>typeof staffBoard==="function"?staffBoard(t):(t.board||"both");
