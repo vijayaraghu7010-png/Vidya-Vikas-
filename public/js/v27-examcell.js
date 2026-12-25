@@ -106,7 +106,6 @@ function bestOrder(subs,dates,usedOn){
   return best;
 }
 const sameDayMap=(rows,skipCls)=>{const skip=[].concat(skipCls),u={};rows.forEach(r=>{if(skip.includes(r.cls))return;const m=u[r.date]=u[r.date]||new Map();m.set(r.sub,(m.get(r.sub)||0)+1);});return u;};
-const sharedDays=rows=>{const seen={};let n=0;rows.forEach(r=>{const k=r.date+"|"+r.sub;if(seen[k])n++;seen[k]=1;});return n;};
 function pickInvig(busySet,c,s,state){for(let n=0;n<TEACHERS.length;n++){const x=TEACHERS[(state.rr+n)%TEACHERS.length];if(!busySet.has(x.id)&&teacherFor(c,s)!==x.id){state.rr=(state.rr+n+1)%TEACHERS.length;return x.id;}}return TEACHERS[0].id;}
 function autoFill(t,{from,classes,session,gap,order}){
   const busy={},start=toDate(from)||toDate(t.from),st={rr:0};let added=0;
@@ -223,7 +222,6 @@ function allocate(t,s,hallIds,only,skip,usedInv){
 /* ---- hall allocation: overview of every session, one button for all, simple check of each session ---- */
 const sessRows=(t,s)=>(t.rows||[]).filter(r=>r.date===s.date&&r.session===s.session).sort(byDate);
 const sessNeed=(t,s)=>sessRows(t,s).reduce((a,r)=>a+stuOf(r.cls).length,0);
-const suggestHalls=need=>HALLS.slice().sort((a,b)=>b.cap-a.cap).reduce((acc,h)=>{if(acc.cap<need){acc.ids.push(h.id);acc.cap+=h.cap;}return acc;},{ids:[],cap:0}).ids;
 const capOf=ids=>HALLS.filter(h=>ids.includes(h.id)).reduce((a,h)=>a+h.cap,0);
 const gradeOf=c=>String(c).split("-")[0];
 const bName=c=>boardOf(c)==="CBSE"?"CBSE":"State Board";
@@ -578,7 +576,6 @@ const TT=id=>EXAM_TT.find(x=>x.id===id);
 const cloneJ=v=>JSON.parse(JSON.stringify(v==null?null:v));
 const ecReqs=()=>APPROVALS.filter(a=>a.type==="ecact"&&a.data);
 const ecWait=key=>ecReqs().find(a=>a.status!=="done"&&a.data.key===key);
-const ecWaitPre=pre=>ecReqs().filter(a=>a.status!=="done"&&String(a.data.key).startsWith(pre));
 /* families see the rows the principal approved; Exam work keeps editing its own copy */
 window.pubRows=t=>(t.status==="published"&&t.pub&&t.pub.rows)||t.rows||[];
 const rowKey=rows=>(rows||[]).map(r=>[r.date,r.session,r.cls,r.sub,r.room,r.invig].join("|")).sort().join(";");

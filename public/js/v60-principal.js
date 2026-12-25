@@ -286,7 +286,6 @@ ACT.pvReqView=d=>{const r=DATAREQ.find(x=>x.id===d.id);if(!r)return;openModal(()
    1 · Activity monitor
    ====================================================================== */
 const PASS=35;
-const todayKey=()=>iso();
 const openExams=()=>(EXAMS||[]).filter(e=>e.state==="Marks entry"||e.entry==="open");
 const takes2=(st,s)=>typeof takes!=="function"||!SENIOR(st.cls)||takes(st,s);
 function marksProgress(tid){let need=0,got=0;const ex=openExams();

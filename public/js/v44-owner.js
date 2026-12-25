@@ -73,12 +73,6 @@ function watch(){
 
 /* ---------- pieces ---------- */
 const big=(k,v,d,o={})=>`<div class="ow-kpi${o.tone?" t-"+o.tone:""}"><div class="k">${k}</div><div class="v">${v}</div>${o.bar!=null?`<div class="ow-meter"><i style="width:${Math.max(2,Math.min(100,o.bar))}%"></i></div>`:""}<div class="d">${d||""}</div></div>`;
-function monthBars(rows){
-  const max=Math.max(1,...rows.map(r=>r.v)),last=rows.length-1;
-  return `<div class="ow-bars" role="img" aria-label="Fees collected each month: ${rows.map(r=>r.m+" "+inr(r.v)).join(", ")}">
-    ${rows.map((r,i)=>`<div class="ow-col${i===last?" now":""}" title="${r.m}: ${inr(r.v)}" tabindex="0"><span class="ow-val">${i===last||r.v===max?lakh(r.v):""}</span><i style="height:${r.v?Math.max(3,r.v/max*100):0}%"></i><b>${r.m}</b></div>`).join("")}</div>
-    <details class="ow-tbl"><summary>See as a table</summary>${table(["Month","#Collected"],rows.map(r=>`<tr><td>${r.m}</td><td class="num">${inr(r.v)}</td></tr>`))}</details>`;
-}
 const row=(k,v,cls="")=>`<div class="${cls}"><span>${k}</span><b>${v}</b></div>`;
 
 PAGES.dirdash.title=()=>{const h=new Date().getHours();return (h<12?"Good morning":h<17?"Good afternoon":"Good evening")+", Director";};

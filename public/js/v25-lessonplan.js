@@ -140,8 +140,6 @@ FORM.lpSave=d=>{
   audit(`Teaching plan ${cl(x.cls)} ${x.sub}, ${day} period ${p}: Ch ${ch+1} ${pl.chName} (${ST[status][0]})`,"Staff only");
   closeModal();toast("Saved"+(pl.hwPosted&&!old.hwPosted?" · homework sent":"")+(pl.syl&&!old.syl?" · syllabus moved on":""));
 };
-ACT.lpDel=d=>{const k=keyOf(me().id,d.day,d.p);delete LESSON_PLANS[k];closeModal();toast("Plan removed");render(true);};
-ACT.lpAuto=d=>{const id=me().id;let n=0;(d.day==="week"?DAYS:[d.day]).forEach(day=>n+=autoPlan(id,day));toast(n?n+" periods planned":"Every period already has a plan");render(true);};
 
 /* ---------- principal and director: today's teaching plans ---------- */
 const sv=PAGES.syllabus.view;

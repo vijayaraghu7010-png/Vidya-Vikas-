@@ -11,7 +11,6 @@ const clsSort=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})
 const LEVELS=["School","Zone","District","State","National","International"];
 const POS=["Winner","Runner-up","Third place","Participation"];
 const MEDAL={"Winner":"🏆","Runner-up":"🥈","Third place":"🥉","Participation":"🎖️"};
-const isPET=()=>S.role==="teacher"&&(me().subs||[]).includes("Physical Education");
 const P=()=>S.role==="principal";
 const photoUrl=w=>"/api/photo/"+w.photo;
 const fmtD=iso=>{if(!iso)return "";const d=new Date(iso);return isNaN(d)?String(iso):d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});};

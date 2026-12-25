@@ -131,7 +131,6 @@ function dateOfN(n){
   if(/^yesterday/i.test(s))return longDate(Date.now()-864e5);
   return s.replace(/,?\s*\d{1,2}:\d{2}$/,"");
 }
-const refOfN=n=>n.ref||("VV/"+({director:"DIR",principal:"PRN",class:"CLS",office:"OFF"}[kindOfN(n)])+"/"+String(n.id||"").replace(/^N-?/,""));
 /* v108: a circular from the director or the principal carries that person's saved signature (set by them or by the admin) */
 const signOfN=n=>{const k=kindOfN(n);if(!n.sign&&k!=="director"&&k!=="principal")return "";const s=typeof SIGNS!=="undefined"&&(k==="director"?SIGNS.director:SIGNS.principal);const src=s?(typeof s==="string"?s:s.img||s.data||s.src||""):"";return src?`<img src="${esc(src)}" alt="Signature" class="cp-signimg">`:"";};
 const paras=t=>String(t||"").split(/\n{1,}/).map(x=>x.trim()).filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join("")||"<p>&nbsp;</p>";

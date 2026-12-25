@@ -161,10 +161,6 @@ FORM.hoNewSave=d=>{if(!W())return;const bad=opOk(d);if(bad){toast(bad);return;}c
   message(s.father,`Outpass for ${s.first}: to ${String(d.to).trim()}, ${nice(d.from)} to ${nice(d.back)}. Sent to the principal for approval.`,"App + SMS","hostel");
   closeModal();audit(`Hostel outpass for ${s.name}: ${d.to}, ${d.from} → ${d.back}`,"Staff only");toast("Sent to the principal for approval");save();};
 const opOf=id=>HSTL.outpass.find(o=>o.id===id);
-ACT.hoYes=d=>{if(!W())return;const o=opOf(d.id),s=o&&sById(o.sid);if(!o)return;o.status="approved";o.decidedBy=S.user.n;o.decidedAt=nowT();if(s)message(s.father,`Outpass for ${s.first} to ${o.to} (${nice(o.from)} – ${nice(o.back)}) is approved.`,"App + SMS","hostel");audit(`Approved outpass ${o.id}${s?" for "+s.name:""}`,"Staff only");toast("Approved · parent told");save();};
-ACT.hoNo=d=>{if(!W())return;const o=opOf(d.id),s=o&&sById(o.sid);if(!o)return;o.status="rejected";o.decidedBy=S.user.n;o.decidedAt=nowT();if(s)message(s.father,`Outpass for ${s.first} to ${o.to} was not approved. Please call the warden.`,"App + SMS","hostel");audit(`Did not approve outpass ${o.id}${s?" for "+s.name:""}`,"Staff only");toast("Not approved · parent told");save();};
-ACT.hoLeft=d=>{if(!W())return;const o=opOf(d.id),s=o&&sById(o.sid);if(!o)return;o.status="out";o.outAt=nice(TODAY_ISO())+" "+nowT();if(s)message(s.father,`${s.first} left the hostel at ${nowT()}${o.with?" with "+o.with:""}.`,"App + SMS","hostel");audit(`${s?s.name:o.sid} left the hostel on outpass ${o.id}`,"Staff only");toast("Marked out · parent told");save();};
-ACT.hoBack=d=>{if(!W())return;const o=opOf(d.id),s=o&&sById(o.sid);if(!o)return;o.status="back";o.inAt=nice(TODAY_ISO())+" "+nowT();if(s)message(s.father,`${s.first} is back in the hostel (${nowT()}).`,"App + SMS","hostel");audit(`${s?s.name:o.sid} back in the hostel (${o.id})`,"Staff only");toast("Back in hostel · parent told");save();};
 
 /* ================= gate security: check hostel students out and in ================= */
 OFFICE_ROLES.gate.menu=[["Gate",["gout","gate"]]];

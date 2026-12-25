@@ -239,7 +239,6 @@ ACT.ascClrAll=d=>{if(!ADM())return;const L=secsOf(d.g,d.b).filter(c=>(SECTIONS.s
     <div class="asc-btns"><button type="button" class="btn" data-act="closeModal">Keep them</button><button type="button" class="btn danger" data-act="ascClrAllYes" data-g="${d.g}" data-b="${d.b}">Clear all</button></div>`));};
 ACT.ascClrAllYes=d=>{if(!ADM())return;const L=secsOf(d.g,d.b).filter(c=>(SECTIONS.set||{})[c]);L.forEach(c=>{delete SETS()[c];});closeModal();
   audit("Cleared the settings of "+L.join(", "),"Staff only");toast("All settings cleared ("+L.length+" section"+(L.length===1?"":"s")+"). Students stay where they are.");save();};
-ACT.ascAutoOff=d=>{if(!ADM())return;secsOf(d.g,d.b).forEach(c=>{delete SETS()[c];});audit("Cleared the section settings of Class "+d.g+" ("+bName(d.b)+")","Staff only");toast("Settings cleared. Students stay where they are.");save();};
 ACT.ascAdd=d=>{if(!ADM())return;const g=d.g,used=new Set(CLASSES.filter(c=>gradeOfC(c)===g).map(c=>c.split("-")[1]));
   const free="ABCDEFGH".split("").filter(x=>!used.has(x));if(!free.length){toast("Class "+g+" already has 8 sections");return;}
   openModal(()=>modalFrame("Add a section",`<form data-form="ascAddSave" class="formgrid"><input type="hidden" name="g" value="${g}">

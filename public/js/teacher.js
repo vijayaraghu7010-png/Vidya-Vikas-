@@ -125,7 +125,6 @@ PAGES.tmarks={name:"Enter marks",icon:"doc",mod:"exams",title:"Enter marks",sub:
   }};
 ACT.markIn=(d,el)=>{const v=el.value===""?null:Math.max(0,Math.min(+d.max,parseInt(el.value,10)||0));MARKS[d.sid][d.ex][d.sub]=v;render(true);};
 ACT.saveMarks=d=>{audit(`Saved ${d.ex} marks for ${d.k.replace("|"," ")}`);toast("Marks saved. Totals and grades updated");};
-FORM.paste=d=>{const [c,s]=d.k.split("|"),E=EXAMS.find(e=>e.id===d.ex);const nums=(d.text||"").split(/[\s,;]+/).filter(Boolean).map(x=>parseInt(x,10));const list=STUDENTS.filter(x=>x.cls===c&&takes(x,s));let n=0;list.forEach((x,i)=>{if(i<nums.length&&!isNaN(nums[i])){MARKS[x.id][d.ex][s]=Math.max(0,Math.min(E.max,nums[i]));n++;}});toast(n?n+" marks filled from the paste":"No numbers found");render(true);};
 ACT.askChange=d=>openModal(()=>modalFrame("Request a marks change",`<form data-form="markChange" class="formgrid"><input type="hidden" name="sid" value="${d.sid}"><input type="hidden" name="sub" value="${esc(d.sub)}"><input type="hidden" name="ex" value="${d.ex}">
   <div class="field full"><span class="flabel">${esc(sname(d.sid))} · ${esc(d.sub)} · now ${MARKS[d.sid][d.ex][d.sub]}</span></div>
   <div class="field"><label for="mc1">New mark</label><input id="mc1" name="to" type="number" min="0" max="${EXAMS.find(e=>e.id===d.ex).max}" style="width:100%" required></div>

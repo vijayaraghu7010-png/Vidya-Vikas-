@@ -17,11 +17,9 @@ const posTone=p=>p==="Winner"?"ok":p==="Runner-up"?"info":p==="Third place"?"acc
 const lvlRank=l=>LEVELS.indexOf(l);
 const parseD=s=>{const d=new Date(s);return isNaN(d)?0:d.getTime();};
 const fmtD=iso=>{if(!iso)return "";const d=new Date(iso);return isNaN(d)?String(iso):d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});};
-const sLine=s=>`${esc(s.name)} · ${s.cls} · ${s.id}`;
 const byName=id=>id?nameOf(id):"P.E. department";
 const seqNo=(list,pre)=>{const n=Math.max(0,...list.map(x=>+String(x.id).split("-").pop()||0))+1;return pre+n;};
 const save=()=>{render(true);if(typeof queueFlush==="function")queueFlush();};
-const PETS=()=>TEACHERS.filter(t=>(t.subs||[]).includes(PE));
 
 /* the student search used on every page: name, admission no., class, parents, phone, house */
 function findStudents(q,cls){
@@ -142,18 +140,6 @@ ACT.petImpGo=()=>{const P=S.ui.petImp;if(!P||!P.ok.length)return;let n=+String(s
   audit(`Uploaded ${P.ok.length} achievements from a file`,"Staff only");toast(P.ok.length+" achievements saved");S.ui.petImp=null;S.ui.pav="list";save();render(true);};
 
 /* ---------- students: search and see details ---------- */
-PAGES.petstu={name:"Students",icon:"students",mod:"core",title:"Find a student",sub:"Search by name, admission number, class, parent's name, phone or house.",
-  view(){
-    const q=tab("psq",""),cls=tab("psc","all"),hs=tab("psh","all");
-    const list=findStudents(q,cls).filter(s=>hs==="all"||s.house===hs),show=list.slice(0,80);
-    const cnt=id=>ACHIEVE.filter(a=>a.sid===id).length;
-    return page(`<div class="ad-bar"><div class="field"><label for="ui-psq">Search</label><input id="ui-psq" type="search" data-set="psq" value="${esc(q)}" placeholder="Name, admission no., parent or phone"></div>
-      ${selectUI("psc","Class",[["all","All classes"],...clsList()],"all")}${selectUI("psh","House",[["all","All houses"],...HOUSES],"all")}
-      <div class="row ad-btns"><button class="btn" data-act="petStuCsv">Download CSV</button></div></div>
-      <p class="sub">${list.length} student${list.length===1?"":"s"}${list.length>show.length?" · showing the first "+show.length+", search to narrow down":""}</p>
-      ${mob(`<div class="ec-mlist">${show.map(s=>`<button type="button" class="ec-mrow pet-srow" data-act="petStu" data-id="${s.id}"><div><b>${esc(s.name)}</b><span>${s.cls} · roll ${s.roll} · ${s.id}</span><span>${esc(s.house)} house · ${s.gender==="F"?"Girl":"Boy"}${cnt(s.id)?" · "+cnt(s.id)+" achievement"+(cnt(s.id)>1?"s":""):""}</span></div><span class="pet-go">›</span></button>`).join("")}</div>`)}
-      ${desk(table(["Adm. no.","Name","Class","Roll","Gender","House","Blood","Parent's phone","Achievements",""],show.map(s=>`<tr><td class="mono">${s.id}</td><td><b>${esc(s.name)}</b></td><td>${s.cls}</td><td class="num">${s.roll}</td><td>${s.gender==="F"?"Girl":"Boy"}</td><td>${esc(s.house)}</td><td>${esc(s.blood||"—")}</td><td class="nowrap">${esc(s.phone||"—")}</td><td class="num">${cnt(s.id)||""}</td><td><button class="btn sm" data-act="petStu" data-id="${s.id}">View</button></td></tr>`),900))}`);
-  }};
 const age=dob=>{const m=String(dob||"").match(/^(\d\d)-(\d\d)-(\d{4})$/);if(!m)return "";const b=new Date(+m[3],+m[2]-1,+m[1]),n=new Date(DEMO_NOW);let a=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))a--;return a;};
 ACT.petStu=d=>{const s=sById(d.id);if(!s)return;
   const ach=ACHIEVE.filter(a=>a.sid===s.id).sort((a,b)=>parseD(b.date)-parseD(a.date)),od=OD_FORMS.filter(f=>f.sids.includes(s.id));
@@ -166,9 +152,6 @@ ACT.petStu=d=>{const s=sById(d.id);if(!s)return;
     {sub:s.cls+" · "+s.id,actions:`<button class="btn" data-act="closeModal">Close</button><button class="btn" data-act="petStuOd" data-id="${s.id}">Add to an on-duty form</button><button class="btn primary" data-act="petStuAch" data-id="${s.id}">Add achievement</button>`}));};
 ACT.petStuAch=d=>{S.ui.petPick=d.id;openModal(achForm);};
 ACT.petStuOd=d=>{const sel=new Set(S.ui.odSel||[]);sel.add(d.id);S.ui.odSel=[...sel];S.ui.odOpen=true;closeModal();go("petod");};
-ACT.petStuCsv=()=>{const q=tab("psq",""),cls=tab("psc","all"),hs=tab("psh","all");const list=findStudents(q,cls).filter(s=>hs==="all"||s.house===hs);
-  csvDownload("students.csv",["Admission No","Name","Class","Roll","Gender","Date of birth","House","Blood group","Father","Mother","Phone"],list.map(s=>[s.id,s.name,s.cls,s.roll,s.gender,s.dob,s.house,s.blood,s.father,s.mother,s.phone]));
-  audit(`Downloaded ${list.length} student records`,"Staff only");};
 
 /* ---------- on-duty forms ---------- */
 PAGES.petod={name:"On-duty forms",icon:"doc",mod:"core",title:"On-duty forms",sub:"Choose the students going for a match or meet, and print the on-duty form for the principal to sign.",

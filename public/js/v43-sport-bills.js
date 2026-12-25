@@ -78,11 +78,6 @@ ACT.siStep=d=>{const x=SPORT_ITEMS.find(i=>i.id===d.id);if(!x)return;const n=+d.
 ACT.siAddIn=d=>{S.ui.piEd=null;ACT.piNew();setTimeout(()=>{const s=document.getElementById("pi-s");if(s)s.value=d.s;const n=document.getElementById("pi-n");if(n)n.focus();},30);};
 
 /* ----- bill requests (P.E.T side) ----- */
-function billsView(){
-  const mine=SBILLS.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-  return `<div class="pt-top"><button class="btn primary" data-act="sbNew">+ New bill request</button></div>
-    ${mine.length?`<div class="od-list">${mine.map(b=>billCard(b,"pet")).join("")}</div>`:card(`<div class="pt-empty"><span aria-hidden="true">🧾</span><b>No bills yet</b><p class="sub">Bought balls, bats or nets? Send the bill to the accountant here.</p></div>`)}`;
-}
 function billCard(b,side){const by=TEACHERS.find(t=>t.id===b.by);
   return `<div class="card od-card sb-card"><div class="od-ch"><div class="grow"><b>${esc(b.vendor)} · ${inr(+b.amount)}</b><small>${esc(b.id)} · ${esc(fmtD(b.date))}${side==="acc"?" · from "+esc(by?by.n:"P.E.T"):""}</small></div>${pill(BST[b.status][0],BST[b.status][1])}</div>
     <ul class="sb-lines">${(b.lines||[]).map(l=>`<li><span aria-hidden="true">${ic(l.sport)}</span>${esc(l.name)} <b>× ${l.qty}</b></li>`).join("")}</ul>
@@ -93,7 +88,6 @@ function billCard(b,side){const by=TEACHERS.find(t=>t.id===b.by);
     <div class="acts">${side==="acc"&&b.status==="pending"?`<button class="btn sm" data-act="sbNo" data-id="${b.id}">Reject</button><button class="btn sm primary" data-act="sbPay" data-id="${b.id}">Pay</button>`:""}
       ${side==="pet"&&b.status==="paid"&&!b.stocked?`<button class="btn sm primary" data-act="sbStock" data-id="${b.id}">Add to stock</button>`:""}${side==="pet"&&b.stocked?pill("Added to stock","info"):""}</div></div>`;}
 const SB=()=>S.ui.sbF||(S.ui.sbF={vendor:"",date:isoToday(),amount:"",note:"",lines:[{itemId:"",name:"",sport:"Cricket",qty:1}]});
-ACT.sbNew=()=>{S.ui.sbF=null;SB();openModal(sbForm,{wide:true});};
 function sbForm(){const f=SB();
   const opt=l=>`<option value="">New item (type the name)</option>`+SPORT_ITEMS.slice().sort((a,b)=>a.sport.localeCompare(b.sport)||a.name.localeCompare(b.name)).map(x=>`<option value="${x.id}"${l.itemId===x.id?" selected":""}>${esc(x.sport)} · ${esc(x.name)}</option>`).join("");
   return modalFrame("New bill request",`<div class="formgrid">

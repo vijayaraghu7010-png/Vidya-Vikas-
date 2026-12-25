@@ -337,8 +337,6 @@ PAGES.staffview={name:"Faculty and staff",icon:"staff",mod:"staff",title:"Facult
         <td>${x.ct?esc(cl(x.ct)):'<span class="sub">—</span>'}</td><td>${du(x).map(esc).join(", ")||'<span class="sub">—</span>'}</td></tr>`),900)}`;
   };
 }
-ACT.dutySet=(d,el)=>{if(S.role!=="office"||S.okey!=="admin"){render(true);return;}const t=TEACHERS.find(x=>x.id===d.id);t.duties={...(t.duties||{}),[d.k]:el.checked};audit(`${el.checked?"Gave":"Removed"} duty ${DUTY_INFO[d.k][0]} ${el.checked?"to":"from"} ${t.n}`,"Staff only");toast(DUTY_INFO[d.k][0]+(el.checked?" given to ":" removed from ")+t.n);render(true);};
-ACT.dutyCt=(d,el)=>{if(S.role!=="office"||S.okey!=="admin"){render(true);return;}const t=TEACHERS.find(x=>x.id===d.id),c=el.value;if(c&&TEACHERS.some(x=>x.ct===c&&x.id!==t.id)){toast(cl(c)+" already has a class in-charge. Remove it there first.");render(true);return;}if(c)t.ct=c;else delete t.ct;audit(`Class in-charge of ${c||"none"}: ${t.n}`,"Staff only");toast(c?t.n+" is now class in-charge of "+c:"Class in-charge duty removed");render(true);};
 
 /* ---------- question papers inbox (principal) ---------- */
 const QP_STATUS={draft:["Draft","mute"],forwarded:["With HR office","info"],approved:["Approved (earlier)","ok"],returned:["Returned (earlier)","warn"]};
