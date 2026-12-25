@@ -138,16 +138,18 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
 
   /* ---------------- passwords and logins ---------------- */
   const DEFAULT_PW={director:"director123",principal:"principal123",teacher:"teacher123",office:"office123",parent:"parent123",student:"student123"};
-  const hashPw=(pw,salt)=>crypto.scryptSync(String(pw),salt,32).toString("hex");
+  /* async scrypt: hashing runs on libuv's thread pool, so it never blocks the single event-loop thread
+     (raise UV_THREADPOOL_SIZE to use more cores under a login burst). Same cost per hash, but parallel. */
+  const hashPw=(pw,salt)=>new Promise((res,rej)=>crypto.scrypt(String(pw),salt,32,(e,dk)=>e?rej(e):res(dk.toString("hex"))));
   const PROD=!!process.env.VV_PROD; /* production: reject the built-in demo passwords (only real set passwords work) */
-  function checkPw(uid,kind,pw){
+  async function checkPw(uid,kind,pw){
     const row=D.PW.get(uid);
-    if(row){const h=hashPw(pw,row.salt);return crypto.timingSafeEqual(Buffer.from(h,"hex"),Buffer.from(row.hash,"hex"));}
+    if(row){const h=await hashPw(pw,row.salt);return crypto.timingSafeEqual(Buffer.from(h,"hex"),Buffer.from(row.hash,"hex"));}
     if(PROD)return false;
     const def=DEFAULT_PW[kind]||"";
     return pw.length===def.length&&crypto.timingSafeEqual(Buffer.from(pw),Buffer.from(def));
   }
-  async function setPw(uid,pw){const salt=crypto.randomBytes(16).toString("hex"),h=hashPw(pw,salt),at=new Date().toISOString();await D.setPw(uid,salt,h,at);}
+  async function setPw(uid,pw){const salt=crypto.randomBytes(16).toString("hex"),h=await hashPw(pw,salt),at=new Date().toISOString();await D.setPw(uid,salt,h,at);}
   const IDLE=24*3600e3; /* longest allowed; the real limit comes from System settings */
   const famSess=s=>s.role==="student";
   const idleOf=s=>Math.min(IDLE,Math.max(5,+(famSess(s)?SYSV().famMins:SYSV().staffMins)||60)*60e3);
@@ -414,9 +416,9 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       let ok=false,parent=false;
       if(u){
         if(u.kind==="family"){
-          if(checkPw(u.uid+":parent","parent",pw)){ok=true;parent=true;}
-          else if(checkPw(u.uid+":student","student",pw))ok=true;
-        }else ok=checkPw(u.uid,u.kind,pw);
+          if(await checkPw(u.uid+":parent","parent",pw)){ok=true;parent=true;}
+          else if(await checkPw(u.uid+":student","student",pw))ok=true;
+        }else ok=await checkPw(u.uid,u.kind,pw);
       }
       const lockKey=u?(u.kind==="family"?u.uid+(parent?":parent":":student"):u.uid):"";
       if(ok&&SYSV().maint&&!maintOk(u)){json(res,503,{error:SYSV().maintMsg||"The ERP is closed for maintenance for a short while. Please try again later."});return;}
@@ -463,7 +465,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     if(route==="POST /api/password"){
       const b=await body(req,4096),nw=String(b.next||"");
       const uid=lockKeyOf(sess),kind=sess.role==="student"?(sess.parent?"parent":"student"):sess.role;
-      if(!checkPw(uid,kind,String(b.current||""))){json(res,400,{error:"Your current password is not right."});return;}
+      if(!(await checkPw(uid,kind,String(b.current||"")))){json(res,400,{error:"Your current password is not right."});return;}
       if(nw.length<8){json(res,400,{error:"Use at least 8 characters for the new password."});return;}
       await setPw(uid,nw);hist(sess,"login","Password","Changed own password",null,ip);json(res,200,{ok:true});return;
     }
