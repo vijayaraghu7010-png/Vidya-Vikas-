@@ -109,6 +109,8 @@ function redact(name,v,sess,MEM){
       case "HSTL":{/* a family sees only its own children's room, roll call and outpasses */
         const o={blocks:v.blocks,rooms:[],stay:{},roll:{},outpass:(v.outpass||[]).filter(x=>kid(x.sid)),seq:0,phone:v.phone};
         Object.keys(v.stay||{}).forEach(id=>{if(kid(id))o.stay[id]=v.stay[id];});
+        /* v102: only the rooms their own children stay in, so the page can name the block */
+        {const mine=new Set(Object.values(o.stay).map(x=>x&&x.room));o.rooms=(v.rooms||[]).filter(r=>mine.has(r.id));}
         Object.entries(v.roll||{}).forEach(([d,ss])=>{o.roll[d]={};Object.entries(ss||{}).forEach(([k,r])=>{const m={};Object.keys((r&&r.marks)||{}).forEach(id=>{if(kid(id))m[id]=r.marks[id];});o.roll[d][k]={at:r&&r.at,marks:m};});});
         return o;}
       case "SATT":case "SATT_MONTH":case "PAYRUNS":return {};
