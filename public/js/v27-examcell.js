@@ -10,7 +10,7 @@ const EXF=(e,c)=>typeof examForCls!=="function"||examForCls(e,c);
 const gOf=c=>String(c).split("-")[0];
 const EGRADES=()=>[...new Set(EXCL().map(gOf))];
 const secsOf=g=>EXCL().filter(c=>gOf(c)===g);
-const gradeChecks=(pre,on)=>`<div class="checks ec-cls"><label class="ec-all"><input type="checkbox" data-allbox="${pre}" checked> <b>All classes</b></label>${EGRADES().map(g=>`<label><input type="checkbox" name="${pre}${g}"${!on||on.includes(g)?" checked":""}> Class ${g}</label>`).join("")}</div>`;
+const gradeChecks=(pre,on)=>`<div class="checks ec-cls"><label class="ec-all"><input type="checkbox" data-allbox="${pre}"${!on||EGRADES().every(g=>on.includes(g))?" checked":""}> <b>All classes</b></label>${EGRADES().map(g=>`<label><input type="checkbox" name="${pre}${g}"${!on||on.includes(g)?" checked":""}> Class ${g}</label>`).join("")}</div>`;
 const gradesFrom=(d,pre)=>EGRADES().filter(g=>d[pre+g]);
 /* phones get a short list, larger screens the full table */
 const desk=h=>`<div class="ec-desk">${h}</div>`,mob=h=>`<div class="ec-mob">${h}</div>`;
@@ -23,6 +23,11 @@ const sessionsOf=t=>[...new Map((t.rows||[]).slice().sort(byDate).map(r=>[r.date
 const allocKey=(t,s)=>t.id+"|"+s.date+"|"+s.session;
 const stuOf=c=>STUDENTS.filter(s=>s.cls===c).sort((a,b)=>a.roll-b.roll);
 const hallName=id=>(HALLS.find(h=>h.id===id)||{name:id}).name;
+/* exams created on the Exams page: the timetable form picks one and fills its name, dates and classes */
+const ttOfExam=e=>EXAM_TT.find(t=>t.examId===e.id||String(t.exam||"").trim().toLowerCase()===String(e.name||"").trim().toLowerCase());
+const exIso=s=>{const d=toDate(s);return d?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):"";};
+/* newest first; exams that still have no timetable come before the rest */
+const examChoices=()=>{const L=EXAMS.map((e,i)=>({e,i,has:!!ttOfExam(e)}));return L.sort((a,b)=>(a.has-b.has)||(b.i-a.i)).map(x=>x.e);};
 const STATUS={draft:["Draft","mute"],sent:["Sent by in-charge","info"],approved:["Approved","acc"],returned:["Returned","warn"],published:["Published","ok"]};
 
 /* ================= dashboard ================= */
@@ -53,13 +58,15 @@ PAGES.ectt={name:"Exam timetable",icon:"cap",mod:"exams",title:"Exam timetable",
     const edit=EXAM_TT.find(t=>t.id===S.ui.ecEdit);
     if(edit)return ecEditor(edit);
     const list=EXAM_TT.slice().sort((a,b)=>(toDate(b.from)||0)-(toDate(a.from)||0));
+    const ch=examChoices(),pick=ch.find(e=>!ttOfExam(e))||null,grs=pick&&pick.grades&&pick.grades.length?pick.grades:null;
     return `${card(`<form data-form="ecttNew" class="formgrid">
-        <div class="field"><label for="e1">Exam</label><input id="e1" name="exam" required placeholder="e.g. Annual exam"></div>
-        <div class="field"><label for="e2">From</label><input id="e2" name="from" type="date" required></div>
-        <div class="field"><label for="e3">To</label><input id="e3" name="to" type="date" required></div>
+        <div class="field"><label for="e1">Exam</label><select id="e1" name="examId" data-ecexam>${ch.map(e=>`<option value="${esc(e.id)}"${pick&&pick.id===e.id?" selected":""}>${esc(e.name)}${e.from?" · "+esc(e.from)+(e.to?" – "+esc(e.to):""):""}${ttOfExam(e)?" (has a timetable)":""}</option>`).join("")}<option value=""${pick?"":" selected"}>Other exam (type a name)</option></select>
+          <input id="e1n" name="exam" placeholder="e.g. Annual exam" aria-label="Exam name" style="margin-top:6px${pick?";display:none":""}"></div>
+        <div class="field"><label for="e2">From</label><input id="e2" name="from" type="date" required value="${pick?exIso(pick.from):""}"></div>
+        <div class="field"><label for="e3">To</label><input id="e3" name="to" type="date" required value="${pick?exIso(pick.to):""}"></div>
         <div class="field"><label for="e4">Session</label><select id="e4" name="session">${opts([["FN","Forenoon (FN)"],["AN","Afternoon (AN)"]])}</select></div>
         <div class="field"><label for="e5">Subject order</label><select id="e5" name="order">${opts([["random","Different for each class (random)"],["same","Same order for every class"]])}</select></div>
-        <div class="field full"><span class="flabel">Classes <span class="sub">· both sections of a class are included</span></span>${gradeChecks("g_")}</div>
+        <div class="field full"><span class="flabel">Classes <span class="sub">· both sections of a class are included</span></span>${gradeChecks("g_",grs)}</div>
         <div class="field full"><label class="ec-opt"><input type="checkbox" name="auto" checked><span><b>Fill a draft for me</b><small>One paper a day for every class from the first date. Sundays are skipped and invigilators are shared out. You can change it after.</small></span></label></div>
         <div class="field"><button class="btn primary">Create timetable</button></div></form>`,"sheet")}
       ${list.length?list.map(t=>{const open=S.ui.ettOpen===t.id,bad=clashes(t.rows);
@@ -141,13 +148,27 @@ ACT.ecShuffle=d=>{
   render(true);
 };
 FORM.ecttNew=d=>{
-  if(!EC())return;if(!d.exam||!d.from||!d.to){toast("Enter the exam name and dates");return;}
+  if(!EC())return;const ex=d.examId?EXAMS.find(e=>e.id===d.examId):null;if(ex)d.exam=ex.name;d.exam=String(d.exam||"").trim();
+  if(!d.exam||!d.from||!d.to){toast(ex?"Enter the dates":"Choose an exam, or type a name, and enter the dates");return;}
+  if(ex&&ttOfExam(ex)&&!confirmTwice(ex))return;
   if(new Date(d.to)<new Date(d.from)){toast("The last date is before the first date");return;}
-  const t={id:newId("ETT"),exam:d.exam,from:isoShort(d.from),to:isoShort(d.to),status:"draft",by:me().id,at:TODAY.short,comments:"",history:[["Today "+now(),me().n,"Created by Exam work"]],rows:[],seen:{}};
+  const t={id:newId("ETT"),exam:d.exam,from:isoShort(d.from),to:isoShort(d.to),status:"draft",by:me().id,at:TODAY.short,comments:"",history:[["Today "+now(),me().n,"Created by Exam work"]],rows:[],seen:{}};if(ex)t.examId=ex.id;
   const gs=gradesFrom(d,"g_");if(!gs.length){toast("Choose at least one class");return;}
   EXAM_TT.push(t);let n=0;if(d.auto)n=autoFill(t,{from:d.from,classes:gs.flatMap(secsOf),session:d.session||"FN",gap:false,order:d.order||"random"});
   S.ui.ecEdit=t.id;S.ui.ecc="all";audit("Created exam timetable "+d.exam+(n?` (${n} papers filled in)`:""),"Staff only");toast(n?`Draft ready · ${n} papers. Check and change anything, then publish`:"Timetable created · add the papers");render(true);
 };
+/* a second timetable for the same exam: ask once (press Create again within 8 s) */
+let twiceAt=0,twiceId="";
+function confirmTwice(ex){if(twiceId===ex.id&&Date.now()-twiceAt<8000){twiceId="";return true;}twiceId=ex.id;twiceAt=Date.now();toast(ex.name+" already has a timetable. Press Create again to make another one.");return false;}
+/* choosing an exam fills its dates and classes */
+document.addEventListener("change",ev=>{const el=ev.target;if(!(el instanceof HTMLSelectElement)||el.dataset.ecexam===undefined)return;const f=el.form;if(!f)return;
+  const ex=EXAMS.find(e=>e.id===el.value),nm=f.querySelector("#e1n");
+  if(nm){nm.style.display=ex?"none":"";if(!ex)nm.focus();}
+  if(!ex)return;
+  if(f.elements.from)f.elements.from.value=exIso(ex.from);if(f.elements.to)f.elements.to.value=exIso(ex.to);
+  const on=ex.grades&&ex.grades.length?ex.grades:null,wrap=f.querySelector(".ec-cls");if(!wrap)return;
+  EGRADES().forEach(g=>{const b=wrap.querySelector(`input[name="g_${g}"]`);if(b)b.checked=!on||on.includes(g);});
+  const all=wrap.querySelector("[data-allbox]");if(all)all.checked=!on||EGRADES().every(g=>on.includes(g));});
 ACT.ecEdit=d=>{S.ui.ecEdit=d.id||null;render(true);};
 FORM.ecttAdd=d=>{
   const t=EXAM_TT.find(x=>x.id===S.ui.ecEdit);if(!t||!d.date||!d.sub){toast("Choose a date and paper");return;}
