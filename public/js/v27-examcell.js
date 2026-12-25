@@ -10,6 +10,10 @@ const EXF=(e,c)=>typeof examForCls!=="function"||examForCls(e,c);
 const gOf=c=>String(c).split("-")[0];
 const EGRADES=()=>[...new Set(EXCL().map(gOf))];
 const secsOf=g=>EXCL().filter(c=>gOf(c)===g);
+/* sections of a class that write a timetable: only its board's sections when the timetable is for one board */
+const secsT=(t,g)=>secsOf(g).filter(c=>!t||!t.board||boardOf(c)===t.board);
+const BDN={CBSE:"CBSE",Matric:"State Board"};
+const boardSeg=v=>`<div class="seg">${[["","All boards"],["CBSE","CBSE"],["Matric","State Board"]].map(([x,l])=>`<label class="segbtn${(v||"")===x?" on":""}"><input type="radio" name="board" value="${x}"${(v||"")===x?" checked":""} class="vh"> ${l}</label>`).join("")}</div>`;
 const gradeChecks=(pre,on)=>`<div class="checks ec-cls"><label class="ec-all"><input type="checkbox" data-allbox="${pre}"${!on||EGRADES().every(g=>on.includes(g))?" checked":""}> <b>All classes</b></label>${EGRADES().map(g=>`<label><input type="checkbox" name="${pre}${g}"${!on||on.includes(g)?" checked":""}> Class ${g}</label>`).join("")}</div>`;
 const gradesFrom=(d,pre)=>EGRADES().filter(g=>d[pre+g]);
 /* phones get a short list, larger screens the full table */
@@ -28,6 +32,11 @@ const ttOfExam=e=>EXAM_TT.find(t=>t.examId===e.id||String(t.exam||"").trim().toL
 const exIso=s=>{const d=toDate(s);return d?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):"";};
 /* newest first; exams that still have no timetable come before the rest */
 const examChoices=()=>{const L=EXAMS.map((e,i)=>({e,i,has:!!ttOfExam(e)}));return L.sort((a,b)=>(a.has-b.has)||(b.i-a.i)).map(x=>x.e);};
+/* a Class 11 or 12 student writes only the papers of their group (Bio-Maths students skip Computer Sc. and so on);
+   a paper that belongs to no group (a typed name) is shown to everyone */
+const GSUBS=new Set(Object.values(typeof GROUP_SUBS!=="undefined"?GROUP_SUBS:{}).flat());
+const writes=(st,sub)=>!st||!SENIOR(st.cls)||!st.group||typeof GROUP_SUBS==="undefined"||!GROUP_SUBS[st.group]||!GSUBS.has(sub)||GROUP_SUBS[st.group].includes(sub);
+window.writesPaper=writes;
 const STATUS={draft:["Draft","mute"],sent:["Sent by in-charge","info"],approved:["Approved","acc"],returned:["Returned","warn"],published:["Published","ok"]};
 
 /* ================= dashboard ================= */
@@ -60,17 +69,18 @@ PAGES.ectt={name:"Exam timetable",icon:"cap",mod:"exams",title:"Exam timetable",
     const list=EXAM_TT.slice().sort((a,b)=>(toDate(b.from)||0)-(toDate(a.from)||0));
     const ch=examChoices(),pick=ch.find(e=>!ttOfExam(e))||null,grs=pick&&pick.grades&&pick.grades.length?pick.grades:null;
     return `${card(`<form data-form="ecttNew" class="formgrid">
-        <div class="field"><label for="e1">Exam</label><select id="e1" name="examId" data-ecexam>${ch.map(e=>`<option value="${esc(e.id)}"${pick&&pick.id===e.id?" selected":""}>${esc(e.name)}${e.from?" · "+esc(e.from)+(e.to?" – "+esc(e.to):""):""}${ttOfExam(e)?" (has a timetable)":""}</option>`).join("")}<option value=""${pick?"":" selected"}>Other exam (type a name)</option></select>
+        <div class="field"><label for="e1">Exam</label><select id="e1" name="examId" data-ecexam>${ch.map(e=>`<option value="${esc(e.id)}"${pick&&pick.id===e.id?" selected":""}>${esc(e.name)}${e.board?" ("+BDN[e.board]+")":""}${e.from?" · "+esc(e.from)+(e.to?" – "+esc(e.to):""):""}${ttOfExam(e)?" (has a timetable)":""}</option>`).join("")}<option value=""${pick?"":" selected"}>Other exam (type a name)</option></select>
           <input id="e1n" name="exam" placeholder="e.g. Annual exam" aria-label="Exam name" style="margin-top:6px${pick?";display:none":""}"></div>
         <div class="field"><label for="e2">From</label><input id="e2" name="from" type="date" required value="${pick?exIso(pick.from):""}"></div>
         <div class="field"><label for="e3">To</label><input id="e3" name="to" type="date" required value="${pick?exIso(pick.to):""}"></div>
+        <fieldset class="field ec-board"><legend>Board</legend>${boardSeg(pick&&pick.board)}</fieldset>
         <div class="field"><label for="e4">Session</label><select id="e4" name="session">${opts([["FN","Forenoon (FN)"],["AN","Afternoon (AN)"]])}</select></div>
         <div class="field"><label for="e5">Subject order</label><select id="e5" name="order">${opts([["random","Different for each class (random)"],["same","Same order for every class"]])}</select></div>
         <div class="field full"><span class="flabel">Classes <span class="sub">· both sections of a class are included</span></span>${gradeChecks("g_",grs)}</div>
         <div class="field full"><label class="ec-opt"><input type="checkbox" name="auto" checked><span><b>Fill a draft for me</b><small>One paper a day for every class from the first date. Sundays are skipped and invigilators are shared out. You can change it after.</small></span></label></div>
         <div class="field"><button class="btn primary">Create timetable</button></div></form>`,"sheet")}
       ${list.length?list.map(t=>{const open=S.ui.ettOpen===t.id,bad=clashes(t.rows);
-        return card(`<div class="row c" style="justify-content:space-between"><div><b>${esc(t.exam)}</b> ${pill(...(STATUS[t.status]||["?","mute"]))} <span class="sub">${esc(t.from)} – ${esc(t.to)} · ${(t.rows||[]).length} papers · ${new Set((t.rows||[]).map(r=>r.cls)).size} classes · by ${esc(nameOf(t.by))}</span>${ttState(t)}${t.status==="published"?"<br>"+ettSeen(t):""}${bad.length?`<br><span class="sub" style="color:var(--red)">${bad.length} clash${bad.length>1?"es":""}</span>`:""}</div>
+        return card(`<div class="row c" style="justify-content:space-between"><div><b>${esc(t.exam)}</b> ${pill(...(STATUS[t.status]||["?","mute"]))}${t.board?" "+pill(BDN[t.board],"info"):""} <span class="sub">${esc(t.from)} – ${esc(t.to)} · ${(t.rows||[]).length} papers · ${new Set((t.rows||[]).map(r=>r.cls)).size} classes · by ${esc(nameOf(t.by))}</span>${ttState(t)}${t.status==="published"?"<br>"+ettSeen(t):""}${bad.length?`<br><span class="sub" style="color:var(--red)">${bad.length} clash${bad.length>1?"es":""}</span>`:""}</div>
           <div class="row"><button class="btn sm primary" data-act="ecEdit" data-id="${t.id}">Edit</button>
             ${pubBtns(t,bad,true)}
             <button class="btn sm" data-act="ettView" data-id="${t.id}">${open?"Hide":"Show"} papers</button><button class="btn sm" data-act="ecDel" data-id="${t.id}">Delete</button></div></div>
@@ -80,7 +90,7 @@ function ecEditor(t){
   let c=tab("ecc","all");const bad=clashes(t.rows),cls=EXCL(),gs=EGRADES();if(c!=="all"&&!gs.includes(c))c=S.ui.ecc=gOf(c);
   const fc=c==="all"?gs[0]:c;
   const rows=(t.rows||[]).map((r,i)=>({r,i})).filter(x=>c==="all"||gOf(x.r.cls)===c).sort((a,b)=>byDate(a.r,b.r)||a.r.cls.localeCompare(b.r.cls,undefined,{numeric:true}));
-  return `<div class="row"><button class="btn" data-act="ecEdit" data-id="">← All timetables</button><b style="font-size:17px">${esc(t.exam)}</b> ${pill(...STATUS[t.status])} <span class="sub">${esc(t.from)} – ${esc(t.to)}</span></div>
+  return `<div class="row"><button class="btn" data-act="ecEdit" data-id="">← All timetables</button><b style="font-size:17px">${esc(t.exam)}</b> ${pill(...STATUS[t.status])}${t.board?" "+pill(BDN[t.board]+" only","info"):""} <span class="sub">${esc(t.from)} – ${esc(t.to)}</span></div>
     ${t.status==="published"?note(ttChanged(t)?"Changes not published yet":"This timetable is published",(NEEDS_OK()?"Faculty, parents and students still see the published version. Your changes reach them after the principal approves them: press <b>Send changes to the principal</b>.":"Faculty, parents and students still see the published version until you press <b>Publish changes</b>.")+" Tell parents about a change with an exam circular. <button class='btn sm' data-act='ecTellChange' data-id='"+t.id+"'>Send a change circular</button>","amber"):""}
     ${card(`<form data-form="ecttAdd" class="formgrid">
       <div class="field"><label for="y0">Class</label><select id="y0" name="grade">${opts(gs.map(g=>[g,"Class "+g]),fc)}</select></div>
@@ -89,7 +99,7 @@ function ecEditor(t){
       <div class="field"><label for="y3">Session</label><select id="y3" name="session">${opts([["FN","Forenoon (FN)"],["AN","Afternoon (AN)"]])}</select></div>
       
       <div class="field"><button class="btn primary">Add paper</button></div>
-      <p class="sub field full">The paper is added for every section of the class, each in its own room. Invigilators are chosen for you; change them with ✎.</p></form>
+      <p class="sub field full">The paper is added for every ${t.board?BDN[t.board]+" ":""}section of the class, each in its own room. Invigilators are chosen for you; change them with ✎.</p></form>
       <div class="row" style="margin-top:8px"><button class="btn sm" data-act="ecAuto" data-id="${t.id}">Fill dates automatically…</button>${(t.rows||[]).length?`<button class="btn sm" data-act="ecShuffle" data-id="${t.id}" title="Keep the dates, give each class a new random subject order">Shuffle subjects</button>`:""}${(t.rows||[]).length?`<button class="btn sm" data-act="ecClear" data-id="${t.id}">Remove all papers</button>`:""}</div>`,"sheet")}
     ${bad.length?note("One paper per class per day",esc(bad.join(", "))+" has two papers. Fix this before publishing.","red"):""}
     <div class="row">${selectUI("ecc","Show",[["all","All classes"],...gs.map(g=>[g,"Class "+g])],"all")}<span class="sub">${rows.length} papers</span></div>
@@ -152,9 +162,9 @@ FORM.ecttNew=d=>{
   if(!d.exam||!d.from||!d.to){toast(ex?"Enter the dates":"Choose an exam, or type a name, and enter the dates");return;}
   if(ex&&ttOfExam(ex)&&!confirmTwice(ex))return;
   if(new Date(d.to)<new Date(d.from)){toast("The last date is before the first date");return;}
-  const t={id:newId("ETT"),exam:d.exam,from:isoShort(d.from),to:isoShort(d.to),status:"draft",by:me().id,at:TODAY.short,comments:"",history:[["Today "+now(),me().n,"Created by Exam work"]],rows:[],seen:{}};if(ex)t.examId=ex.id;
+  const t={id:newId("ETT"),exam:d.exam,from:isoShort(d.from),to:isoShort(d.to),status:"draft",by:me().id,at:TODAY.short,comments:"",history:[["Today "+now(),me().n,"Created by Exam work"]],rows:[],seen:{}};if(ex)t.examId=ex.id;if(["CBSE","Matric"].includes(d.board))t.board=d.board;
   const gs=gradesFrom(d,"g_");if(!gs.length){toast("Choose at least one class");return;}
-  EXAM_TT.push(t);let n=0;if(d.auto)n=autoFill(t,{from:d.from,classes:gs.flatMap(secsOf),session:d.session||"FN",gap:false,order:d.order||"random"});
+  EXAM_TT.push(t);let n=0;if(d.auto)n=autoFill(t,{from:d.from,classes:gs.flatMap(g=>secsT(t,g)),session:d.session||"FN",gap:false,order:d.order||"random"});
   S.ui.ecEdit=t.id;S.ui.ecc="all";audit("Created exam timetable "+d.exam+(n?` (${n} papers filled in)`:""),"Staff only");toast(n?`Draft ready · ${n} papers. Check and change anything, then publish`:"Timetable created · add the papers");render(true);
 };
 /* a second timetable for the same exam: ask once (press Create again within 8 s) */
@@ -166,13 +176,14 @@ document.addEventListener("change",ev=>{const el=ev.target;if(!(el instanceof HT
   if(nm){nm.style.display=ex?"none":"";if(!ex)nm.focus();}
   if(!ex)return;
   if(f.elements.from)f.elements.from.value=exIso(ex.from);if(f.elements.to)f.elements.to.value=exIso(ex.to);
+  f.querySelectorAll('.ec-board input[name="board"]').forEach(b=>{b.checked=b.value===(ex.board||"");b.closest(".segbtn").classList.toggle("on",b.checked);});
   const on=ex.grades&&ex.grades.length?ex.grades:null,wrap=f.querySelector(".ec-cls");if(!wrap)return;
   EGRADES().forEach(g=>{const b=wrap.querySelector(`input[name="g_${g}"]`);if(b)b.checked=!on||on.includes(g);});
   const all=wrap.querySelector("[data-allbox]");if(all)all.checked=!on||EGRADES().every(g=>on.includes(g));});
 ACT.ecEdit=d=>{S.ui.ecEdit=d.id||null;render(true);};
 FORM.ecttAdd=d=>{
   const t=EXAM_TT.find(x=>x.id===S.ui.ecEdit);if(!t||!d.date||!d.sub){toast("Choose a date and paper");return;}
-  const date=isoShort(d.date),secs=secsOf(d.grade);
+  const date=isoShort(d.date),secs=secsT(t,d.grade);if(!secs.length){toast(`Class ${d.grade} has no ${BDN[t.board]} section`);return;}
   if(t.rows.some(r=>secs.includes(r.cls)&&r.date===date)){toast(`Class ${d.grade} already has a paper on ${date}. One paper per class per day.`);return;}
   const busy=new Set(t.rows.filter(r=>r.date===date&&r.session===d.session).map(r=>r.invig)),st={rr:Math.floor(Math.random()*TEACHERS.length)};
   secs.forEach(sc=>{const inv=pickInvig(busy,sc,d.sub,st);busy.add(inv);t.rows.push({cls:sc,date,sub:d.sub,session:d.session,room:ROOM[sc]||"",invig:inv});});
@@ -208,7 +219,7 @@ ACT.ecAuto=d=>{const t=EXAM_TT.find(x=>x.id===d.id);if(!t)return;S.ui.ecAutoId=d
     <div class="field full"><span class="flabel">Classes <span class="sub">· both sections of a class are included</span></span>${gradeChecks("c_")}</div>
     <p class="sub field full">Each class gets one paper a day for every subject it doesn't have yet. Sundays and days the class already has a paper are skipped. Invigilators are shared out, never the subject teacher.</p>
     <div class="field full row" style="gap:8px"><button class="btn primary">Fill dates</button><button type="button" class="btn" data-act="closeModal">Cancel</button></div></form>`));};
-FORM.ecAutoGo=d=>{const t=EXAM_TT.find(x=>x.id===S.ui.ecAutoId);if(!t)return;const classes=gradesFrom(d,"c_").flatMap(secsOf);if(!classes.length){toast("Choose at least one class");return;}
+FORM.ecAutoGo=d=>{const t=EXAM_TT.find(x=>x.id===S.ui.ecAutoId);if(!t)return;const classes=gradesFrom(d,"c_").flatMap(g=>secsT(t,g));if(!classes.length){toast("Choose at least one class");return;}
   const n=autoFill(t,{from:d.from,classes,session:d.session,gap:!!d.gap,order:d.order||"random"});closeModal();audit(`Filled ${n} papers in ${t.exam}`,"Staff only");toast(n?n+" papers added":"Every chosen class already has all its papers");render(true);};
 ACT.ecPub=d=>{
   const t=EXAM_TT.find(x=>x.id===d.id);if(!t||!EC())return;const bad=clashes(t.rows);
@@ -227,7 +238,7 @@ ACT.ecTellChange=d=>ACT.ecCircFor({tpl:"change",id:d.id});
 /* ================= hall allocation ================= */
 function allocate(t,s,hallIds,only,skip,usedInv){
   const rows=(t.rows||[]).filter(r=>r.date===s.date&&r.session===s.session&&(!only||only.includes(r.cls)));
-  const queues=rows.map(r=>stuOf(r.cls).map(x=>x.id).filter(id=>!skip||!skip.has(id)));
+  const queues=rows.map(r=>stuOf(r.cls).filter(x=>writes(x,r.sub)).map(x=>x.id).filter(id=>!skip||!skip.has(id)));
   const seq=[];let more=true;for(let i=0;more;i++){more=false;queues.forEach(q=>{if(i<q.length){seq.push(q[i]);more=true;}});}
   const halls=hallIds.map(id=>HALLS.find(h=>h.id===id)).filter(Boolean);
   const cap=halls.reduce((a,h)=>a+h.cap,0);
@@ -242,14 +253,15 @@ function allocate(t,s,hallIds,only,skip,usedInv){
 }
 /* ---- hall allocation: overview of every session, one button for all, simple check of each session ---- */
 const sessRows=(t,s)=>(t.rows||[]).filter(r=>r.date===s.date&&r.session===s.session).sort(byDate);
-const sessNeed=(t,s)=>sessRows(t,s).reduce((a,r)=>a+stuOf(r.cls).length,0);
+const stuW=r=>stuOf(r.cls).filter(x=>writes(x,r.sub));
+const sessNeed=(t,s)=>sessRows(t,s).reduce((a,r)=>a+stuW(r).length,0);
 const capOf=ids=>HALLS.filter(h=>ids.includes(h.id)).reduce((a,h)=>a+h.cap,0);
 const gradeOf=c=>String(c).split("-")[0];
 const bName=c=>boardOf(c)==="CBSE"?"CBSE":"State Board";
 const seatedIds=A=>new Set(A?A.halls.flatMap(h=>h.seats.map(x=>x.sid)):[]);
 /* classes of a session that still have students without a seat */
-const leftRows=(t,s)=>{const got=seatedIds(HALL_ALLOC[allocKey(t,s)]);return sessRows(t,s).filter(r=>stuOf(r.cls).some(x=>!got.has(x.id)));};
-const leftCount=(t,s)=>{const got=seatedIds(HALL_ALLOC[allocKey(t,s)]);return sessRows(t,s).reduce((a,r)=>a+stuOf(r.cls).filter(x=>!got.has(x.id)).length,0);};
+const leftRows=(t,s)=>{const got=seatedIds(HALL_ALLOC[allocKey(t,s)]);return sessRows(t,s).filter(r=>stuW(r).some(x=>!got.has(x.id)));};
+const leftCount=(t,s)=>{const got=seatedIds(HALL_ALLOC[allocKey(t,s)]);return sessRows(t,s).reduce((a,r)=>a+stuW(r).filter(x=>!got.has(x.id)).length,0);};
 const usedHalls=(t,s)=>{const A=HALL_ALLOC[allocKey(t,s)];return new Set(A?A.halls.map(h=>h.hall):[]);};
 const freeHalls=(t,s)=>{const u=usedHalls(t,s);return HALLS.filter(h=>!u.has(h.id));};
 /* seat the given classes in the given halls, adding to what is already seated in this session */
@@ -264,7 +276,8 @@ const groupLabel=(t,s,classes)=>{const by={};classes.forEach(c=>{(by[bName(c)]=b
 /* everyone not yet seated goes into free halls, biggest halls first */
 function seatRest(t,s){const out=seatRest0(t,s);const A=HALL_ALLOC[allocKey(t,s)];if(A&&out.halls)out.halls.forEach(h=>{const x=A.halls.find(y=>y.hall===h.hall);if(x)x.group="";});return out;}
 function seatRest0(t,s){const rows=leftRows(t,s);if(!rows.length)return {placed:0,total:0};const need=leftCount(t,s);
-  const ids=freeHalls(t,s).sort((a,b)=>b.cap-a.cap).reduce((acc,h)=>{if(acc.cap<need){acc.ids.push(h.id);acc.cap+=h.cap;}return acc;},{ids:[],cap:0}).ids;
+  const off=new Set((t.seatRules||{}).off||[]);
+  const ids=freeHalls(t,s).filter(h=>!off.has(h.id)).sort((a,b)=>b.cap-a.cap).reduce((acc,h)=>{if(acc.cap<need){acc.ids.push(h.id);acc.cap+=h.cap;}return acc;},{ids:[],cap:0}).ids;
   return seatGroup(t,s,rows.map(r=>r.cls),ids);}
 PAGES.echall={name:"Hall allocation",icon:"grid",mod:"exams",title:"Hall allocation",sub:"Give every student a hall and seat for each exam. Parents and students see it in their app.",
   view(){
@@ -280,7 +293,7 @@ PAGES.echall={name:"Hall allocation",icon:"grid",mod:"exams",title:"Hall allocat
     const done=ss.filter(s=>HALL_ALLOC[allocKey(t,s)]&&!leftCount(t,s)).length,left=ss.length-done;
     const open=ss.find(s=>s.date+"|"+s.session===S.ui.echS);
     if(open)return tabs+sessionView(t,open);
-    return tabs+sel+seatCard(t)+`
+    return tabs+sel+seatCard(t)+apCard(t)+`
       <div class="ec-steps"><div><b>1</b><span>Check your halls and seats in “Halls and rooms”.</span></div><div><b>2</b><span>Press <em>Seat all</em> to do it automatically, or open a session to choose board, classes and halls yourself.</span></div><div><b>3</b><span>Check invigilators, then print the seating and hall tickets.</span></div></div>
       ${card(`<div class="row c" style="justify-content:space-between;gap:12px"><div><b style="font-size:16px">${done} of ${ss.length} exam sessions seated</b><div class="meter" style="margin:8px 0 4px;max-width:360px"><i style="width:${pct(done,ss.length)}%"></i></div><span class="sub">${left?left+" still to seat · "+HALLS.length+" halls with "+HALLS.reduce((a,h)=>a+h.cap,0)+" seats available":"Every session is seated. Print the seating for each day below."}</span></div>
         <div class="row">${left?`<button class="btn primary" data-act="echAll">Seat all ${left} remaining session${left>1?"s":""}</button>`:""}${done?`<button class="btn" data-act="echRedoAll">Seat everything again</button>`:""}</div></div>`,"sheet")}
@@ -309,7 +322,7 @@ function sessionView(t,s){
   const boards=["CBSE","State Board"].filter(b=>Object.keys(groups).some(k=>k.startsWith(b+"|")));
   const showB=sel.b==="both"?boards:[sel.b==="cbse"?"CBSE":"State Board"];
   sel.g=sel.g.filter(k=>groups[k]&&showB.includes(k.split("|")[0]));sel.h=sel.h.filter(id=>free.some(h=>h.id===id));
-  const leftIn=k=>groups[k].reduce((a,c)=>a+stuOf(c).filter(x=>!got.has(x.id)).length,0);
+  const leftIn=k=>groups[k].reduce((a,c)=>{const r=rows.find(x=>x.cls===c);return a+(r?stuW(r):[]).filter(x=>!got.has(x.id)).length;},0);
   const chosenCls=sel.g.flatMap(k=>groups[k]),need=sel.g.reduce((a,k)=>a+leftIn(k),0),cap=capOf(sel.h),ok=need>0&&cap>=need;
   const chip=(k)=>{const [b,g]=k.split("|"),n=leftIn(k),secs=groups[k];
     return n?`<button class="qpchip" data-act="echSelG" data-k="${esc(k)}" aria-pressed="${sel.g.includes(k)}"><span>Class ${esc(g)}</span> <small>${n} students${secs.length>1?" · "+secs.length+" sec":""}</small></button>`
@@ -351,9 +364,9 @@ ACT.echSelB=d=>{const {key}=curAlloc();selOf(key).b=d.v;render(true);};
 ACT.echSelG=d=>{const {key}=curAlloc(),l=selOf(key).g,i=l.indexOf(d.k);if(i>=0)l.splice(i,1);else l.push(d.k);render(true);};
 ACT.echSelH=d=>{const {key}=curAlloc(),l=selOf(key).h,i=l.indexOf(d.id);if(i>=0)l.splice(i,1);else l.push(d.id);render(true);};
 ACT.echSelAll=d=>{const {t,s,key}=curAlloc();if(!t)return;const got=seatedIds(HALL_ALLOC[key]),sel=selOf(key);
-  sessRows(t,s).filter(r=>bName(r.cls)===d.b&&stuOf(r.cls).some(x=>!got.has(x.id))).forEach(r=>{const k=d.b+"|"+gradeOf(r.cls);if(!sel.g.includes(k))sel.g.push(k);});render(true);};
+  sessRows(t,s).filter(r=>bName(r.cls)===d.b&&stuW(r).some(x=>!got.has(x.id))).forEach(r=>{const k=d.b+"|"+gradeOf(r.cls);if(!sel.g.includes(k))sel.g.push(k);});render(true);};
 ACT.echGo=()=>{if(!EC())return;const {t,s,key}=curAlloc();if(!t)return;const sel=selOf(key),got=seatedIds(HALL_ALLOC[key]);
-  const classes=sessRows(t,s).filter(r=>sel.g.includes(bName(r.cls)+"|"+gradeOf(r.cls))&&stuOf(r.cls).some(x=>!got.has(x.id))).map(r=>r.cls);
+  const classes=sessRows(t,s).filter(r=>sel.g.includes(bName(r.cls)+"|"+gradeOf(r.cls))&&stuW(r).some(x=>!got.has(x.id))).map(r=>r.cls);
   const r=seatGroup(t,s,classes,sel.h);if(r.placed<r.total){toast(`Only ${r.placed} of ${r.total} fit. Choose another hall`);return;}
   const label=groupLabel(t,s,classes);sel.g=[];sel.h=[];
   audit(`Seated ${label} for ${t.exam} ${s.date} ${s.session} (${r.placed} students)`,"Staff only");toast(`${r.placed} students seated · ${label}`);render(true);};
@@ -375,6 +388,95 @@ ACT.echClear=()=>{const {key}=curAlloc();delete HALL_ALLOC[key];audit("Removed a
 ACT.echInvig=(d,el)=>{const {key}=curAlloc(),A=HALL_ALLOC[key];if(!A)return;const h=A.halls.find(x=>x.hall===d.h);if(!h)return;
   const other=A.halls.find(x=>x!==h&&x.invig===el.value&&el.value);if(other){toast(nameOf(el.value)+" is already in "+hallName(other.hall));el.value=h.invig;return;}
   h.invig=el.value;toast("Invigilator set for "+hallName(h.hall));};
+/* ================= auto plan (26 Dec 2026) =================
+   Exam work sets a few rules once, then one button seats every session of the exam by those rules and
+   gives each hall an invigilator, shared out fairly. The rules are kept with the timetable (t.seatRules). */
+const AP_DEF={boards:"separate",mix:"on",halls:"fewest",gap:"auto",invig:"on"};
+const apRules=t=>Object.assign({},AP_DEF,t.seatRules||{});
+const AP_OPTS=[
+  ["boards","CBSE and State Board",[["separate","Separate halls"],["mix","Can share a hall"]],"Separate halls keep each board's students together."],
+  ["mix","Neighbours",[["on","Different papers side by side"],["off","Class by class"]],"Students of different classes sit next to each other, so the person beside them writes another paper."],
+  ["halls","Halls",[["fewest","Use the fewest halls"],["spread","Use halls in list order"]],"Fewest halls fills the biggest halls first, so fewer invigilators are needed."],
+  ["gap","Empty seat between students",[["auto","When there is room"],["never","Never"]],"Only inside the halls that are needed anyway: an empty seat never takes an extra hall."],
+  ["invig","Hall invigilators",[["on","Choose fairly for me"],["off","I will choose"]],"Fewest duties first, never a teacher of a paper written in that hall, never someone marked Away on the Invigilators screen."]];
+/* students of a session row who write that paper */
+const writers=r=>stuOf(r.cls).filter(x=>writes(x,r.sub));
+/* seat one session by the rules: returns {halls,need,placed,short} without saving */
+function apSeat(t,s,R){
+  const rows=sessRows(t,s),parts=[];
+  if(R.boards==="separate"){const by={};rows.forEach(r=>{(by[bName(r.cls)]=by[bName(r.cls)]||[]).push(r);});Object.entries(by).forEach(([b,l])=>parts.push({label:b,rows:l}));}
+  else parts.push({label:"",rows});
+  const used=new Set(),out=[];let need=0,placed=0,short=0;
+  const off=new Set(R.off||[]);
+  const pool=()=>{const l=HALLS.filter(h=>!used.has(h.id)&&!off.has(h.id));return R.halls==="fewest"?l.slice().sort((a,b)=>b.cap-a.cap):l;};
+  parts.forEach(p=>{
+    /* one queue per paper (all sections of a class writing it together), then take one from each queue in turn */
+    let seq=[];
+    if(R.mix==="on"){const q={};p.rows.forEach(r=>{const k=gradeOf(r.cls)+"|"+r.sub;(q[k]=q[k]||[]).push(...writers(r).map(x=>x.id));});
+      const qs=Object.values(q).filter(l=>l.length);let more=true;for(let i=0;more;i++){more=false;qs.forEach(l=>{if(i<l.length){seq.push(l[i]);more=true;}});}}
+    else p.rows.slice().sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})).forEach(r=>seq.push(...writers(r).map(x=>x.id)));
+    if(!seq.length)return;need+=seq.length;
+    /* take only the halls needed to seat everyone; leave a gap seat only if those same halls have room for it */
+    const free=pool(),take=[];let cap=0;for(const h of free){if(cap>=seq.length)break;take.push(h);cap+=h.cap;}
+    const step=R.gap==="auto"&&take.reduce((a,h)=>a+Math.ceil(h.cap/2),0)>=seq.length?2:1;
+    let k=0;take.forEach(h=>{if(k>=seq.length)return;const seats=[];for(let n=1;n<=h.cap&&k<seq.length;n+=step)seats.push({sid:seq[k++],seat:n});used.add(h.id);
+      out.push({hall:h.id,invig:"",seats,group:p.label?p.label+": "+[...new Set(p.rows.map(r=>"Class "+gradeOf(r.cls)))].join(", "):""});});
+    placed+=k;short+=seq.length-k;});
+  return {halls:out,need,placed,short};
+}
+/* hall invigilators for the whole exam: fewest duties first; never twice in a session, never a teacher of a paper in that hall, never someone away */
+function apInvig(t){
+  const away=new Set(t.noInvig||[]),cnt={};TEACHERS.forEach(x=>{if(!away.has(x.id))cnt[x.id]=0;});
+  const ss=sessionsOf(t).filter(s=>s.date);
+  /* rooms of sessions that are not seated in halls still count as duties */
+  ss.forEach(s=>{if(!HALL_ALLOC[allocKey(t,s)])sessRows(t,s).forEach(r=>{if(r.invig in cnt)cnt[r.invig]++;});});
+  let n=0;
+  ss.forEach(s=>{const A=HALL_ALLOC[allocKey(t,s)];if(!A)return;const busy=new Set();
+    A.halls.forEach(h=>{const subjT=new Set(h.seats.map(x=>{const st=sById(x.sid),r=st&&sessRows(t,s).find(y=>y.cls===st.cls);return r?teacherFor(r.cls,r.sub):null;}).filter(Boolean));
+      const ok=Object.keys(cnt).filter(id=>!busy.has(id)&&!subjT.has(id));if(!ok.length){h.invig="";return;}
+      const low=Math.min(...ok.map(id=>cnt[id])),best=ok.filter(id=>cnt[id]===low),id=best[Math.floor(Math.random()*best.length)];
+      h.invig=id;busy.add(id);cnt[id]++;n++;});});
+  return n;
+}
+/* halls the plan may use: all, except the ones Exam work switches off */
+function apHalls(t,R){const off=new Set(R.off||[]),on=HALLS.filter(h=>!off.has(h.id)),seats=on.reduce((a,h)=>a+h.cap,0);
+  const ss=sessionsOf(t).filter(s=>s.date),most=Math.max(0,...ss.map(s=>sessNeed(t,s)));
+  return `<div class="ap-halls"><div class="ap-hh"><span class="ap-l">Halls the plan may use</span><span class="sub">${on.length} of ${HALLS.length} halls · ${seats} seats${most?` · the biggest session needs ${most}`:""}</span>
+      <span class="ap-hq"><button type="button" class="linkbtn" data-act="apHallAll" data-id="${t.id}" data-v="on">Use all</button> · <button type="button" class="linkbtn" data-act="apHallAll" data-id="${t.id}" data-v="off">Clear</button></span></div>
+    ${most>seats?note("Not enough seats",`The biggest session has ${most} students but the halls switched on have ${seats} seats. Switch on more halls.`,"red"):""}
+    <div class="qp-chips">${HALLS.map(h=>`<button type="button" class="qpchip" data-act="apHall" data-id="${t.id}" data-h="${h.id}" aria-pressed="${!off.has(h.id)}">${esc(h.name)} <small>${h.cap}</small></button>`).join("")}</div>
+    <small class="sub">Tap a hall to switch it off (for example a hall that is busy or under repair). The plan never puts students in a hall that is off.</small></div>`;}
+ACT.apHall=d=>{if(!EC())return;const t=TT(d.id);if(!t)return;const R=apRules(t),off=new Set(R.off||[]);if(off.has(d.h))off.delete(d.h);else off.add(d.h);
+  t.seatRules=Object.assign({},t.seatRules||{},{off:[...off]});render(true);};
+ACT.apHallAll=d=>{if(!EC())return;const t=TT(d.id);if(!t)return;t.seatRules=Object.assign({},t.seatRules||{},{off:d.v==="on"?[]:HALLS.map(h=>h.id)});render(true);};
+function apCard(t){
+  const R=apRules(t),ss=sessionsOf(t).filter(s=>s.date),seated=ss.filter(s=>HALL_ALLOC[allocKey(t,s)]).length;
+  return card(`<div class="ap-head"><div><b style="font-size:16px">⚡ Auto plan</b><p class="sub" style="margin:2px 0 0">Choose the rules once. One press seats every session of ${esc(t.exam)} and gives each hall an invigilator.</p></div>
+      <button class="btn primary" data-act="apRun" data-id="${t.id}">Run auto plan</button></div>
+    <div class="ap-rules">${AP_OPTS.map(([k,label,opts2,help])=>`<div class="ap-rule"><span class="ap-l">${label}</span><div class="seg">${opts2.map(([v,l])=>`<button class="segbtn${R[k]===v?" on":""}" data-act="apSet" data-id="${t.id}" data-k="${k}" data-v="${v}" aria-pressed="${R[k]===v}">${l}</button>`).join("")}</div><small class="sub">${help}</small></div>`).join("")}</div>
+    ${apHalls(t,R)}
+    ${t.autoAt?`<p class="sub" style="margin:8px 0 0">Last run ${esc(t.autoAt)}</p>`:""}${seated?`<p class="sub" style="margin:4px 0 0">${seated} of ${ss.length} sessions are seated now. Running the plan seats them all again.</p>`:""}`,"sheet");
+}
+ACT.apSet=d=>{if(!EC())return;const t=TT(d.id);if(!t)return;t.seatRules=Object.assign({},t.seatRules||{},{[d.k]:d.v});render(true);};
+ACT.apRun=d=>{if(!EC())return;const t=TT(d.id);if(!t)return;const ss=sessionsOf(t).filter(s=>s.date);if(!ss.length){toast("This timetable has no dated papers");return;}
+  if(!HALLS.length){toast("Add halls first, in Halls and rooms");return;}
+  {const off=new Set(apRules(t).off||[]);if(!HALLS.some(h=>!off.has(h.id))){toast("Switch on at least one hall for the plan");return;}}
+  const seated=ss.filter(s=>HALL_ALLOC[allocKey(t,s)]).length;
+  if(!seated)return ACT.apGo(d);
+  openModal(()=>modalFrame("Run the auto plan?",`<p>${seated} of ${ss.length} sessions of <b>${esc(t.exam)}</b> are already seated. The plan seats every session again by your rules: seat numbers change, and hall tickets printed earlier will be out of date.</p>`,{actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="apGo" data-id="${t.id}">Run auto plan</button>`}));};
+ACT.apGo=d=>{if(!EC())return;const t=TT(d.id);if(!t)return;const R=apRules(t),ss=sessionsOf(t).filter(s=>s.date);
+  let done=0,students=0,halls=0;const short=[];
+  ss.forEach(s=>{const k=allocKey(t,s),res=apSeat(t,s,R);if(!res.need){delete HALL_ALLOC[k];return;}
+    if(res.short){short.push(`${s.date} ${s.session} (${res.short} without a seat)`);}
+    if(!res.halls.length)return;
+    HALL_ALLOC[k]={ett:t.id,date:s.date,session:s.session,by:me().id,at:"Auto plan "+TODAY.short+" "+now(),halls:res.halls};done++;students+=res.placed;halls+=res.halls.length;});
+  const inv=R.invig==="on"?apInvig(t):0;
+  t.autoAt=TODAY.short+" "+now()+" · "+done+" sessions";
+  if(S.overlay)closeModal();
+  audit(`Auto plan for ${t.exam}: ${done} sessions, ${students} seats${inv?", "+inv+" invigilators":""}`,"Staff only");
+  if(short.length)openModal(()=>modalFrame("Not enough seats",`<p>${done} sessions are seated, but these need more seats:</p><ul>${short.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><p>Add a hall in <b>Halls and rooms</b>, or choose <b>Can share a hall</b> or <b>Never</b> for the empty seat, then run the plan again.</p>`,{actions:`<button class="btn primary" data-act="closeModal">OK</button>`}));
+  else toast(`Done · ${done} sessions seated · ${students} seats in ${halls} hall bookings${inv?" · "+inv+" invigilators chosen":""}`);
+  render(true);};
 function hallsView(){
   return `${card(`<form data-form="echAdd" class="formgrid"><div class="field"><label for="h1">Hall or room</label><input id="h1" name="name" required placeholder="e.g. Hall C"></div>
       <div class="field"><label for="h2">Seats</label><input id="h2" name="cap" type="number" min="1" max="300" value="30" required></div>
@@ -398,7 +500,7 @@ function ticketsView(t){
 }
 function ticketCard(t,st,rows,seatOf){return `<div class="ec-ticket"><div class="ec-th">${logoImg("ec-logo")}<div><b>${esc(SCHOOL.name)}</b><span>Hall ticket · ${esc(t.exam)} · ${SCHOOL.year}</span></div></div>
       <div class="ec-who"><div><b>${esc(st.name)}</b><span>${st.id} · ${cl(st.cls)} · Roll ${st.roll} · ${esc(boardOf(st.cls)==="CBSE"?"CBSE":"State Board")}</span></div><div class="ec-photo">Photo</div></div>
-      <table class="ec-tt"><thead><tr><th>Date</th><th>Session</th><th>Paper</th><th>Hall and seat</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${r.session}</td><td>${esc(r.sub)}</td><td>${esc(seatOf(st.id,r)||"Hall to be announced")}</td></tr>`).join("")}</tbody></table>
+      <table class="ec-tt"><thead><tr><th>Date</th><th>Session</th><th>Paper</th><th>Hall and seat</th></tr></thead><tbody>${rows.filter(r=>writes(st,r.sub)).map(r=>`<tr><td>${esc(r.date)}</td><td>${r.session}</td><td>${esc(r.sub)}</td><td>${esc(seatOf(st.id,r)||"Hall to be announced")}</td></tr>`).join("")}</tbody></table>
       <div class="ec-sign"><span>Student's signature</span><span>Exam work</span></div></div>`;
 }
 
@@ -485,8 +587,9 @@ window.famExamTT=function(st){
   const pub=EXAM_TT.filter(t=>t.status==="published");markSeen(S.user.id);
   if(!pub.length)return note("Nothing published yet","You will see the exam timetable here when the school publishes it.","blue");
   const seat=(t,r)=>{const A=HALL_ALLOC[t.id+"|"+r.date+"|"+r.session];if(!A)return null;for(const h of A.halls){const x=(h.seats||[]).find(y=>y.sid===st.id);if(x)return hallName(h.hall)+" · seat "+x.seat;}return null;};
-  return pub.map(t=>{const rows=pubRows(t).filter(r=>r.cls===st.cls).sort(byDate);if(!rows.length)return "";
-    return block(esc(t.exam)+" · "+cl(st.cls),table(["Date","Session","Paper","Hall and seat"],rows.map(r=>`<tr><td><b>${esc(r.date)}</b></td><td>${sessLabel(r.session)}</td><td>${esc(r.sub)}</td><td>${esc(seat(t,r)||r.room||"To be announced")}</td></tr>`),520));}).join("");
+  return pub.map(t=>{const rows=pubRows(t).filter(r=>r.cls===st.cls&&writes(st,r.sub)).sort(byDate);if(!rows.length)return "";
+    const g=SENIOR(st.cls)&&typeof groupOf==="function"?groupOf(st):null;
+    return block(esc(t.exam)+" · "+cl(st.cls)+(g?" · "+esc(g.name):""),table(["Date","Session","Paper","Hall and seat"],rows.map(r=>`<tr><td><b>${esc(r.date)}</b></td><td>${sessLabel(r.session)}</td><td>${esc(r.sub)}</td><td>${esc(seat(t,r)||r.room||"To be announced")}</td></tr>`),520));}).join("");
 };
 {
   const base=PAGES.texamtt.view;
@@ -494,7 +597,13 @@ window.famExamTT=function(st){
     const id=me().id,mine=[];
     Object.values(HALL_ALLOC).forEach(a=>{const t=EXAM_TT.find(x=>x.id===a.ett);if(!t||t.status!=="published"||!seatOk(t))return;a.halls.forEach(h=>{if(h.invig===id)mine.push({t,a,h});});});
     mine.sort((x,y)=>byDate({date:x.a.date,session:x.a.session,cls:""},{date:y.a.date,session:y.a.session,cls:""}));
-    return (mine.length?block("Your hall duties",table(["Date","Session","Exam","Hall","#Students"],mine.map(({t,a,h})=>`<tr><td><b>${esc(a.date)}</b></td><td>${a.session}</td><td>${esc(t.exam)}</td><td>${esc(hallName(h.hall))}</td><td class="num">${h.seats.length}</td></tr>`),520),"from Exam work"):note("No exam hall duty yet","When Exam work publishes an exam timetable and gives you a hall to watch, it shows here.","blue"));
+    const rooms=[];EXAM_TT.filter(t=>t.status==="published").forEach(t=>{const P=pubRows(t);
+      (t.rows||[]).forEach(r=>{if(r.invig!==id||HALL_ALLOC[t.id+"|"+r.date+"|"+r.session])return;
+        if(!P.some(x=>x.cls===r.cls&&x.date===r.date&&x.session===r.session&&x.sub===r.sub))return;rooms.push({t,r});});});
+    rooms.sort((x,y)=>byDate(x.r,y.r));
+    const roomHtml=rooms.length?block("Your invigilation",table(["Date","Session","Exam","Class","Paper","Room"],rooms.map(({t,r})=>`<tr><td><b>${esc(r.date)}</b></td><td>${r.session}</td><td>${esc(t.exam)}</td><td>${cl(r.cls)}</td><td>${esc(r.sub)}</td><td>${esc(r.room||"")}</td></tr>`),560),"from Exam work"):"";
+    if(rooms.length&&!mine.length)return roomHtml;
+    return roomHtml+(mine.length?block("Your hall duties",table(["Date","Session","Exam","Hall","#Students"],mine.map(({t,a,h})=>`<tr><td><b>${esc(a.date)}</b></td><td>${a.session}</td><td>${esc(t.exam)}</td><td>${esc(hallName(h.hall))}</td><td class="num">${h.seats.length}</td></tr>`),520),"from Exam work"):note("No exam hall duty yet","When Exam work publishes an exam timetable and gives you a hall to watch, it shows here.","blue"));
   };
 }
 /* ---------- printing: the app page is hidden when printing, so print a clean sheet made for paper ---------- */
@@ -599,7 +708,8 @@ const ecReqs=()=>APPROVALS.filter(a=>a.type==="ecact"&&a.data);
 const ecWait=key=>ecReqs().find(a=>a.status!=="done"&&a.data.key===key);
 /* families see the rows the principal approved; Exam work keeps editing its own copy */
 window.pubRows=t=>(t.status==="published"&&t.pub&&t.pub.rows)||t.rows||[];
-const rowKey=rows=>(rows||[]).map(r=>[r.date,r.session,r.cls,r.sub,r.room,r.invig].join("|")).sort().join(";");
+/* the invigilator is left out: families don't see it, and a swap reaches the teacher at once */
+const rowKey=rows=>(rows||[]).map(r=>[r.date,r.session,r.cls,r.sub,r.room].join("|")).sort().join(";");
 const ttChanged=t=>t.status==="published"&&!!t.pub&&rowKey(t.pub.rows)!==rowKey(t.rows);
 const pubFix=()=>EXAM_TT.forEach(t=>{if(t.status==="published"&&!t.pub)t.pub={rows:cloneJ(t.rows||[]),at:t.at||""};});
 /* seating: the same signature as seatSig() in server/rules.js */
@@ -763,6 +873,143 @@ Object.entries(PRE).forEach(([k,pre])=>{const v=PAGES[k].view;PAGES[k].view=func
   let top=reqList(pre,k==="ecdash"?"Sent to the principal":"With the principal");
   const lead='<div class="ec-page">';
   return h.startsWith(lead)?lead+top+h.slice(lead.length):top+h;};});
+/* ================= invigilators (25 Dec 2026) =================
+   One screen for every invigilation duty of an exam: who watches which room in each session,
+   teachers marked not available, a fair share-out, clash checks and the duty list sent to teachers.
+   Rooms are the timetable rows (one per section); when a session is seated in halls, the hall
+   invigilators come from Hall allocation and are shown here. */
+const IV_SESS=t=>sessionsOf(t).filter(s=>s.date);
+const ivNo=t=>new Set(t.noInvig||[]);
+const ivRows=(t,s)=>(t.rows||[]).map((r,i)=>({r,i})).filter(x=>x.r.date===s.date&&x.r.session===s.session).sort((a,b)=>a.r.cls.localeCompare(b.r.cls,undefined,{numeric:true}));
+const ivHalls=(t,s)=>{const A=HALL_ALLOC[allocKey(t,s)];return A&&A.halls&&A.halls.length?A.halls:null;};
+/* every duty of an exam: [{id,date,session,where,kind}] (halls replace rooms in a seated session) */
+function ivDuties(t){const out=[];IV_SESS(t).forEach(s=>{const H=ivHalls(t,s);
+  if(H)H.forEach(h=>{if(h.invig)out.push({id:h.invig,date:s.date,session:s.session,where:hallName(h.hall),kind:"hall"});});
+  else ivRows(t,s).forEach(({r})=>{if(r.invig)out.push({id:r.invig,date:s.date,session:s.session,where:(r.room||cl(r.cls))+" · "+cl(r.cls)+" "+r.sub,kind:"room"});});});return out;}
+/* problems: a teacher twice in one session, watching their own subject, or marked not available */
+function ivProblems(t){const no=ivNo(t),out=[];IV_SESS(t).forEach(s=>{if(ivHalls(t,s))return;const seen={};
+  ivRows(t,s).forEach(({r})=>{const id=r.invig;if(!id){out.push(`${s.date} ${s.session}: ${cl(r.cls)} has no invigilator`);return;}
+    if(seen[id])out.push(`${s.date} ${s.session}: ${nameOf(id)} is in ${seen[id]} and ${cl(r.cls)}`);seen[id]=cl(r.cls);
+    if(teacherFor(r.cls,r.sub)===id)out.push(`${s.date} ${s.session}: ${nameOf(id)} teaches ${r.sub} to ${cl(r.cls)}`);
+    if(no.has(id))out.push(`${s.date} ${s.session}: ${nameOf(id)} is marked not available`);});});return out;}
+/* share out fairly: fewest duties first, never twice in a session, never their own subject, never someone not available */
+function ivShare(t){const no=ivNo(t),count={};TEACHERS.forEach(x=>{if(!no.has(x.id))count[x.id]=0;});let n=0;
+  IV_SESS(t).forEach(s=>{if(ivHalls(t,s))return;const busy=new Set();
+    ivRows(t,s).forEach(({r})=>{const pool=Object.keys(count).filter(id=>!busy.has(id)&&teacherFor(r.cls,r.sub)!==id);
+      if(!pool.length)return;const low=Math.min(...pool.map(id=>count[id])),best=pool.filter(id=>count[id]===low);
+      const id=best[Math.floor(Math.random()*best.length)];if(r.invig!==id)n++;r.invig=id;busy.add(id);count[id]++;});});return n;}
+/* the screen: search, day tabs, a card per room, and a teacher picker that puts the best choices first */
+const ivInit=n=>String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const ivFind=(t,id)=>(String(id||"").split(".")[0]==="h")?null:t.rows[+id];
+/* why a room needs a look: "" when it is fine */
+function ivWhy(t,r){if(!r.invig)return "No invigilator yet";const no=ivNo(t);
+  if(no.has(r.invig))return nameOf(r.invig)+" is not available";
+  if(teacherFor(r.cls,r.sub)===r.invig)return nameOf(r.invig)+" teaches this paper";
+  const two=t.rows.find(x=>x!==r&&x.date===r.date&&x.session===r.session&&x.invig===r.invig);if(two)return nameOf(r.invig)+" is also in "+cl(two.cls);return "";}
+PAGES.ecinvig={name:"Invigilators",icon:"staff",mod:"exams",title:"Invigilators",sub:"Give every exam room an invigilator. Search a teacher, class or paper, tap Change on a room, and pick from the list. The best choices are shown first.",
+  view(){
+    const list=EXAM_TT.filter(t=>(t.rows||[]).length).slice().sort((a,b)=>(toDate(b.from)||0)-(toDate(a.from)||0));
+    if(!list.length)return note("No exam timetable yet","Make an exam timetable first. Invigilators are chosen for each paper, then you can change them here.","blue");
+    let id=tab("ivT",list[0].id);if(!list.some(t=>t.id===id))id=S.ui.ivT=list[0].id;const t=TT(id),no=ivNo(t),ss=IV_SESS(t);
+    const duties=ivDuties(t),cnt={};duties.forEach(d=>{cnt[d.id]=(cnt[d.id]||0)+1;});
+    const dates=[...new Set(ss.map(s=>s.date))];let day=S.ui.ivDay||"all";if(day!=="all"&&!dates.includes(day))day=S.ui.ivDay="all";
+    const only=S.ui.ivF==="bad",q=String(S.ui.ivQ||"");
+    const probOn=dt=>ss.filter(s=>s.date===dt&&!ivHalls(t,s)).reduce((a,s)=>a+ivRows(t,s).filter(({r})=>ivWhy(t,r)).length,0);
+    const allBad=dates.reduce((a,dt)=>a+probOn(dt),0),avail=TEACHERS.filter(x=>!no.has(x.id));
+    const fewest=avail.length?Math.min(...avail.map(x=>cnt[x.id]||0)):0,most=Math.max(0,...Object.values(cnt));
+    /* rooms */
+    const sessHtml=ss.filter(s=>day==="all"||s.date===day).map(s=>{const H=ivHalls(t,s);
+      if(H)return `<section class="iv-sess"><h3 class="iv-sh"><span>${esc(s.date)}</span><small>${sessLabel(s.session)}</small><em>seated in halls</em></h3>
+        <div class="iv-grid">${H.map(h=>{const nm=h.invig?nameOf(h.invig):"";return `<div class="iv-room" data-ivs="${esc((hallName(h.hall)+" hall "+nm+" "+s.date).toLowerCase())}"><div class="iv-rt"><b>${esc(hallName(h.hall))}</b><span>${(h.seats||[]).length} students</span></div>
+          <div class="iv-who">${nm?`<i>${esc(ivInit(nm))}</i><span>${esc(nm)}</span>`:`<span class="iv-none">No invigilator</span>`}<button class="btn sm" data-go="echall">Change in halls</button></div></div>`;}).join("")}</div></section>`;
+      const rows=ivRows(t,s).filter(({r})=>!only||ivWhy(t,r));if(!rows.length)return "";
+      return `<section class="iv-sess"><h3 class="iv-sh"><span>${esc(s.date)}</span><small>${sessLabel(s.session)}</small><em data-ivn="${rows.length}">${rows.length} room${rows.length>1?"s":""}</em></h3><div class="iv-grid">${rows.map(({r,i})=>{
+        const why=ivWhy(t,r),nm=r.invig?nameOf(r.invig):"",srch=[cl(r.cls),r.cls,r.sub,r.room,nm,s.date,s.session].join(" ").toLowerCase();
+        return `<div class="iv-room${why?" bad":""}" data-ivs="${esc(srch)}"><div class="iv-rt"><b>${cl(r.cls)} · ${esc(r.sub)}</b><span>${esc(r.room||"No room")}</span></div>
+          <div class="iv-who">${nm?`<i>${esc(ivInit(nm))}</i><span>${esc(nm)}<small>${cnt[r.invig]||0} dut${(cnt[r.invig]||0)===1?"y":"ies"}</small></span>`:`<span class="iv-none">Not assigned</span>`}
+            <button class="btn sm${nm?"":" primary"}" data-act="ivOpen" data-id="${t.id}" data-i="${i}" aria-label="${nm?"Change":"Choose"} invigilator for ${esc(cl(r.cls))} ${esc(r.sub)} on ${esc(s.date)}">${nm?"Change":"Choose"}</button></div>
+          ${why?`<p class="iv-why">⚠ ${esc(why)}</p>`:""}</div>`;}).join("")}</div></section>`;}).join("");
+    /* teachers */
+    const load=TEACHERS.slice().sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0)||a.n.localeCompare(b.n)).map(x=>{const c=cnt[x.id]||0,off=no.has(x.id);
+      return `<div class="iv-t${off?" off":""}" data-ivs="${esc(x.n.toLowerCase())}"><button type="button" class="iv-tn" data-act="ivWho" data-n="${esc(x.n)}" title="Show ${esc(x.n)}'s duties"><i>${esc(ivInit(x.n))}</i><span>${esc(x.n)}${off?"<small>Not available</small>":""}</span></button>
+        <div class="iv-bar"><b style="width:${most?Math.round(c/most*100):0}%"></b></div><span class="iv-c">${c}</span>
+        <button type="button" class="linkbtn" data-act="ivAvail" data-id="${t.id}" data-t="${x.id}">${off?"Make available":"Away"}</button></div>`;}).join("");
+    return `<div class="iv-top">${selectUI("ivT","Exam timetable",list.map(x=>[x.id,x.exam+" · "+x.from+" – "+x.to+(x.status==="published"?" · published":"")]),list[0].id)}
+        <div class="iv-acts"><button class="btn primary" data-act="ivShare" data-id="${t.id}">✨ Share out fairly</button>
+        <button class="btn" data-act="ivSend" data-id="${t.id}"${t.status==="published"?"":" disabled title=\"Publish the timetable first\""}>Send duty list</button>
+        <button class="btn" data-act="ivPrint" data-id="${t.id}">Print chart</button></div></div>
+      <div class="iv-sum"><span><b>${duties.length}</b> duties in ${ss.length} sessions</span><span><b>${Object.keys(cnt).length}</b> of ${TEACHERS.length} teachers on duty</span><span>${fewest}–${most} duties each</span>
+        ${allBad?`<button class="iv-badge" data-act="ivBad" data-v="${only?"":"bad"}">⚠ ${allBad} room${allBad>1?"s":""} need a look${only?" · show all":""}</button>`:`<span class="iv-ok">✓ Every room is fine</span>`}${t.dutyAt?`<span class="sub">Duty list sent ${esc(t.dutyAt)}</span>`:""}</div>
+      <div class="iv-search"><span aria-hidden="true">🔍</span><input type="search" data-ivq placeholder="Search a teacher, class, paper or room" aria-label="Search invigilation duties" value="${esc(q)}" autocomplete="off">
+        <button type="button" class="linkbtn" data-act="ivClear"${q?"":" hidden"}>Clear</button></div>
+      <div class="iv-days" role="tablist" aria-label="Exam days"><button class="qpchip" data-act="ivDay" data-v="all" aria-pressed="${day==="all"}">All days</button>${dates.map(dt=>{const b=probOn(dt);return `<button class="qpchip" data-act="ivDay" data-v="${esc(dt)}" aria-pressed="${day===dt}">${esc(dt)}${b?` <span class="iv-dot" title="${b} to check">${b}</span>`:""}</button>`;}).join("")}</div>
+      <div class="iv-layout"><div class="iv-main">${sessHtml||note(only?"Nothing to fix":"No rooms",only?"Every room on this day has a good invigilator.":"No papers on this day.","blue")}<p class="sub iv-empty" hidden>Nothing matches your search.</p></div>
+        <aside class="iv-side">${block("Teachers",`<p class="sub" style="margin:0 0 8px">Tap a name to see only their duties. Mark a teacher <b>Away</b> to keep them off duty.</p><div class="iv-tl">${load}</div>`,"duties each")}</aside></div>`;
+  }};
+/* live search: hides rooms and teachers that don't match, without redrawing (the cursor stays in the box) */
+function ivApply(){const box=document.querySelector("[data-ivq]");if(!box)return;const q=box.value.trim().toLowerCase(),words=q.split(/\s+/).filter(Boolean);
+  let shown=0;document.querySelectorAll(".iv-main [data-ivs]").forEach(el=>{const ok=words.every(w=>el.dataset.ivs.includes(w));el.hidden=!ok;if(ok)shown++;});
+  document.querySelectorAll(".iv-main .iv-sess").forEach(s=>{const n=s.querySelectorAll("[data-ivs]:not([hidden])").length,em=s.querySelector("[data-ivn]");s.hidden=!n;
+    if(em){const all=+em.dataset.ivn,tx=n===all?`${all} room${all>1?"s":""}`:`${n} of ${all} rooms`;if(em.textContent!==tx)em.textContent=tx;}});
+  /* teachers: narrow the list only when the search names a teacher */
+  const ts=[...document.querySelectorAll(".iv-side [data-ivs]")],tm=ts.filter(el=>words.length&&words.every(w=>el.dataset.ivs.includes(w)));
+  ts.forEach(el=>{el.hidden=!!tm.length&&!tm.includes(el);});
+  const e=document.querySelector(".iv-empty");if(e)e.hidden=!(words.length&&!shown);const c=document.querySelector('[data-act="ivClear"]');if(c)c.hidden=!q;}
+document.addEventListener("input",e=>{if(e.target.matches&&e.target.matches("[data-ivq]")){S.ui.ivQ=e.target.value;ivApply();}
+  else if(e.target.matches&&e.target.matches("[data-ivpq]")){const q=e.target.value.trim().toLowerCase();let n=0;
+    document.querySelectorAll(".iv-pick [data-ivs]").forEach(el=>{const ok=!q||el.dataset.ivs.includes(q);el.hidden=!ok;if(ok)n++;});
+    document.querySelectorAll(".iv-pick .iv-pg").forEach(g=>{g.hidden=!g.querySelector("[data-ivs]:not([hidden])");});
+    const em=document.querySelector(".iv-pick .iv-pe");if(em)em.hidden=!!n;}});
+/* after each draw, keep the search applied */
+/* only when the page is redrawn (a new search box appears), never for the changes ivApply makes itself */
+let ivBox=null;new MutationObserver(()=>{const b=document.querySelector("[data-ivq]");if(b===ivBox)return;ivBox=b;if(b&&S.ui.ivQ)ivApply();}).observe(document.documentElement,{childList:true,subtree:true});
+ACT.ivDay=d=>{S.ui.ivDay=d.v;render(true);};
+ACT.ivBad=d=>{S.ui.ivF=d.v;render(true);};
+ACT.ivClear=()=>{S.ui.ivQ="";const b=document.querySelector("[data-ivq]");if(b){b.value="";b.focus();}ivApply();};
+ACT.ivWho=d=>{S.ui.ivQ=S.ui.ivQ===d.n?"":d.n;S.ui.ivDay="all";S.ui.ivF="";render(true);setTimeout(()=>{const b=document.querySelector("[data-ivq]");if(b){b.value=S.ui.ivQ;ivApply();b.scrollIntoView({block:"center"});}},0);};
+/* the picker: free teachers with the fewest duties first; busy, subject teachers and away teachers below */
+ACT.ivOpen=d=>{const t=TT(d.id),r=t&&t.rows[+d.i];if(!r)return;S.ui.ivAt=[t.id,+d.i];
+  const no=ivNo(t),cnt={};ivDuties(t).forEach(x=>{cnt[x.id]=(cnt[x.id]||0)+1;});
+  const busyIn={};t.rows.forEach(x=>{if(x!==r&&x.date===r.date&&x.session===r.session&&x.invig)busyIn[x.invig]=cl(x.cls);});
+  const subjT=teacherFor(r.cls,r.sub);
+  const g={best:[],subj:[],busy:[],away:[]};
+  TEACHERS.forEach(x=>{const k=no.has(x.id)?"away":busyIn[x.id]?"busy":x.id===subjT?"subj":"best";g[k].push(x);});
+  Object.values(g).forEach(l=>l.sort((a,b)=>(cnt[a.id]||0)-(cnt[b.id]||0)||a.n.localeCompare(b.n)));
+  const item=(x,note,warn)=>`<button type="button" class="iv-opt${x.id===r.invig?" cur":""}${warn?" warn":""}" data-act="ivPick" data-t="${x.id}" data-ivs="${esc((x.n+" "+(x.subs||[]).join(" ")).toLowerCase())}">
+      <i>${esc(ivInit(x.n))}</i><span><b>${esc(x.n)}</b><small>${esc((x.subs||[]).join(", ")||"Faculty")}${note?" · "+esc(note):""}</small></span><em>${cnt[x.id]||0}</em>${x.id===r.invig?`<span class="iv-curtag">Now</span>`:""}</button>`;
+  const grp=(title,l,fn)=>l.length?`<div class="iv-pg"><h4>${title}</h4>${l.map(fn).join("")}</div>`:"";
+  openModal(()=>modalFrame(`Invigilator · ${esc(cl(r.cls))} ${esc(r.sub)}`,`<div class="iv-pick">
+      <p class="sub" style="margin:0 0 8px">${esc(r.date)} · ${sessLabel(r.session)} · ${esc(r.room||"No room")}. The number on the right is how many duties the teacher has.</p>
+      <div class="iv-search"><span aria-hidden="true">🔍</span><input type="search" data-ivpq placeholder="Search teacher or subject" aria-label="Search teachers" autocomplete="off" autofocus></div>
+      <div class="iv-plist">${grp("Best choices · free in this session",g.best,x=>item(x,"",false))}
+        ${grp("Teaches this paper",g.subj,x=>item(x,"subject teacher",true))}
+        ${grp("Already on duty in this session",g.busy,x=>item(x,"in "+busyIn[x.id],true))}
+        ${grp("Away",g.away,x=>item(x,"marked away",true))}<p class="sub iv-pe" hidden>No teacher matches.</p></div>
+      ${r.invig?`<button type="button" class="linkbtn" data-act="ivPick" data-t="" style="margin-top:8px">Remove the invigilator</button>`:""}</div>`));
+  setTimeout(()=>{const b=document.querySelector("[data-ivpq]");if(b)b.focus();},30);};
+ACT.ivPick=d=>{if(!EC())return;const [id,i]=S.ui.ivAt||[],t=TT(id),r=t&&t.rows[i];if(!r)return;const v=d.t||"";
+  const other=v&&t.rows.find(x=>x!==r&&x.date===r.date&&x.session===r.session&&x.invig===v);
+  if(other){other.invig="";}
+  r.invig=v;closeModal();audit(`Invigilator for ${r.cls} ${r.sub} on ${r.date} in ${t.exam}: ${v?nameOf(v):"none"}`,"Staff only");
+  toast(v?nameOf(v)+" will invigilate "+cl(r.cls)+(other?` · ${cl(other.cls)} now needs someone`:""):"Invigilator removed");render(true);};
+ACT.ivAvail=d=>{if(!EC())return;const t=TT(d.id);if(!t)return;const s=ivNo(t);if(s.has(d.t))s.delete(d.t);else s.add(d.t);t.noInvig=[...s];
+  const off=!s.has(d.t)?0:t.rows.filter(r=>r.invig===d.t).length;
+  audit(`${nameOf(d.t)} marked ${s.has(d.t)?"not available":"available"} for invigilation in ${t.exam}`,"Staff only");
+  toast(s.has(d.t)?nameOf(d.t)+" is away"+(off?` · ${off} dut${off>1?"ies":"y"} to give to someone else. Press Share out fairly`:""):nameOf(d.t)+" is available again");render(true);};
+ACT.ivShare=d=>{if(!EC())return;const t=TT(d.id);if(!t)return;
+  openModal(()=>modalFrame("Share out duties again?",`<p>Every room invigilator in <b>${esc(t.exam)}</b> is chosen again so each teacher gets about the same number of duties. Halls in Hall allocation are not changed.</p>`,{actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="ivShareYes" data-id="${t.id}">Share out</button>`}));};
+ACT.ivShareYes=d=>{const t=TT(d.id);if(!t)return;const n=ivShare(t);closeModal();audit(`Shared out invigilation duties in ${t.exam} (${n} changed)`,"Staff only");toast(n?`${n} dut${n>1?"ies":"y"} changed · duties are now shared fairly`:"Duties were already shared fairly");render(true);};
+ACT.ivSend=d=>{if(!EC())return;const t=TT(d.id);if(!t||t.status!=="published"){toast("Publish the timetable first");return;}
+  const per={};ivDuties(t).forEach(x=>{(per[x.id]=per[x.id]||[]).push(`${x.date} ${x.session} ${x.where}`);});const ids=Object.keys(per);if(!ids.length){toast("No duties to send");return;}
+  ids.forEach(id=>message(nameOf(id),`${t.exam} invigilation: ${per[id].join("; ")}`,"App","exam"));
+  t.dutyAt=TODAY.short+" "+now();audit(`Sent ${t.exam} invigilation duties to ${ids.length} teachers`,"Staff only");toast(`Duty list sent to ${ids.length} teachers · they see it under Exam timetable`);render(true);if(typeof queueFlush==="function")queueFlush();};
+ACT.ivPrint=d=>{const t=TT(d.id);if(!t)return;const ss=IV_SESS(t);
+  const html=`<section class="pr-page"><h2>${esc(SCHOOL.name)} · ${esc(t.exam)} · Invigilation duty chart</h2>${ss.map(s=>{const H=ivHalls(t,s);
+    const rows=H?H.map(h=>[hallName(h.hall),"Hall · "+(h.seats||[]).length+" students",h.invig]):ivRows(t,s).map(({r})=>[r.room||cl(r.cls),cl(r.cls)+" · "+r.sub,r.invig]);
+    return `<h3>${esc(s.date)} · ${sessLabel(s.session)}</h3><table class="pr-tb"><thead><tr><th>Room</th><th>Class and paper</th><th>Invigilator</th><th>Signature</th></tr></thead><tbody>${rows.map(([a,b,c])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td><td>${esc(c?nameOf(c):"—")}</td><td></td></tr>`).join("")}</tbody></table>`;}).join("")}</section>`;
+  const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print");return;}
+  w.document.write(`<!DOCTYPE html><html><head><title>${esc(t.exam)} invigilation</title><style>body{font:13px system-ui,sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin-bottom:12px}th,td{border:1px solid #999;padding:5px 8px;text-align:left}h3{margin:16px 0 6px}</style></head><body>${html}</body></html>`);w.document.close();w.focus();w.print();};
+
 /* a short reminder of the rule in each page's heading */
 ["ectt","echall","ecresults","eccirc","ecset"].forEach(k=>{const s0=PAGES[k].sub;PAGES[k].sub=()=>(typeof s0==="function"?s0():s0)+(NEEDS_OK()?" What reaches teachers and families is sent to the principal first.":"");});
 
@@ -773,5 +1020,5 @@ document.addEventListener("change",e=>{const el=e.target;if(!(el instanceof HTML
   const boxes=[...wrap.querySelectorAll('input[type="checkbox"]:not([data-allbox])')],all=wrap.querySelector("[data-allbox]");
   if(el.dataset.allbox!==undefined)boxes.forEach(b=>{b.checked=el.checked;});else if(all)all.checked=boxes.every(b=>b.checked);});
 
-["ecdash","ectt","echall","ecresults","eccirc"].forEach(k=>{const v=PAGES[k].view;PAGES[k].view=function(){return `<div class="ec-page">${v.apply(this,arguments)}</div>`;};});
+["ecdash","ectt","echall","ecinvig","ecresults","eccirc"].forEach(k=>{const v=PAGES[k].view;PAGES[k].view=function(){return `<div class="ec-page">${v.apply(this,arguments)}</div>`;};});
 

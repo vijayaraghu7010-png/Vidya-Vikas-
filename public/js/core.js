@@ -166,7 +166,7 @@ function teacherMenu(u){
 const OFFICE_ROLES={
   front:{t:"Front office",menu:[["Front office",["admissions","approvals","students","certificates","gate"]]]},
   accounts:{t:"Accountant",menu:[["Accounts",["fees","transacc","mess","approvals","reports"]]]},
-  exam:{t:"Exam work",menu:[["Exam work",["ecdash","ectt","echall","ecresults","eccirc","ecset"]]]},
+  exam:{t:"Exam work",menu:[["Exam work",["ecdash","ectt","echall","ecinvig","ecresults","eccirc","ecset"]]]},
   hr:{t:"HR / office admin",menu:[["HR",["staff","reports"]]]},
   librarian:{t:"Librarian",menu:[["Library",["library"]]]},
   transport:{t:"Transport head",menu:[["Transport",["transport"]]]},

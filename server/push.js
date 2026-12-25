@@ -256,7 +256,9 @@ module.exports=function makePush({D,bg,log=console.log}){
       for(const t of (after.EXAM_TT||[])){
         if(!t||typeof t!=="object")continue;
         const b=was.get(s(t.id));
-        if(s(t.status)!=="published"||(b&&s(b.status)==="published"))continue;
+        /* also when Exam work presses "Send duty list" (dutyAt changes) */
+        const resend=b&&s(b.status)==="published"&&s(t.status)==="published"&&s(t.dutyAt)&&s(t.dutyAt)!==s(b.dutyAt);
+        if(!resend&&(s(t.status)!=="published"||(b&&s(b.status)==="published")))continue;
         const per=new Map();
         (t.rows||[]).forEach(r=>{const inv=s(r&&r.invig);if(!inv)return;if(!per.has(inv))per.set(inv,[]);per.get(inv).push(s(r.cls)+" "+s(r.date)+" "+s(r.session)+(s(r.room)?" ("+s(r.room)+")":""));});
         for(const [uid,rows] of per){const aim=Aim();aim.uids.add(uid);

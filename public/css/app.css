@@ -5374,3 +5374,77 @@ html.ta-on .rc-body>*{min-width:0}
 .acx-new{font-size:14px;color:var(--muted)}.acx-new b{color:var(--ink);font-size:16px}
 .acx tr.acx-first td{border-top:2px solid var(--line)}
 @media (max-width:900px){.acx-form .formgrid{grid-template-columns:1fr 1fr}}@media (max-width:560px){.acx-form .formgrid{grid-template-columns:1fr}}
+
+/* ---------- Invigilators (Exam work) ---------- */
+.iv-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:10px}
+.iv-top .field{margin:0;min-width:240px}
+.iv-acts{display:flex;flex-wrap:wrap;gap:8px}
+.iv-sum{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:13.5px;color:var(--muted);margin:4px 0 12px}
+.iv-sum b{color:var(--fg);font-size:15px}
+.iv-badge{border:0;background:var(--amber-wash);color:var(--amber);border:1.5px solid var(--line);border-radius:99px;padding:5px 12px;font-weight:700;font-size:13px;cursor:pointer}
+.iv-ok{color:var(--green);font-weight:700}
+.iv-search{display:flex;align-items:center;gap:8px;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:0 12px;margin-bottom:10px}
+.iv-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.iv-search input{flex:1;border:0;background:transparent;padding:11px 0;font-size:15px;color:var(--fg);outline:none;min-width:0}
+.iv-days{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px;scrollbar-width:thin}
+.iv-days .qpchip{white-space:nowrap;flex:none}
+.iv-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;padding:0 5px;margin-left:4px}
+.iv-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+.iv-side{position:sticky;top:12px}
+.iv-sh{display:flex;align-items:baseline;gap:8px;margin:14px 0 8px;font-size:16px}
+.iv-sh small{color:var(--muted);font-weight:600;font-size:13px}
+.iv-sh em{margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)}
+.iv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.iv-room{background:var(--bg);border:1.5px solid var(--line-soft);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:9px}
+.iv-room.bad{border-color:var(--red);background:color-mix(in srgb,var(--red-wash) 35%,var(--bg))}
+.iv-rt{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.iv-rt b{font-size:14px}.iv-rt span{font-size:12px;color:var(--muted);white-space:nowrap}
+.iv-who{display:flex;align-items:center;gap:9px}
+.iv-who>span{flex:1;min-width:0;font-weight:600;font-size:13.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.iv-who small,.iv-tn small,.iv-opt small{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}
+.iv-who i,.iv-tn i,.iv-opt i{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;background:var(--green-wash);color:var(--green)}
+.iv-none{color:var(--red);font-weight:700}
+.iv-why{margin:0;font-size:12px;color:var(--red);font-weight:600}
+.iv-tl{display:flex;flex-direction:column;gap:2px;max-height:62vh;overflow:auto}
+.iv-t{display:grid;grid-template-columns:minmax(0,1fr) 54px 22px auto;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid var(--line-soft)}
+.iv-t.off{opacity:.65}
+.iv-tn{display:flex;align-items:center;gap:8px;border:0;background:none;padding:2px;text-align:left;color:var(--fg);cursor:pointer;min-width:0;font-size:13px;font-weight:600}
+.iv-tn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iv-tn:hover span{text-decoration:underline}
+.iv-bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden}.iv-bar b{display:block;height:100%;background:var(--accent)}
+.iv-c{font-weight:700;text-align:right;font-size:13px}
+.iv-pick .iv-search{margin:4px 0 6px;position:sticky;top:0;z-index:1}
+.iv-plist{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.iv-pg h4{margin:10px 2px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.iv-opt{display:flex;align-items:center;gap:10px;width:100%;border:1.5px solid transparent;background:none;border-radius:10px;padding:7px 8px;text-align:left;color:var(--fg);cursor:pointer}
+.iv-opt:hover,.iv-opt:focus-visible{background:var(--sheet);border-color:var(--line)}
+.iv-opt span{flex:1;min-width:0}.iv-opt b{font-size:14px}
+.iv-opt em{font-style:normal;font-weight:700;min-width:26px;text-align:center;background:var(--sheet);border-radius:8px;padding:2px 6px;font-size:12px}
+.iv-opt.warn i{background:var(--amber-wash);color:var(--amber)}
+.iv-opt.cur{border-color:var(--accent)}
+.iv-curtag{flex:none!important;font-size:11px;font-weight:700;color:var(--accent)}
+@media (max-width:900px){.iv-layout{grid-template-columns:1fr}.iv-side{position:static}.iv-tl{max-height:none}}
+@media (max-width:520px){.iv-grid{grid-template-columns:1fr}.iv-top .field{min-width:0;width:100%}.iv-acts .btn{flex:1}}
+
+/* ---------- Hall allocation · auto plan ---------- */
+.ap-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.ap-head .btn.primary{font-size:15px;padding:10px 18px}
+.ap-rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.ap-rule{display:flex;flex-direction:column;gap:6px;background:var(--bg);border:1.5px solid var(--line-soft);border-radius:12px;padding:10px 12px}
+.ap-l{font-weight:700;font-size:13.5px}
+.ap-rule .seg{display:flex;flex-wrap:wrap}
+.ap-rule .segbtn{flex:1;white-space:normal;font-size:12.5px;line-height:1.25}
+.ap-rule small{font-size:11.5px;line-height:1.35}
+
+/* ---------- Board choice (Exams, Exam timetable): radio labels that look like the segmented buttons ---------- */
+.ex-board,.ec-board{border:0;padding:0;margin:0;min-width:0}
+.ex-board legend,.ec-board legend{font-size:13px;font-weight:600;margin-bottom:6px;padding:0}
+.ex-board .seg,.ec-board .seg{display:flex;width:100%}
+label.segbtn{flex:1;text-align:center;border-radius:8px;padding:8px 10px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;position:relative;white-space:nowrap}
+label.segbtn.on{background:var(--bg);box-shadow:var(--lift);color:var(--fg)}
+label.segbtn:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.ex-board small{display:block;margin-top:6px}
+.ap-halls{margin-top:12px;background:var(--bg);border:1.5px solid var(--line-soft);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.ap-hh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.ap-hq{margin-left:auto;font-size:13px}
+.ap-halls .qpchip[aria-pressed="false"]{opacity:.55;text-decoration:line-through}
