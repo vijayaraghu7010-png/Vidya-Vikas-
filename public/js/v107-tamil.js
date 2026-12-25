@@ -108,7 +108,7 @@ const DICT={
 "Couldn't read the photo":"புகைப்படத்தைப் படிக்க முடியவில்லை","Couldn't read the photo. Try a JPG or PNG.":"புகைப்படத்தைப் படிக்க முடியவில்லை. JPG அல்லது PNG முயற்சிக்கவும்.",
 "Show":"காட்டு","Hide":"மறை","Show password":"கடவுச்சொல்லைக் காட்டு","Hide password":"கடவுச்சொல்லை மறை",
 /* notifications banner and prompts */
-"Turn on school notifications":"பள்ளி அறிவிப்புகளை இயக்குங்கள்","Turn on":"இயக்கு","How":"எப்படி","Later":"பிறகு","Continue for now":"இப்போதைக்குத் தொடர்க",
+"Turn on school notifications":"பள்ளி அறிவிப்புகளை இயக்குங்கள்","Get school notifications":"பள்ளி அறிவிப்புகளைப் பெறுங்கள்","Turn on":"இயக்கு","How":"எப்படி","Later":"பிறகு","Continue for now":"இப்போதைக்குத் தொடர்க",
 "Get attendance, homework, results and circulars on this phone, even when the app is closed.":"செயலி மூடியிருந்தாலும் வருகை, வீட்டுப்பாடம், தேர்வு முடிவுகள் மற்றும் சுற்றறிக்கைகளை இந்தத் தொலைபேசியில் பெறுங்கள்.",
 "On iPhone, add the app to your home screen first, then turn on notifications.":"iPhone-இல் முதலில் செயலியை முகப்புத் திரையில் சேர்த்து, பின்னர் அறிவிப்புகளை இயக்குங்கள்.",
 "Notifications are blocked for this site. Allow them in the browser's site settings.":"இந்தத் தளத்திற்கு அறிவிப்புகள் தடுக்கப்பட்டுள்ளன. உலாவியின் தள அமைப்புகளில் அனுமதியுங்கள்.",
