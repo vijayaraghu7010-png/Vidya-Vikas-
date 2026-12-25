@@ -551,6 +551,8 @@ span.ttc{cursor:default}
   table.stack td[data-label=""]{justify-content:flex-end}
   table.stack td:first-child{justify-content:flex-start;text-align:left;font-size:15px;padding-top:10px}
   table.stack td:first-child::before{display:none}
+  /* long titles in a stacked card wrap instead of pushing the card past the screen */
+  .tablewrap table.stack td>b,table.stack td.wrap>b,table.stack td.wrap>.sub{white-space:normal;overflow-wrap:anywhere;min-width:0}
   table.stack td.wrap,table.stack td:has(.flow),table.stack td:has(.meter){flex-direction:column;align-items:stretch;text-align:left;gap:4px}
   table.stack td:has(.flow) .flow{width:100%}
   table.stack td[colspan]{justify-content:center;text-align:center}
