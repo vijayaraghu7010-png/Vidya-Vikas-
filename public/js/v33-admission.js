@@ -188,7 +188,13 @@ PAGES.acnew={name:"New admission",icon:"cap",mod:"core",title:"New admission",su
         ${block("Seats in "+cl(c),card(`<div class="rows"><div><span>Students now</span><b>${STUDENTS.filter(s=>s.cls===c).length}</b></div><div><span>Class teacher</span><b>${esc((TEACHERS.find(t=>t.ct===c)||{}).n||"not given")}</b></div>${groupsFor(c).map(([k,n])=>`<div><span>${esc(n)}</span><b>${STUDENTS.filter(x=>x.cls===c&&x.group===k).length}</b></div>`).join("")}</div>`))}
         ${note("Brother or sister already here?","If the parent's phone number matches a student already in the school, the new student joins the same family with one parent login.","blue")}</div></div>`);
   }};
-ACT.acClsPick=(d,el)=>{S.ui.acCls=el.value;render(true);};
+/* picking the class redraws the form: keep everything already typed */
+ACT.acClsPick=(d,el)=>{const keep={},f=el.form;
+  if(f)[...f.elements].forEach(e=>{if(!e.name||e.type==="file"||e.name==="cls")return;keep[e.name]=e.type==="checkbox"?e.checked:e.value;});
+  S.ui.acCls=el.value;render(true);
+  const g=document.querySelector('form[data-form="acAdmit"]');if(!g)return;
+  Object.entries(keep).forEach(([k,v])=>{const e=g.elements[k];if(!e||!e.tagName)return;
+    if(e.type==="checkbox")e.checked=v;else if(e.tagName==="SELECT"){if([...e.options].some(o=>o.value===v))e.value=v;}else if(v!=="")e.value=v;});};
 function checkStu(d){
   if(!String(d.name||"").trim())return "Enter the student's name";
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.dob||""))return "Enter the date of birth";
@@ -238,7 +244,7 @@ FORM.acAdmit=async(d,f)=>{
   S.ui.acMissOk=null;S.ui.acDupOk=null;
   audit(`Admitted ${st.name} as ${st.id} in ${c}${sib?" (sibling of "+sib.id+")":""}`,"Staff only");
   deriveAll();save();
-  openModal(()=>modalFrame("Admitted",`<p><b>${esc(st.name)}</b> is admitted to ${cl(c)}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Roll number</span><b>${st.roll}</b></div><div><span>Parent login</span><b>${st.id} · parent123 (Parent / Student tab)</b></div><div><span>First bill</span><b>${inr(billsOf(st).filter(b=>b.term===st.fromTerm).reduce((a,b)=>a+b.amount,0))}</b></div>${sib?`<div><span>Family</span><b>Joined ${esc(sib.name)}'s family (${sib.id})</b></div>`:""}</div>
+  openModal(()=>modalFrame("Admitted",`<p><b>${esc(st.name)}</b> is admitted to ${cl(c)}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Roll number</span><b>${st.roll}</b></div><div><span>Parent login</span><b>${st.id} · parent123 (Parent tab)</b></div><div><span>First bill</span><b>${inr(billsOf(st).filter(b=>b.term===st.fromTerm).reduce((a,b)=>a+b.amount,0))}</b></div>${sib?`<div><span>Family</span><b>Joined ${esc(sib.name)}'s family (${sib.id})</b></div>`:""}</div>
     ${missing(st).length?note("Documents still to come",missing(st).map(k=>DOC_NAME[k]).join(", ")+". HR can upload them later from Students.","amber"):""}`,{actions:`<button class="btn primary" data-act="closeModal">Done</button>`}));
 };
 

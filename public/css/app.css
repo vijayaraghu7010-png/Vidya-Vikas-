@@ -5212,3 +5212,6 @@ article.tp-bus.tx-tap{transition:transform .15s ease,box-shadow .15s ease}articl
   .tx-bill{padding:16px}
 }
 @media (max-width:640px){.trx-drv .sp-att>*{flex:none!important;min-width:0}}
+/* v103: while the notifications banner shows, leave room so it never hides the last fields or the Save button */
+body:has(#vv-pn) #root .pad{padding-bottom:120px}
+@media (max-width:760px){body:has(#vv-pn) #root .pad{padding-bottom:200px}}

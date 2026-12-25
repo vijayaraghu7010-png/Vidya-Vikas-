@@ -391,7 +391,13 @@ document.addEventListener("keydown",e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;
-  if(el.dataset.set!=null&&el.type!=="search"&&el.type!=="text"){S.ui[el.dataset.set]=el.type==="checkbox"?el.checked:el.value;render(true);return;}
+  if(el.dataset.set!=null&&el.type!=="search"&&el.type!=="text"){S.ui[el.dataset.set]=el.type==="checkbox"?el.checked:el.value;
+    /* a dropdown inside a form redraws the page: keep what was already typed in that form */
+    const f=el.closest("form[data-form]"),name=f&&f.dataset.form,keep={};
+    if(f)[...f.elements].forEach(x=>{if(x.name&&x!==el&&x.type!=="file"&&x.type!=="hidden"&&x.type!=="checkbox"&&x.type!=="radio"&&x.tagName!=="SELECT"&&x.value)keep[x.name]=x.value;});
+    render(true);
+    if(name){const g=document.querySelector(`form[data-form="${name}"]`);if(g)Object.entries(keep).forEach(([k,v])=>{const x=g.elements[k];if(x&&x.tagName&&!x.value)x.value=v;});}
+    return;}
   if(el.dataset.chg){const f=ACT[el.dataset.chg];if(f){if(isDirector()&&!READ_ACTS.has(el.dataset.chg))return;f(el.dataset,el,e);queueFlush();}}
 });
 document.addEventListener("input",e=>{

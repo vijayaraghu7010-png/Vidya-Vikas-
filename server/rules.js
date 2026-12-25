@@ -1332,7 +1332,7 @@ function afterWrite({sess,before,MEM,now,changed:names}){
     const accs=MEM.OFFICE.filter(o=>o.okey==="accounts");
     changed(before.TBILLS||[],MEM.TBILLS||[]).forEach(c=>{const a=c.a;if(!a)return;
       if(!c.b&&a.status==="pending")accs.forEach(o=>mail(o.id,`Transport bill ${a.id}: ${a.type} ₹${(+a.amount).toLocaleString("en-IN")}`,`${actor} raised a ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}${a.note?" ("+a.note+")":""}. Open Transport accounts → Bill requests to pay or reject it.`));
-      else if(c.b.status==="pending"&&a.status!=="pending"&&a.by)mail(a.by,`Bill ${a.id} ${a.status}`,`${actor} ${a.status==="paid"?"paid":"rejected"} your ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}.${a.reason?" Reason: "+a.reason:""}${a.voucher?" Voucher "+a.voucher+".":""}`);
+      else if(c.b&&c.b.status==="pending"&&a.status!=="pending"&&a.by)mail(a.by,`Bill ${a.id} ${a.status}`,`${actor} ${a.status==="paid"?"paid":"rejected"} your ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}.${a.reason?" Reason: "+a.reason:""}${a.voucher?" Voucher "+a.voucher+".":""}`);
     });
   }
   if(names.includes("SBILLS")){

@@ -692,7 +692,8 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
           /* what notifications may need to compare (the server's own extra changes included) */
           const pushBefore={};push.WATCH.forEach(n=>{if(n in MEM)pushBefore[n]=JSON.parse(JSON.stringify(MEM[n]));});
           names.forEach(n=>{MEM[n]=next[n];});
-          extra=afterWrite({sess,tokens,before,MEM,now:nowText,changed:names})||[];
+          /* notifications must never lose the save itself */
+          try{extra=afterWrite({sess,tokens,before,MEM,now:nowText,changed:names})||[];}catch(e){console.error("afterWrite:",e);extra=[];}
           const all=[...new Set([...names,...extra])];
           if(await D.commit(all)==null){
             /* another server copy saved some of these first: read them again and check the save again */
