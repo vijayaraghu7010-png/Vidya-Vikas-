@@ -199,7 +199,7 @@ const can=what=>{
 /* director: everything is view only. Only these actions are allowed. */
 /* forms the director may submit (v50: tasks for the principal) */
 const DIR_FORMS=new Set();
-const READ_ACTS=new Set(["theme","logout","mnav","closeModal","print","noop","csv","pdf","receipt","openReport","certShow","payslip","pickKid","boardSet","obsView","qpView","ettView","whView","owView","mailView","csvVouchers","csvMess","dirCsv","circView","pwOpen","openPay","photoRemove"]);
+const READ_ACTS=new Set(["theme","logout","mnav","closeModal","print","noop","csv","pdf","receipt","openReport","certShow","payslip","pickKid","boardSet","obsView","qpView","ettView","whView","owView","mailView","csvVouchers","csvMess","dirCsv","circView","pwOpen","unameOpen","openPay","photoRemove"]);
 
 /* =========================== login =========================== */
 /* Passwords are checked on the server. These demo values are only shown as hints on the login screen. */
@@ -352,7 +352,7 @@ function render(keep){
 }
 function go(id){S.page=id;S.overlay=null;S.navOpen=false;render();const w=$("#work");if(w)w.scrollTop=0;}
 function signIn(res,quiet){
-  Object.assign(S,{role:res.role,user:res.user,parent:!!res.parent,ui:{},overlay:null,okey:res.role==="office"?res.user.okey:null,board:"both"});
+  Object.assign(S,{role:res.role,user:res.user,parent:!!res.parent,loginName:res.loginName||null,ui:{},overlay:null,okey:res.role==="office"?res.user.okey:null,board:"both"});
   if(res.role==="student")S.child=res.user.id;
   S.page=menu()[0][1][0];
   if(!quiet)audit("Logged in","Staff only");
@@ -456,6 +456,7 @@ PAGES.profile={name:"My profile",icon:"user",title:"My profile",sub:"Your detail
     <div class="grid split" style="margin-top:16px;align-items:start"><div class="grid" style="gap:16px">${det}</div>
     ${block("Settings",card(`<div class="list">
       <div><span class="grow"><b>Dark mode</b><small>${isDark()?"On":"Off"}</small></span>${themeBtn()}</div>
+      <div><span class="grow"><b>Username</b><small>${S.loginName?"You log in as "+esc(S.loginName):"Log in with a name you choose, instead of your ID"}</small></span><button class="btn sm" data-act="unameOpen">Change</button></div>
       <div><span class="grow"><b>Password</b><small>Kept safely on the school server</small></span><button class="btn sm" data-act="pwOpen">Change</button></div>
     </div>`)+`<button class="btn danger" style="width:100%;margin-top:4px;justify-content:center" data-act="logout">Log out</button>`)}</div>`;
 }};

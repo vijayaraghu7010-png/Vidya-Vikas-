@@ -424,4 +424,15 @@ FORM.pwSave=async d=>{const n=String(d.next||"");
   try{await apiCall("POST","/api/password",{current:String(d.current||""),next:n});closeModal();toast("Password changed");}
   catch(e){toast(e.message||"Couldn't change the password");}};
 DIR_FORMS.add("pwSave");
+
+/* Profile → Change username (a chosen login name instead of the ID; once set, only the name works) */
+ACT.unameOpen=()=>openModal(()=>modalFrame("Change username",`<form data-form="unameSave" class="formgrid" autocomplete="off">
+  <p class="sub full" style="grid-column:1/-1">${S.loginName?`You log in as <b>${esc(S.loginName)}</b>.`:`You log in with your ID <b>${esc((S.user&&(S.user.id))||S.role)}</b>.`} Pick a name to log in with from now on. Your old ID will no longer work, so remember it.</p>
+  <div class="field full"><label for="un-n">New username</label><input id="un-n" name="name" type="text" autocomplete="off" minlength="3" maxlength="40" required><small class="sub">3–40 letters, numbers, dot, underscore or hyphen. No spaces.</small></div>
+  <div class="field full"><button class="btn primary">Save username</button></div></form>`));
+FORM.unameSave=async d=>{const n=String(d.name||"").trim();
+  if(!/^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$/.test(n)){toast("Use 3–40 letters, numbers, dot, underscore or hyphen");return;}
+  try{const r=await apiCall("POST","/api/username",{name:n});S.loginName=r.name;closeModal();render(true);toast("Done · from now on, log in as "+r.name);}
+  catch(e){toast(e.message||"Couldn't change the username");}};
+DIR_FORMS.add("unameSave");
 })();

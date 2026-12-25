@@ -156,7 +156,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   /* who may still use the ERP while the admin has it closed for maintenance */
   const maintOk=s=>s.role==="principal"||s.role==="director"||(s.role==="office"&&s.okey==="admin");
   const NO_PORTAL=["librarian","nurse","accounts"]; /* portals removed: these staff stay on record but have no login */
-  function findUser(tab,user){
+  function resolveLogin(tab,user){
     const u=String(user||"").trim().toUpperCase();
     if(tab==="director")return u==="DIRECTOR"?{role:"director",uid:"director",kind:"director"}:null;
     if(tab==="principal"){const p=MEM.OFFICE.find(o=>o.okey==="principal");return (u==="PRINCIPAL"||u===p.id)?{role:"principal",uid:p.id,kind:"principal"}:null;}
@@ -168,6 +168,36 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     if(tab==="office"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey!=="principal"&&x.okey!=="exam"&&x.okey!=="admin");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
     if(tab==="family"){const s=MEM.STUDENTS.find(x=>x.id===u);return s?{role:"student",uid:s.id,kind:"family"}:null;}
     return null;
+  }
+  /* custom login names ("usernames"): a name the user picks to log in with instead of their ID. The internal
+     ID never changes; it is only mapped. Setting one disables the ID for login. Stored in the setting
+     "loginNames" as { <lockKey>: {name, tab, loginId} }. Admin can clear one (My account → Logins). */
+  let _aliasSrc=null,_aliasMaps=null;
+  function aliasMaps(){
+    const src=D.metaGet("loginNames")||"";
+    if(src===_aliasSrc&&_aliasMaps)return _aliasMaps;
+    let obj={};try{obj=JSON.parse(src||"{}")||{};}catch(e){obj={};}
+    const nameToId=new Map(),disabled=new Set();
+    for(const k in obj){const e=obj[k];if(!e||!e.name||!e.tab)continue;
+      nameToId.set(e.tab+"|"+String(e.name).toLowerCase(),String(e.loginId||""));
+      disabled.add(e.tab+"|"+String(e.loginId||"").toUpperCase());}
+    _aliasSrc=src;_aliasMaps={nameToId,disabled,byKey:obj};return _aliasMaps;
+  }
+  function loginIdentity(sess){
+    if(sess.role==="director")return {tab:"director",loginId:"DIRECTOR"};
+    if(sess.role==="principal")return {tab:"principal",loginId:sess.uid};
+    if(sess.role==="office")return {tab:sess.okey==="admin"?"admin":"office",loginId:sess.uid};
+    if(sess.role==="teacher")return {tab:"teacher",loginId:sess.uid};
+    return {tab:"family",loginId:sess.uid};
+  }
+  function findUser(tab,user){
+    const AL=aliasMaps();
+    const viaAlias=AL.nameToId.get(tab+"|"+String(user||"").trim().toLowerCase());
+    const u=resolveLogin(tab,viaAlias!==undefined?viaAlias:user);
+    if(!u||u.noPortal)return u;
+    /* the ID stops working once a custom name is set (the chosen name must be used instead) */
+    if(viaAlias===undefined&&AL.disabled.has(tab+"|"+String(u.uid).toUpperCase()))return null;
+    return u;
   }
   const MULTI=!!(process.env.VERCEL||process.env.VV_MULTI);
   const lockKeyOf=s=>s.role==="student"?s.uid+(s.parent?":parent":":student"):s.uid;
@@ -206,6 +236,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     MEM.OFFICE.filter(o=>!NO_PORTAL.includes(o.okey)).forEach(o=>out.push(row(o.id,o.id,o.n,o.okey==="principal"?"principal":"office",o.okey==="principal"?"Principal":(OFFICE_TITLE[o.okey]||"Office"),{protect:o.okey==="admin"})));
     MEM.TEACHERS.forEach(t=>out.push(row(t.id,t.id,t.n,"teacher","Faculty",{})));
     MEM.STUDENTS.forEach(st=>{out.push(row(st.id+":parent",st.id,st.father||st.name+"'s parent","parent","Parent of "+st.name+" · "+st.cls,{}));out.push(row(st.id+":student",st.id,st.name,"student","Student · "+st.cls,{}));});
+    const AL=aliasMaps().byKey;out.forEach(r=>{const e=AL[r.key];if(e&&e.name)r.loginName=e.name;});
     return out;
   }
   /* wrong tries: counted per address AND tab+login name (behind a proxy many people share one address); 8 in 10 minutes */
@@ -253,7 +284,8 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     else if(sess.role==="principal"||sess.role==="office")user=MEM.OFFICE.find(o=>o.id===sess.uid);
     else if(sess.role==="teacher")user=MEM.TEACHERS.find(t=>t.id===sess.uid);
     else user=MEM.STUDENTS.find(s=>s.id===sess.uid);
-    return {role:sess.role,uid:sess.uid,okey:sess.okey||null,parent:!!sess.parent,name:user?(user.n||user.name):sess.uid};
+    const an=aliasMaps().byKey[lockKeyOf(sess)];
+    return {role:sess.role,uid:sess.uid,okey:sess.okey||null,parent:!!sess.parent,name:user?(user.n||user.name):sess.uid,loginName:(an&&an.name)||null};
   }
 
   /* ---------------- history: who did what, and when (written by the server only) ---------------- */
@@ -469,6 +501,17 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       if(nw.length<8){json(res,400,{error:"Use at least 8 characters for the new password."});return;}
       await setPw(uid,nw);hist(sess,"login","Password","Changed own password",null,ip);json(res,200,{ok:true});return;
     }
+    if(route==="POST /api/username"){
+      const b=await body(req,1024),raw=String(b.name||"").trim();
+      if(!/^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$/.test(raw)){json(res,400,{error:"Use 3\u201340 letters, numbers, dot, underscore or hyphen (no spaces)."});return;}
+      const up=raw.toUpperCase(),low=raw.toLowerCase();
+      const clashId=up==="DIRECTOR"||up==="PRINCIPAL"||MEM.OFFICE.some(o=>String(o.id).toUpperCase()===up)||MEM.TEACHERS.some(t=>String(t.id).toUpperCase()===up)||MEM.STUDENTS.some(s=>String(s.id).toUpperCase()===up);
+      if(clashId){json(res,400,{error:"That name is already an ID in the system. Please choose another."});return;}
+      const myKey=lockKeyOf(sess),ident=loginIdentity(sess),AL=aliasMaps();
+      for(const k in AL.byKey){if(k!==myKey&&AL.byKey[k]&&String(AL.byKey[k].name).toLowerCase()===low){json(res,400,{error:"Someone already uses that username. Please choose another."});return;}}
+      await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){o={};}o[myKey]={name:raw,tab:ident.tab,loginId:ident.loginId};return JSON.stringify(o);});
+      hist(sess,"login","Login","Changed own login username to "+raw,null,ip);json(res,200,{ok:true,name:raw});return;
+    }
     if(route==="GET /api/history"){
       if(sess.role!=="director"&&sess.okey!=="admin"){json(res,403,{error:"History is for the director's and admin's logins."});return;}
       await D.flush();
@@ -554,6 +597,12 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
           hist(sess,"security","Security",(on?"Locked":"Unlocked")+" the login of "+a.name+" ("+a.key+")",null,ip);json(res,200,{ok:true});return;}
         const n=await dropAll(a.uid,a.kind==="parent");
         hist(sess,"security","Security","Signed out "+a.name+" ("+a.key+") on "+n+" device(s)",null,ip);json(res,200,{ok:true,n});return;
+      }
+      if(route==="POST /api/admin/username"){ /* clear a login's custom username so their ID works again */
+        const b=await body(req,4096),a=(await accounts()).find(x=>x.key===String(b.key||""));
+        if(!a){json(res,404,{error:"No such login."});return;}
+        await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){o={};}if(!o[a.key])return cur;delete o[a.key];return JSON.stringify(o);});
+        hist(sess,"security","Security","Cleared the custom username of "+a.name+" ("+a.key+")",null,ip);json(res,200,{ok:true});return;
       }
       /* new staff: make a login password for each and email it with their username */
       if(route==="POST /api/admin/welcome"){

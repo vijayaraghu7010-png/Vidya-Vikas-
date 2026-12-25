@@ -68,7 +68,7 @@ async function loadState(){
 }
 function meToRes(me){
   const user=userRecord(me.role,me.uid);
-  return{role:me.role,user,parent:me.parent};
+  return{role:me.role,user,parent:me.parent,loginName:me.loginName||null};
 }
 async function resumeSession(){
   try{const r=await apiCall("GET","/api/me");if(!r.me){render();return;}const me=await loadState();signIn(meToRes(me||r.me),true);}

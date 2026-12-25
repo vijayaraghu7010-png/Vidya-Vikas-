@@ -504,9 +504,10 @@ PAGES.adsec={name:"Logins and security",icon:"lock",mod:"core",title:"Logins and
     const of={staff:a=>["principal","office","teacher","director"].includes(a.kind),parent:a=>a.kind==="parent",student:a=>a.kind==="student",locked:a=>a.locked,live:a=>a.sessions>0};
     const list=ACC.rows.filter(a=>of[k](a)&&(!qq||(a.name+" "+a.uid+" "+a.who).toLowerCase().includes(qq)));
     const lim=+(S.ui.aaLim||50),shown=list.slice(0,lim);
-    const acts=a=>a.protect?`<span class="sub">${a.kind==="director"?"changed by the director only":"your own login · use My account"}</span>`
-      :`<div class="acts"><button class="btn sm" data-act="aaReset" data-k="${esc(a.key)}">Reset password</button><button class="btn sm${a.locked?" primary":""}" data-act="aaLock" data-k="${esc(a.key)}" data-on="${a.locked?0:1}">${a.locked?"Unlock":"Lock"}</button>${a.sessions?`<button class="btn sm" data-act="aaOut" data-k="${esc(a.key)}">Sign out</button>`:""}</div>`;
-    const st=a=>(a.locked?pill("Locked","bad")+" ":"")+(a.sessions?pill("Signed in"+(a.sessions>1?" on "+a.sessions:""),"ok"):"")+`<div class="sub">Password: ${esc(a.pw)}</div>`;
+    const unameBtn=a=>a.loginName?`<button class="btn sm" data-act="aaUname" data-k="${esc(a.key)}">Reset username</button>`:"";
+    const acts=a=>a.protect?`<div class="acts"><span class="sub">${a.kind==="director"?"changed by the director only":"your own login · use My account"}</span>${unameBtn(a)}</div>`
+      :`<div class="acts"><button class="btn sm" data-act="aaReset" data-k="${esc(a.key)}">Reset password</button><button class="btn sm${a.locked?" primary":""}" data-act="aaLock" data-k="${esc(a.key)}" data-on="${a.locked?0:1}">${a.locked?"Unlock":"Lock"}</button>${a.sessions?`<button class="btn sm" data-act="aaOut" data-k="${esc(a.key)}">Sign out</button>`:""}${unameBtn(a)}</div>`;
+    const st=a=>(a.locked?pill("Locked","bad")+" ":"")+(a.sessions?pill("Signed in"+(a.sessions>1?" on "+a.sessions:""),"ok"):"")+`<div class="sub">Password: ${esc(a.pw)}</div>`+(a.loginName?`<div class="sub">Logs in as: <b>${esc(a.loginName)}</b></div>`:"");
     const cnt=x=>ACC.rows.filter(of[x]).length;
     return page(`<div class="grid g4">${stat("Logins",ACC.rows.length,"staff, parents and students")}${stat("Signed in now",cnt("live"),"people")}${stat("Locked",cnt("locked"),"logins",{tone:cnt("locked")?"red":""})}${stat("Still on the demo password",ACC.rows.filter(a=>a.pw==="demo password").length,"should be changed",{tone:"red"})}</div>
       <div class="seg ad-seg">${[["staff","Staff"],["parent","Parents"],["student","Students"],["live","Signed in"],["locked","Locked"]].map(([v,l])=>`<button class="segbtn${k===v?" on":""}" data-ui="aaK:${v}" aria-pressed="${k===v}">${l} <small>${cnt(v)}</small></button>`).join("")}</div>
@@ -526,6 +527,9 @@ ACT.aaResetYes=async d=>{const a=accOf(d.k);if(!a)return;try{const r=await apiCa
   accLoad(true);}catch(e){toast(e.message);}};
 ACT.aaLock=async d=>{const a=accOf(d.k);if(!a)return;try{await apiCall("POST","/api/admin/lock",{key:a.key,on:d.on==="1"});toast(d.on==="1"?a.name+" can't log in now":a.name+" can log in again");accLoad(true);}catch(e){toast(e.message);}};
 ACT.aaOut=async d=>{const a=accOf(d.k);if(!a)return;try{const r=await apiCall("POST","/api/admin/signout",{key:a.key});toast(`Signed out on ${r.n} device${r.n===1?"":"s"}`);accLoad(true);}catch(e){toast(e.message);}};
+ACT.aaUname=d=>{const a=accOf(d.k);if(!a)return;openModal(()=>modalFrame("Reset username?",`<p>Clear the custom username for <b>${esc(a.name)}</b>. They will log in with their ID <b>${esc(a.uid)}</b> again, and can set a new one from their profile.</p>`,
+  {actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="aaUnameYes" data-k="${esc(a.key)}">Reset username</button>`}));};
+ACT.aaUnameYes=async d=>{const a=accOf(d.k);if(!a)return;try{await apiCall("POST","/api/admin/username",{key:a.key});closeModal();toast("Username reset · "+a.name+" logs in with "+a.uid+" again");accLoad(true);}catch(e){toast(e.message);}};
 
 /* ---------- backups ---------- */
 const BAK={rows:[],loaded:false,loading:false,folder:""};
