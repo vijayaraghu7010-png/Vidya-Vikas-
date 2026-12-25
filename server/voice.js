@@ -12,7 +12,7 @@ module.exports=function makeVoice({D,MEM,push}){
   const kv=D.kv,P=D.P;
   const isStaff=s=>s&&s.role!=="student";
   /* everyone who can receive a voice note: the director, the principal, every teacher and every office login still in use */
-  const GONE_ROLES=new Set(["accounts"]);
+  const GONE_ROLES=new Set(["accounts","librarian","nurse","exam"]); /* no portal: they cannot hear a voice note */
   const OKEY_T={principal:"Principal",hr:"HR",gate:"Gate security",librarian:"Librarian",nurse:"Nurse / counsellor",front:"Front office",
     transport:"Transport head",exam:"Exam work",stores:"Stores",admin:"Admin",warden:"Hostel warden"};
   function people(){
