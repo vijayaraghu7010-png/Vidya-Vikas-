@@ -1,6 +1,6 @@
 /* v101 · Security portal, redesigned (School bus entry)
    A gate desk made for a guard on a phone: live clock, who is inside, one big IN / OUT button per bus,
-   a students-on-board stepper, today's trips per bus and a live activity feed.
+   today's trips per bus and a live activity feed.
    Saving is unchanged: the buttons call v37's geBusIn / geBusOut (GATELOG, real date). Each OUT is one trip. */
 (function(){
 if(typeof PAGES==="undefined"||!PAGES.gbus)return;
@@ -26,19 +26,18 @@ function busCard(r){
   return `<article class="gx-bus ${e?"in":"out"}" id="gx-${esc(r.id)}">
     <header><span class="gx-plate">${esc(regOf(r))}</span><span class="gx-route">${esc(r.id)}</span></header>
     <div class="gx-name"><b>${esc(nameOf(r))}</b>${(r.stops||[]).length?`<small>${esc(r.stops[0])} → ${esc(r.stops[r.stops.length-1])}</small>`:""}</div>
-    <div class="gx-state">${e?`<span class="gx-dot"></span><div><b>Inside the campus</b><small>Came in at ${esc(e.in)}${e.kids!=null?" · "+e.kids+" students":""} · <span class="gx-since" data-t="${esc(e.in)}">${ago(e.in)}</span></small></div>`
+    <div class="gx-state">${e?`<span class="gx-dot"></span><div><b>Inside the campus</b><small>Came in at ${esc(e.in)} · <span class="gx-since" data-t="${esc(e.in)}">${ago(e.in)}</span></small></div>`
       :`<span class="gx-dot"></span><div><b>Out on route</b><small>${last?"Left at "+esc(last.out):"Not in today yet"}</small></div>`}</div>
     ${crew.length?`<div class="gx-crew">${crew.map(([l,n,p])=>`<span class="gx-who"><i>${esc(initials(n))}</i><span><small>${l}</small><b>${esc(n)}</b></span>${p?`<a href="tel:${esc(tel(p))}" class="gx-call" aria-label="Call ${esc(n)}">${PHONE}</a>`:""}</span>`).join("")}</div>`:""}
     ${G()?(e?`<button type="button" class="gx-act out" data-act="geBusOut" data-id="${esc(r.id)}">${ARROW_OUT}<span><b>Bus OUT</b><small>leaving now</small></span></button>`
-      :`<div class="gx-kids"><label for="ge-k-${esc(r.id)}">Students on board</label><div class="gx-step"><button type="button" data-act="gxStep" data-id="${esc(r.id)}" data-n="-1" aria-label="One less">−</button><input id="ge-k-${esc(r.id)}" type="number" min="0" max="80" inputmode="numeric" placeholder="—"><button type="button" data-act="gxStep" data-id="${esc(r.id)}" data-n="1" aria-label="One more">+</button></div></div>
-        <button type="button" class="gx-act in" data-act="geBusIn" data-id="${esc(r.id)}">${ARROW_IN}<span><b>Bus IN</b><small>arrived now</small></span></button>`):""}
+      :`<button type="button" class="gx-act in" data-act="geBusIn" data-id="${esc(r.id)}">${ARROW_IN}<span><b>Bus IN</b><small>arrived now</small></span></button>`):""}
     <footer><span class="gx-trips"><b>${trips}</b> trip${trips===1?"":"s"} today</span><span class="gx-tl">${day.length?day.map(x=>`<i class="i" title="In ${esc(x.in)}">${esc(String(x.in).replace(/\s*(am|pm)/i,""))}</i>${x.out?`<i class="o" title="Out ${esc(x.out)}">${esc(String(x.out).replace(/\s*(am|pm)/i,""))}</i>`:""}`).join(""):`<em>No entries yet</em>`}</span></footer>
   </article>`;
 }
 PAGES.gbus.title="Gate desk";PAGES.gbus.sub="";
 PAGES.gbus.view=function(){
   const f=["all","in","out"].includes(S.ui.gxF)?S.ui.gxF:"all",q=String(S.ui.gxQ||"").toLowerCase().trim();
-  const day=GATELOG.filter(x=>x.kind==="bus"&&x.date===T()),inside=ROUTES.filter(busIn),trips=day.filter(x=>x.out).length,kids=day.reduce((s,x)=>s+(+x.kids||0),0);
+  const day=GATELOG.filter(x=>x.kind==="bus"&&x.date===T()),inside=ROUTES.filter(busIn),trips=day.filter(x=>x.out).length,notYet=ROUTES.filter(r=>!todayOf(r).length).length;
   const L=ROUTES.filter(r=>(f==="all"||(f==="in"?busIn(r):!busIn(r)))&&(!q||(regOf(r)+" "+r.bus+" "+r.id+" "+(r.driver||"")).toLowerCase().includes(q)))
     .sort((a,b)=>(busIn(b)?1:0)-(busIn(a)?1:0)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
   const feed=[];day.forEach(x=>{const r=ROUTES.find(y=>y.id===x.route)||{id:x.route};feed.push({t:mins(x.in),tt:x.in,k:"in",r,x,by:x.by});if(x.out)feed.push({t:mins(x.out),tt:x.out,k:"out",r,x,by:x.outBy||x.by});});
@@ -53,7 +52,7 @@ PAGES.gbus.view=function(){
         <div class="gx-st in"><b>${inside.length}</b><span>Inside now</span></div>
         <div class="gx-st"><b>${ROUTES.length-inside.length}</b><span>Out on route</span></div>
         <div class="gx-st"><b>${trips}</b><span>Trips today</span></div>
-        <div class="gx-st"><b>${kids}</b><span>Students brought in</span></div>
+        <div class="gx-st"><b>${notYet}</b><span>Not in yet today</span></div>
       </div>
     </section>
     <div class="gx-bar">
@@ -63,12 +62,11 @@ PAGES.gbus.view=function(){
     <div class="gx-main">
       <div class="gx-grid">${L.length?L.map(busCard).join(""):`<div class="gx-empty"><b>No bus here</b><small>Choose All buses or clear the search.</small></div>`}</div>
       <aside class="gx-feed"><h3>Today at the gate <span>${feed.length}</span></h3>
-        ${feed.length?`<ol>${feed.slice(0,40).map(e=>`<li class="${e.k}"><span class="gx-ft">${esc(e.tt||"")}</span><span class="gx-fi">${e.k==="in"?ARROW_IN:ARROW_OUT}</span><span class="gx-fb"><b>${esc(nameOf(e.r))} ${e.k==="in"?"came in":"went out"}</b><small>${esc(regOf(e.r))}${e.k==="in"&&e.x.kids!=null?" · "+e.x.kids+" students":""}${e.by?" · "+esc(e.by):""}</small></span></li>`).join("")}</ol>`
+        ${feed.length?`<ol>${feed.slice(0,40).map(e=>`<li class="${e.k}"><span class="gx-ft">${esc(e.tt||"")}</span><span class="gx-fi">${e.k==="in"?ARROW_IN:ARROW_OUT}</span><span class="gx-fb"><b>${esc(nameOf(e.r))} ${e.k==="in"?"came in":"went out"}</b><small>${esc(regOf(e.r))}${e.by?" · "+esc(e.by):""}</small></span></li>`).join("")}</ol>`
           :`<div class="gx-quiet"><span>🚌</span><b>Quiet so far</b><small>Bus entries appear here as you tap IN and OUT.</small></div>`}
       </aside>
     </div></div>`;
 };
-ACT.gxStep=d=>{const el=document.getElementById("ge-k-"+d.id);if(!el)return;const v=Math.max(0,Math.min(80,(parseInt(el.value,10)||0)+(+d.n)));el.value=v;};
 /* the clock and the "inside for" times move on their own */
 setInterval(()=>{const c=document.querySelector(".gx-clock");if(!c)return;c.textContent=clock();document.querySelectorAll(".gx-since[data-t]").forEach(s=>{s.textContent=ago(s.dataset.t);});},15000);
 if(typeof SHORT_NAMES!=="undefined")SHORT_NAMES.gbus="Gate desk";

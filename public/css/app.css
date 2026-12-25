@@ -5152,3 +5152,63 @@ article.tp-bus.tx-tap{transition:transform .15s ease,box-shadow .15s ease}articl
 @media (max-width:760px){.gx-hero{grid-template-columns:1fr;padding:20px}.gx-clock{font-size:46px}}
 @media (max-width:560px){.gx-grid{grid-template-columns:1fr}.gx-st b{font-size:26px}.gx-search{flex:1 1 100%}}
 .gx-feed li{grid-template-columns:64px 26px 1fr;gap:8px}.gx-feed ol::before{left:84px}
+
+/* ===== v102 · transport head on phones ===== */
+@media (max-width:640px){
+  .trx{gap:14px}
+  /* Today: a compact hero so "Needs you" is on the first screen */
+  .trx-hero{padding:18px 16px;gap:14px;border-radius:20px}
+  .trx-hero h2{font-size:22px;margin:4px 0 6px}.trx-hero p{font-size:13.5px}
+  .trx-qa{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
+  .trx-qbtn{flex-direction:column;justify-content:center;gap:4px;padding:10px 4px;border-radius:14px;font-size:12px;text-align:center;line-height:1.15}
+  .trx-qbtn .ico{width:20px;height:20px}
+  .trx-hero-r{grid-template-columns:repeat(4,1fr);gap:6px}
+  .trx-hs{padding:10px 8px;border-radius:12px;align-items:center;text-align:center}
+  .trx-hs b{font-size:19px}.trx-hs b em{font-size:11px}.trx-hs span{font-size:10.5px;line-height:1.2;margin-top:4px}
+  .trx-hero::after{display:none}
+  .trx-panel{padding:14px;border-radius:18px}
+  .trx-item{grid-template-columns:30px 1fr auto;gap:10px;padding:10px}
+  .trx-ic{width:30px;height:30px;font-size:14px}
+  /* fleet cards: bigger tap targets */
+  .trx-fleet{gap:12px}.trx-bus{padding:14px;border-radius:18px}
+  .trx-call{width:40px;height:40px}.trx-call .ico{width:18px;height:18px}
+  .trx-bus footer b{font-size:15px}
+  .trx-bus .trx-edit{min-height:40px;padding:0 14px}
+  /* drivers: names get the full row, buttons below and full width */
+  .trx-dhead{padding:14px;gap:12px}.trx-dring,.trx-ring{width:60px;height:60px}.trx-dring b{font-size:15px}.trx-dsum h2{font-size:19px}
+  .trx-drv .ad-bar>.sub{display:none}
+  .trx-drv .sp-attlist{grid-template-columns:1fr!important;gap:8px}
+  .trx-drv .sp-att{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+  .trx-drv .sp-who span{white-space:normal}
+  .trx-drv .sp-seg{display:grid;grid-template-columns:repeat(4,1fr);width:100%}
+  .trx-drv .sp-seg .segbtn{min-height:44px;font-size:15px}
+  .trx-drv .sp-savebar{bottom:76px}
+  .trx-mate{grid-template-columns:auto 1fr;padding:12px}.trx-mact{grid-column:1/-1;justify-content:flex-end}
+  /* expenses */
+  .tx-filt{display:flex!important;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .tx-filt .field{flex:0 0 150px;margin:0}.tx-filt .field:first-child{flex:0 0 100%}
+  .tx-filt{flex-wrap:wrap}.tx-filt .field:not(:first-child){flex:1 1 calc(50% - 4px)}
+  .tx-mrow{border:1px solid var(--line-soft);border-radius:14px;padding:12px!important;margin-bottom:8px;background:var(--tx-card,#FBFAF6)}
+  .tx-mode{grid-template-columns:1fr 1fr;gap:8px}.tx-mode label{padding:12px 10px}.tx-mode small{display:none}.tx-mode b{font-size:14px}
+  .tx-form .formgrid{grid-template-columns:1fr 1fr!important;gap:10px}
+  .tx-form .formgrid .field:nth-child(-n+3){grid-column:1/-1}
+  .tx-edit thead{display:none}
+  .tx-edit,.tx-edit tbody{display:block}
+  .tx-edit tr{display:grid;grid-template-columns:1fr 1fr auto;gap:6px 8px;padding:10px;margin-bottom:8px;border:1px solid var(--line-soft);border-radius:14px;background:var(--bg)}
+  .tx-edit td{border:0;padding:0;width:auto!important}
+  .tx-edit td:nth-child(1){grid-column:1/-1}
+  .tx-edit td:nth-child(2)::before{content:"Qty";display:block;font-size:11px;color:var(--muted)}
+  .tx-edit td:nth-child(3)::before{content:"Rate (₹)";display:block;font-size:11px;color:var(--muted)}
+  .tx-edit td.tx-lt{align-self:end;padding-bottom:10px;font-weight:700;min-width:70px}
+  .tx-form>.row:last-child{position:sticky;bottom:76px;z-index:5;background:var(--bg);margin:0 -16px -16px;padding:12px 16px;border-top:1px solid var(--line-soft);border-radius:0 0 16px 16px;box-shadow:0 -10px 20px -16px rgba(51,64,31,.5)}
+  .tx-form>.row:last-child .btn{flex:1;min-height:48px}.tx-form>.row:last-child small{display:none}
+  .tx-vgrid{grid-template-columns:1fr}
+  /* vehicle history window as a full sheet */
+  .modal.wide:has(.vhx){width:100%;max-width:none;border-radius:20px 20px 0 0}
+  .vhx .vh-head{gap:10px}.vh-plate{font-size:14px}
+  .vhx .pv-kpis{grid-template-columns:repeat(3,1fr)!important;gap:6px}
+  .vhx .pv-kpis>div{padding:10px 8px}.vhx .pv-kpis b{font-size:17px}.vhx .pv-kpis span{font-size:11px}.vhx .pv-kpis small{display:none}
+  .vh-papers{grid-template-columns:1fr 1fr;gap:8px}
+  .tx-bill{padding:16px}
+}
+@media (max-width:640px){.trx-drv .sp-att>*{flex:none!important;min-width:0}}

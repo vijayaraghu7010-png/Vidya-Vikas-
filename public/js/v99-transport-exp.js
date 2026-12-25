@@ -100,7 +100,7 @@ ACT.txBill=d=>{const b=TBILLS.find(x=>x.id===d.id);if(!b)return;const r=ROUTES.f
   const body=`<article class="tx-bill">
     <header><div><b>${esc(b.vendor||"Vehicle bill")}</b><small>${b.billNo?"Bill no. "+esc(b.billNo)+" · ":""}${dShort(b.date)}</small></div>${pill(STAT[b.status]||b.status,TONE[b.status])}</header>
     <div class="tx-bmeta"><span>Vehicle <b>${esc(r?regOf(r):b.bus)}</b> · ${esc(b.bus)}</span><span>For <b>${esc(b.type)}</b></span>${b.km?`<span>Odometer <b>${(+b.km).toLocaleString("en-IN")} km</b></span>`:""}${b.litres?`<span>Fuel <b>${esc(b.litres)} litres</b></span>`:""}</div>
-    ${b.lines&&b.lines.length?`<table class="tx-lines"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>${b.lines.map(l=>`<tr><td>${esc(l.item)}</td><td class="num">${esc(l.qty)}</td><td class="num">${rs(l.rate)}</td><td class="num">${rs((+l.qty)*(+l.rate))}</td></tr>`).join("")}</tbody></table>`:""}
+    ${b.lines&&b.lines.length?`<table class="tx-lines nostack"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>${b.lines.map(l=>`<tr><td>${esc(l.item)}</td><td class="num">${esc(l.qty)}</td><td class="num">${rs(l.rate)}</td><td class="num">${rs((+l.qty)*(+l.rate))}</td></tr>`).join("")}</tbody></table>`:""}
     <div class="tx-total"><span>Total</span><b>${inr(+b.amount)}</b></div>
     ${b.note?`<p class="sub">${esc(b.note)}</p>`:""}
     ${b.file?(img?`<a href="/api/file/${esc(b.file.id)}" target="_blank" rel="noopener"><img class="tx-photo" src="/api/file/${esc(b.file.id)}" alt="Bill photo"></a>`:`<p><a class="btn sm" href="/api/file/${esc(b.file.id)}" target="_blank" rel="noopener">📎 Open the attached bill (${esc(b.file.name||"file")})</a></p>`):""}
@@ -161,7 +161,7 @@ function writeForm(){
       <div class="field"><label for="tx-l">Litres (fuel)</label><input id="tx-l" name="litres" type="number" min="0" step="any" inputmode="decimal" placeholder="optional"></div>
     </div>
     <div class="tx-write">
-      <table class="tx-lines tx-edit"><thead><tr><th>Item</th><th>Qty</th><th>Rate (₹)</th><th class="num">Amount</th></tr></thead><tbody id="txLines">${[0,1,2].map(lineRow).join("")}</tbody></table>
+      <table class="tx-lines tx-edit nostack"><thead><tr><th>Item</th><th>Qty</th><th>Rate (₹)</th><th class="num">Amount</th></tr></thead><tbody id="txLines">${[0,1,2].map(lineRow).join("")}</tbody></table>
       <div class="row"><button type="button" class="btn sm" data-act="txLine">+ Add a line</button><span style="flex:1"></span><span class="tx-total"><span>Total</span><b id="txSum">₹0</b></span></div>
       <div class="field"><label for="tx-fw">Photo of the bill too (optional)</label><input id="tx-fw" type="file" name="file_w" accept="image/*,application/pdf"></div>
     </div>

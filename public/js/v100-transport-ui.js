@@ -156,6 +156,7 @@ if(PAGES.trtrack){const old=PAGES.trtrack.view;PAGES.trtrack.view=function(){
 if(PAGES.trexp){const old=PAGES.trexp.view;PAGES.trexp.view=function(){return `<div class="trx trx-exp">${old.apply(this,arguments)}</div>`;};}
 
 /* ---------- menu: Today first ---------- */
-{const m=OFFICE_ROLES.transport.menu,g=m&&m.find(([n])=>n==="Transport");if(g&&!g[1].includes("trhome"))g[1].unshift("trhome");}
+/* order matters on phones: the first four are the bottom bar (Tracking is locked, so it goes last) */
+{const m=OFFICE_ROLES.transport.menu,g=m&&m.find(([n])=>n==="Transport");if(g){const want=["trhome","trveh","trexp","trdrv","trtrack"];g[1]=[...want.filter(id=>PAGES[id]),...g[1].filter(id=>!want.includes(id))];}}
 if(typeof SHORT_NAMES!=="undefined")SHORT_NAMES.trhome="Today";
 })();
