@@ -148,9 +148,7 @@ READ_ACTS.add("txCsv");
 const lineRow=i=>`<tr><td><input name="li_i_${i}" maxlength="80" placeholder="${i===0?"e.g. Diesel":"Item"}" aria-label="Item ${i+1}"></td><td><input name="li_q_${i}" type="number" min="0" step="any" inputmode="decimal" placeholder="1" aria-label="Quantity ${i+1}"></td><td><input name="li_r_${i}" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Rate ${i+1}"></td><td class="num tx-lt">—</td></tr>`;
 function writeForm(){
   return `<form data-form="txSave" class="tx-form card" id="txForm" autocomplete="off">
-    <div class="tx-mode" role="radiogroup" aria-label="How do you give the bill">
-      <label><input type="radio" name="mode" value="write" checked><span><b>✍️ Write the bill</b><small>Type each item, quantity and rate. The total is worked out.</small></span></label>
-      <label><input type="radio" name="mode" value="attach"><span><b>📎 Attach the bill</b><small>Take a photo of the shop's bill or attach the PDF, and enter the total.</small></span></label></div>
+    <input type="hidden" name="mode" value="write">
     <div class="formgrid">
       <div class="field"><label for="tx-d">Bill date</label><input id="tx-d" name="date" type="date" value="${TODAY()}" max="${TODAY()}" required></div>
       <div class="field"><label for="tx-bv">Vehicle</label><select id="tx-bv" name="bus">${opts(ROUTES.map(r=>[r.id,r.id+" · "+regOf(r)]))}</select></div>
@@ -163,11 +161,7 @@ function writeForm(){
     <div class="tx-write">
       <table class="tx-lines tx-edit nostack"><thead><tr><th>Item</th><th>Qty</th><th>Rate (₹)</th><th class="num">Amount</th></tr></thead><tbody id="txLines">${[0,1,2].map(lineRow).join("")}</tbody></table>
       <div class="row"><button type="button" class="btn sm" data-act="txLine">+ Add a line</button><span style="flex:1"></span><span class="tx-total"><span>Total</span><b id="txSum">₹0</b></span></div>
-      <div class="field"><label for="tx-fw">Photo of the bill too (optional)</label><input id="tx-fw" type="file" name="file_w" accept="image/*,application/pdf"></div>
-    </div>
-    <div class="tx-attach formgrid">
-      <div class="field"><label for="tx-fa">Bill photo or PDF</label><input id="tx-fa" type="file" name="file_a" accept="image/*,application/pdf" capture="environment"></div>
-      <div class="field"><label for="tx-am">Total amount (₹)</label><input id="tx-am" name="amount" type="number" min="1" inputmode="numeric"></div>
+      <div class="field"><label for="tx-fw">Photo or PDF of the bill (optional)</label><input id="tx-fw" type="file" name="file_w" accept="image/*,application/pdf"></div>
     </div>
     <div class="field"><label for="tx-nt">Details</label><input id="tx-nt" name="note" maxlength="160" placeholder="e.g. Front tyre changed after puncture"></div>
     <div class="row"><button class="btn primary">Save the expense</button><small class="sub">It goes into the vehicle's history at once. The director and principal see it too.</small></div>
@@ -202,7 +196,7 @@ FORM.txSave=async(d,f)=>{
 
 /* ---------------- pages ---------------- */
 PAGES.trexp={name:"Expenses",icon:"money",mod:"core",title:"Vehicle expenses",
-  sub:"Write or attach a bill for any vehicle, see every expense, and the overall spend. Tap a vehicle for its complete history.",
+  sub:"Write a bill for any vehicle (a photo can be added), see every expense, and the overall spend. Tap a vehicle for its complete history.",
   view(){
     if(!VZ_())return note("Charts missing","Reload the page.","red");
     const t=tab("txtab",TRH()?"new":"all");
