@@ -132,13 +132,14 @@ function dateOfN(n){
   return s.replace(/,?\s*\d{1,2}:\d{2}$/,"");
 }
 const refOfN=n=>n.ref||("VV/"+({director:"DIR",principal:"PRN",class:"CLS",office:"OFF"}[kindOfN(n)])+"/"+String(n.id||"").replace(/^N-?/,""));
-const signOfN=n=>{if(!n.sign)return "";const s=typeof SIGNS!=="undefined"&&(kindOfN(n)==="director"?SIGNS.director:SIGNS.principal);const src=s?(typeof s==="string"?s:s.img||s.data||s.src||""):"";return src?`<img src="${esc(src)}" alt="Signature" class="cp-signimg">`:"";};
+/* v108: a circular from the director or the principal carries that person's saved signature (set by them or by the admin) */
+const signOfN=n=>{const k=kindOfN(n);if(!n.sign&&k!=="director"&&k!=="principal")return "";const s=typeof SIGNS!=="undefined"&&(k==="director"?SIGNS.director:SIGNS.principal);const src=s?(typeof s==="string"?s:s.img||s.data||s.src||""):"";return src?`<img src="${esc(src)}" alt="Signature" class="cp-signimg">`:"";};
 const paras=t=>String(t||"").split(/\n{1,}/).map(x=>x.trim()).filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join("")||"<p>&nbsp;</p>";
 function paper(n,o={}){
   const s=SC(),tot=n.total||0,rd=typeof readCount==="function"?readCount(n):(n.read||0);
   return `<article class="cpaper${o.thumb?" thumb":""}${o.print?" cp-print":""}">
-    <header class="cp-head"><img src="${esc(s.logo)}" alt=""><div><b>${esc(s.name)}</b><small>${esc([s.board,s.phone,s.web].filter(Boolean).join(" · "))}</small></div></header>
-    <div class="cp-meta"><span>Ref: <b data-cp="ref">${esc(refOfN(n))}</b></span><span>Date: <b data-cp="date">${esc(dateOfN(n))}</b></span></div>
+    <header class="cp-head"><img src="${esc(s.logo)}" alt=""><div><b>${esc(s.name)}</b><small>${esc([s.board,s.phone].filter(Boolean).join(" · "))}</small></div></header>
+    <div class="cp-meta cp-meta-d"><span>Date: <b data-cp="date">${esc(dateOfN(n))}</b></span></div>
     <h2 class="cp-title">Circular</h2>
     <p class="cp-line"><span>To</span><b data-cp="aud">${esc(n.aud||"")}</b></p>
     <p class="cp-line"><span>Subject</span><b data-cp="title">${esc(n.title||"")}</b></p>
@@ -148,7 +149,8 @@ function paper(n,o={}){
     ${o.preview?"":`<div class="cp-foot"><span>Sent by ${esc((n.ch||["App"]).join(", "))}</span><span class="cp-read"><i style="width:${tot?Math.min(100,Math.round(rd*100/tot)):0}%"></i></span><span>Read by ${rd} of ${tot}</span></div>`}
   </article>`;
 }
-const KINDS=[["all","All"],["director","From me"],["principal","Principal"],["office","Office"],["class","Class circulars"]];
+/* class circulars (a teacher to one class) are not shown to the director */
+const KINDS=[["all","All"],["director","From me"],["principal","Principal"],["office","Office"]];
 if(PAGES.circulars){
   const old=PAGES.circulars.view,oldSub=PAGES.circulars.sub;
   PAGES.circulars.sub=()=>D()?"Every circular in the school, as it was printed. Write a new one and send it to staff, parents, a class or a board.":(typeof oldSub==="function"?oldSub():oldSub);
@@ -169,7 +171,7 @@ if(PAGES.circulars){
         <div class="dc-prev"><span class="flabel">How it will look</span>${paper(draft,{preview:true})}</div></div>`;
     }
     const k=KINDS.some(x=>x[0]===S.ui.dck)?S.ui.dck:"all",q=String(S.ui.dcq||"").toLowerCase().trim();
-    const all=NOTICES.filter(n=>n.title);
+    const all=NOTICES.filter(n=>n.title&&kindOfN(n)!=="class");
     const list=all.filter(n=>(k==="all"||kindOfN(n)===k)&&(!q||(n.title+" "+n.body+" "+n.aud+" "+n.by).toLowerCase().includes(q)));
     const cnt=x=>x==="all"?all.length:all.filter(n=>kindOfN(n)===x).length;
     return tabs+`<div class="dc-bar"><div class="seg ad-seg" role="group" aria-label="From">${KINDS.map(([x,l])=>`<button class="segbtn${k===x?" on":""}" data-ui="dck:${x}" aria-pressed="${k===x}">${l} <small>${cnt(x)}</small></button>`).join("")}</div>

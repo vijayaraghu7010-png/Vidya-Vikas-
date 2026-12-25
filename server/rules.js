@@ -398,6 +398,12 @@ function adminGuard(name,{ops,before,after,MEM,next}){
         /* v90: a teacher added in this same save counts (the admin adds a teacher with their classes) */
         if(!((next&&next.TEACHERS)||MEM.TEACHERS||[]).some(t=>t.id===v))return "Choose a teacher from the staff list.";}
       return null;}
+    /* v108: the admin keeps the director's and the principal's signatures (printed on their circulars); nothing else in SIGNS */
+    case "SIGNS":{
+      const ok=["principal","at","by","director","dAt","dBy"];
+      for(const k of new Set([...Object.keys(before||{}),...Object.keys(after||{})]))if(!ok.includes(k)&&JSON.stringify((before||{})[k])!==JSON.stringify((after||{})[k]))return "The admin changes only the director's and the principal's signatures.";
+      for(const k of ["principal","director"]){const v=String((after||{})[k]||"");if(v&&(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(v)||v.length>400000))return "The signature must be a PNG or JPEG picture under 300 KB.";}
+      return null;}
     default:return "The admin login keeps student and staff records and boards. "+name.toLowerCase().replace(/_/g," ")+" is changed by the person in charge of it.";
   }
 }

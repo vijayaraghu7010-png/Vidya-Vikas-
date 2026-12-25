@@ -322,7 +322,8 @@ function deptData(){
 }
 PAGES.pmon={name:"Activity monitor",icon:"chart",mod:"core",title:"Activity monitor",sub:"What every department and staff member is doing: completed, ongoing and pending work, and the latest actions. It updates as people work.",
   view(){if(!isHead())return note("Principal only","This page is for the principal and the director.","red");
-    const D=deptData(),k=["exam","fac","rec","hr"].includes(S.ui.pmD)?S.ui.pmD:"exam";
+    /* the director sees only Exam work here */
+    const D0=deptData(),D=S.role==="director"?{exam:D0.exam}:D0,k=Object.keys(D).includes(S.ui.pmD)?S.ui.pmD:"exam";
     const att=(()=>{const m=CLASSES.filter(c=>(TODAY_REG[c]||{}).marked).length;return {m,n:CLASSES.length};})();
     const tot={done:0,doing:0,todo:0};Object.values(D).forEach(x=>{tot.done+=x.c.done;tot.doing+=x.c.doing;tot.todo+=x.c.todo;});
     const tiles=`<div class="pv-deps">${Object.entries(D).map(([key,x])=>`<button type="button" class="pv-dep${k===key?" on":""}" data-ui="pmD:${key}" aria-pressed="${k===key}">

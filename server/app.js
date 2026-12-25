@@ -15,6 +15,7 @@ const {sapply}=require(path.join(PUB,"js","store.js"));
 const {redact,guard,afterWrite,roleTokens,changed,needsDirector,winForFamily}=require("./rules.js");
 const {sendMail,okAddr}=require("./mail.js");
 const grammar=require("./grammar.js");
+const TA_CACHE=new Map();/* v107: circular text → Tamil, kept while the server runs */
 const kv=require("./kv.js");
 const PAYX=require("../public/js/payroll.js");
 
@@ -758,6 +759,17 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       json(res,200,await grammar.correct(String(b.text||"")));return;
     }
     /* Tamil version of a feedback note, made once and kept with the note */
+    /* v107: Tamil for the parent portal's circulars. Only text of circulars this login can see; translations are remembered. */
+    if(route==="POST /api/tamil"){
+      const b=await body(req,16384);
+      if(!(sess.role==="student"&&sess.parent)){json(res,403,{error:"Only for the parent portal."});return;}
+      const seen=new Set();(redact("NOTICES",MEM.NOTICES||[],sess,MEM)||[]).forEach(n=>{[n.title,n.body,...String(n.body||"").split(/\n+/)].forEach(t=>{t=String(t||"").trim();if(t)seen.add(t);});});
+      const want=[...new Set((Array.isArray(b.texts)?b.texts:[]).map(t=>String(t||"").trim()).filter(t=>t&&seen.has(t)))].slice(0,12);
+      const out={};
+      for(const t of want){if(TA_CACHE.has(t)){out[t]=TA_CACHE.get(t);continue;}
+        const ta=await grammar.toTamil(t).catch(()=>"");if(ta){if(TA_CACHE.size>3000)TA_CACHE.clear();TA_CACHE.set(t,ta);out[t]=ta;}}
+      json(res,200,{ta:out});return;
+    }
     if(route==="POST /api/feedback/tamil"){
       const b=await body(req,4096),id=String(b.id||"");
       const seen=redact("FEEDBACK",MEM.FEEDBACK||[],sess,MEM).some(e=>e.id===id);

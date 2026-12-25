@@ -344,7 +344,7 @@ function render(keep){
   if(isDirector())document.querySelectorAll("#root .pad [data-act],#overlay [data-act]").forEach(el=>{if(!READ_ACTS.has(el.dataset.act))el.remove();});
   const nv2=$(".rail .nav"),rl2=$(".rail");if(nv2)nv2.scrollTop=navTop;if(rl2)rl2.scrollTop=railTop;
   $("#overlay").innerHTML=overlayHTML();
-  if(isDirector())document.querySelectorAll("#root .pad form[data-form],#overlay form[data-form],#root .pad [data-chg],#overlay [data-chg]").forEach(el=>{if(el.tagName==="FORM"){if(!DIR_FORMS.has(el.dataset.form))el.remove();}else if(!el.closest("form[data-form]")||!DIR_FORMS.has(el.closest("form[data-form]").dataset.form))el.disabled=true;});
+  if(isDirector())document.querySelectorAll("#root .pad form[data-form],#overlay form[data-form],#root .pad [data-chg],#overlay [data-chg]").forEach(el=>{if(el.tagName==="FORM"){if(!DIR_FORMS.has(el.dataset.form))el.remove();}else if(el.dataset.chg&&READ_ACTS.has(el.dataset.chg))return;else if(!el.closest("form[data-form]")||!DIR_FORMS.has(el.closest("form[data-form]").dataset.form))el.disabled=true;});
   stackTables();
   const w2=$("#work");if(w2)w2.scrollTop=top;
   const o2=$(".modal,.drawer");if(o2)o2.scrollTop=otop;
