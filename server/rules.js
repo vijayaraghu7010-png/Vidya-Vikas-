@@ -398,6 +398,15 @@ function adminGuard(name,{ops,before,after,MEM,next}){
         /* v90: a teacher added in this same save counts (the admin adds a teacher with their classes) */
         if(!((next&&next.TEACHERS)||MEM.TEACHERS||[]).some(t=>t.id===v))return "Choose a teacher from the staff list.";}
       return null;}
+    /* v109: moving students into a new section takes their mark off the old class's register for today; a new class gets an empty one.
+       The admin may only remove marks or add an empty register, never mark or change attendance. */
+    case "TODAY_REG":case "TODAY_REG_AN":{
+      const B=before||{},A=after||{};
+      for(const c of Object.keys(A)){const a=A[c]||{},b=B[c];
+        if(!b){if(Object.keys(a.marks||{}).length)return "Attendance is marked by the class teacher.";continue;}
+        for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(k!=="marks"&&JSON.stringify(a[k])!==JSON.stringify(b[k]))return "Attendance is marked by the class teacher.";
+        const am=a.marks||{},bm=b.marks||{};for(const id of Object.keys(am))if(JSON.stringify(am[id])!==JSON.stringify(bm[id]))return "Attendance is marked by the class teacher.";}
+      return null;}
     /* v108: the admin keeps the director's and the principal's signatures (printed on their circulars); nothing else in SIGNS */
     case "SIGNS":{
       const ok=["principal","at","by","director","dAt","dBy"];
