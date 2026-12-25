@@ -187,6 +187,20 @@ function cell(v,t,q){
   return `<td class="${t==="id"||t==="phone"?"m":t==="name"?"b":t==="long"?"l":t==="date"?"d":""}">${mark(s,q)}</td>`;
 }
 
+/* ---------- phones: each record is a card (the wide table scrolls sideways on a laptop only) ---------- */
+const val=(v,t,q)=>cell(v,t,q).replace(/^<td/,"<span").replace(/<\/td>$/,"</span>");
+function cardsOf(v,show,q){
+  const vis=v.vis,cols=v.cols;if(!vis.length)return "";
+  const ti=vis.find(i=>cols[i].t==="name")??vis[0],ii=vis.find(i=>i!==ti&&cols[i].t==="id");
+  const rest=vis.filter(i=>i!==ti&&i!==ii);
+  const sortOpts=[["","Not sorted"],...vis.flatMap(i=>{const n=cols[i].t==="num"||cols[i].t==="pct";return [[i+"|1",cols[i].h+(n?" · low to high":" · A to Z")],[i+"|-1",cols[i].h+(n?" · high to low":" · Z to A")]];})];
+  const cur=v.so?v.so.i+"|"+v.so.dir:"";
+  return `<div class="hdb-cards"><div class="hdb-csort"><label for="hdb-cs">Sort by</label><select id="hdb-cs" data-chg="hdbSortSel">${opts(sortOpts,cur)}</select></div>
+    ${v.rows.slice(0,show).map((r,n)=>`<article class="hdb-card"><div class="hdb-ct"><span class="hdb-cn">${n+1}</span><div><b>${r[ti]===""||r[ti]==null?"—":mark(String(r[ti]),q)}</b>${ii!=null&&r[ii]!==""?`<small>${mark(String(r[ii]),q)}</small>`:""}</div></div>
+      ${rest.length?`<dl>${rest.map(i=>`<div><dt>${esc(cols[i].h)}</dt><dd>${val(r[i],cols[i].t,q)}</dd></div>`).join("")}</dl>`:""}</article>`).join("")}</div>`;
+}
+ACT.hdbSortSel=(x,el)=>{const d=cur(),[i,dir]=String(el.value||"").split("|");S.ui.hdbSort=el.value?{k:d.k,i:+i,dir:+dir}:null;render(true);};
+
 /* ---------- the printed sheet ---------- */
 function groupsOf(d,v,on){
   const gi=d.group?v.idx(d.group):-1;
@@ -380,7 +394,7 @@ PAGES.hdb={name:"Database",icon:"grid",mod:"core",title:"Database",
     const head=`<thead><tr><th class="no">#</th>${v.vis.map(i=>{const c=cols[i],on=v.so&&v.so.i===i;
       return `<th class="${c.t==="num"||c.t==="pct"?"n":""}" aria-sort="${on?(v.so.dir===1?"ascending":"descending"):"none"}"><button type="button" data-act="hdbSort" data-i="${i}">${esc(c.h)}<i>${on?(v.so.dir===1?"▲":"▼"):"↕"}</i></button></th>`;}).join("")}</tr></thead>`;
     const body=v.rows.slice(0,SHOW).map((r,n)=>`<tr><td class="no">${n+1}</td>${v.vis.map(i=>cell(r[i],cols[i].t,q)).join("")}</tr>`).join("");
-    const tbl=v.rows.length?`<div class="hdb-tw"><table class="hdb-tb nostack">${head}<tbody>${body}</tbody></table></div>
+    const tbl=v.rows.length?`<div class="hdb-tw"><table class="hdb-tb nostack">${head}<tbody>${body}</tbody></table></div>${cardsOf(v,SHOW,q)}
       <div class="hdb-foot"><span>Showing ${Math.min(SHOW,v.rows.length)} of ${v.rows.length}</span>${v.rows.length>SHOW?`<button type="button" class="btn sm" data-act="hdbMore">Show ${Math.min(200,v.rows.length-SHOW)} more</button>`:""}<span class="sub">Print and downloads always include all ${v.rows.length}.</span></div>`
       :`<div class="hdb-empty"><b>No records match</b><span>${d.exam&&!ce?"No exam has marks yet.":"Try another class or search."}</span><button type="button" class="btn sm" data-act="hdbClear">Clear filters</button></div>`;
     const sum=v.sum.length?`<div class="hdb-sum">${v.sum.map(([l,x],i)=>`<div${i===0?' class="lead"':""}><b>${esc(String(x))}</b><span>${esc(l)}</span></div>`).join("")}</div>`:"";
