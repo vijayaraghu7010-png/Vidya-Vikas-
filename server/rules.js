@@ -213,7 +213,7 @@ const W={
   OTHER_WORKS:["principal","teacher"],OBSERVATIONS:["principal","teacher"],
   BUS_PAPERS:["accounts","principal","transport"],VOUCHERS:["accounts","principal"],MESS:["accounts","principal"],
   FEE_REMIND_LOG:["ci","accounts","principal"],MAIL_SETUP:["principal"],SEQ:["any"],
-  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],ADM_REQ:["front","principal","ci"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],CTESTS:["teacher","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal"],SBILLS:["pet","accounts","principal"]
+  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],ADM_REQ:["front","principal","ci"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],CTESTS:["teacher","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal","hr"],SBILLS:["pet","accounts","principal"]
 };
 const onlyAppends=ops=>ops.every(o=>o.o==="arradd"&&!(o.p||[]).length);
 const keyOf=el=>isObj(el)?el.v:el;
@@ -605,7 +605,13 @@ function guard(name,ctx){
       }
       return null;}
     case "SIGNS":{
-      const v=String(after.principal||"");if(v&&(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(v)||v.length>400000))return "The signature must be a PNG or JPEG picture under 300 KB.";
+      const IMG=x=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(x)&&x.length<=400000;
+      const v=String(after.principal||"");if(v&&!IMG(v))return "The signature must be a PNG or JPEG picture under 300 KB.";
+      /* v104: the HR office keeps the signatures printed on Database sheets in SIGNS.hdb; only the principal changes the principal's own */
+      if(!P&&(JSON.stringify(before.principal||"")!==JSON.stringify(after.principal||"")||JSON.stringify(before.at||"")!==JSON.stringify(after.at||"")||JSON.stringify(before.by||"")!==JSON.stringify(after.by||"")))return "Only the principal changes the principal's signature.";
+      const H=after.hdb;if(H!=null){if(typeof H!=="object"||Array.isArray(H))return "Bad signature list.";
+        for(const [k,x] of Object.entries(H)){if(!["prep","chk","prin"].includes(k))return "Unknown signature line.";if(!x||typeof x!=="object")return "Bad signature.";
+          if(x.img&&!IMG(String(x.img)))return "Each signature must be a PNG or JPEG picture under 300 KB.";if(String(x.name||"").length>60)return "A name under a signature is 60 letters at most.";}}
       return null;}
     case "TEAMS":{
       for(const c of changed(before,after)){if(!c.a)continue;const t=c.a;
