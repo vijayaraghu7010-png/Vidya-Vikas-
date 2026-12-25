@@ -126,7 +126,7 @@ if(PAGES.approvals){const v=PAGES.approvals.view;PAGES.approvals.view=function()
 /* ---------- Performance: the summary in plain words first ---------- */
 if(PAGES.pana){const v=PAGES.pana.view;PAGES.pana.view=function(){let h=v.apply(this,arguments);if(S.role!=="principal"&&S.role!=="director")return h;
   /* the rarely used filters fold away */
-  h=h.replace(/(<div class="pv-filt pv-af">)([\s\S]*?)(<div class="field"><label for="pa-b">[\s\S]*?<\/div>)([\s\S]*?)(<div class="field"><label for="pa-g">|<\/div>$)/,(m,a,b,c,d,e)=>`${a}<details class="sp-more"><summary>Year and exam</summary><div class="sp-more-in">${b}${d}</div></details>${c}${e}`);
+  h=h.replace(/(<div class="pv-filt pv-af">)([\s\S]*?)(<div class="field"><label for="pa-b">[\s\S]*?<\/div>)([\s\S]*?)(<div class="field"><label for="pa-g">|<\/div>(?=\s*<div class="pv-filt">)|<\/div>$)/,(m,a,b,c,d,e)=>`${a}<details class="sp-more"><summary>Year and exam</summary><div class="sp-more-in">${b}${d}</div></details>${c}${e}`);
   if((S.ui.paV||"all")!=="all")return h;
   const sum=window.vvPerfSummary?window.vvPerfSummary():null;if(!sum)return h;
   return h.replace(/<div class="pv-kpis">/,`<div class="sp-says">${sum}</div><div class="pv-kpis">`);};}

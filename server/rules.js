@@ -565,16 +565,16 @@ function guard(name,ctx){
         if(!c.a)return "Bills can't be deleted.";
         const a=c.a,b=c.b;
         if(!(+a.amount>0)||!MEM.ROUTES.some(r=>r.id===a.bus))return "A bill needs a vehicle and an amount.";
-        if(!b){if(!tokens.has("transport")&&!P)return "Bills are raised by the transport head.";if(a.status!=="pending")return "A new bill waits for the accountant.";if(a.dirOk)return "Only the director's decision sets this.";if(a.by!==uid)return "A bill must be in your own name.";continue;}
+        if(!b){if(!tokens.has("transport")&&!P)return "Bills are raised by the transport head.";if(!["pending","recorded"].includes(a.status))return "A new bill is recorded as spent.";if(a.dirOk)return "Only the director's decision sets this.";if(a.by!==uid)return "A bill must be in your own name.";const lb=billLinesBad(a);if(lb)return lb;continue;}
         if(b.status!=="pending")return "This bill is already "+b.status+".";
-        if(a.status==="pending"){if(b.by!==uid)return "You can change only your own bills.";
+        if(a.status==="pending"){if(b.by!==uid)return "You can change only your own bills.";{const lb=billLinesBad(a);if(lb)return lb;}
           if(!same(a.dirOk,b.dirOk))return "Only the director's decision sets this.";
           if(b.dirOk||billWithDirector(cur,b.id))return "This bill is with the director. It can't be changed now.";continue;}
         if(!tokens.has("accounts")&&!P)return "The accountant pays or rejects a bill.";
         if(!["paid","rejected"].includes(a.status))return "Pay or reject the bill.";
         if(!same(a.dirOk,b.dirOk))return "Only the director's decision sets this.";
         if(a.status==="paid"&&+a.amount>DIR_LIMITS.bill&&!b.dirOk)return "Bills over ₹"+DIR_LIMITS.bill.toLocaleString("en-IN")+" need the director's approval before paying.";
-        const keep=["id","date","bus","type","amount","note","file","by","at"];if(keep.some(k=>!same(a[k],b[k])))return "The bill itself can't be changed when deciding it.";
+        const keep=["id","date","bus","type","amount","note","file","by","at","lines","vendor","billNo","km","litres","mode"];if(keep.some(k=>!same(a[k],b[k])))return "The bill itself can't be changed when deciding it.";
       }
       return null;}
     case "FEE_PLAN":return "Fee changes go to the director. Use Fee structure → Send changes to the director.";
@@ -1182,6 +1182,8 @@ function dirGuard(name,{ops,before,after}){
   if(name==="AUDIT"||name==="MSG_LOG")return onlyAppends(ops)?null:"Logs can only be added to.";
   if(name==="SEQ"){Object.keys(before).forEach(k=>{if(!(after[k]>=before[k]))after[k]=before[k];});return null;}
   if(name==="DIR_TASKS")return dirTaskGuard(before,after);
+  /* v98: the director sends circulars of their own. Only new ones, marked as the director's; never edits or removes anyone's. */
+  if(name==="NOTICES"){for(const c of changed(before,after)){if(c.b)return "The director can only send new circulars.";if(!c.a||c.a.kind!=="director"||c.a.byRole!=="Director")return "A circular from the director's login must be marked as the director's.";}return null;}
   if(name!=="APPROVALS")return "The director's login reads records and decides approvals. It does not change records.";
   const strip=x=>{const o={...x};["status","result","doneBy","step","back","decidedAt","doneAt","remark","log"].forEach(k=>delete o[k]);return JSON.stringify(o);};
   for(const c of changed(before,after)){
@@ -1327,7 +1329,7 @@ function afterWrite({sess,before,MEM,now,changed:names}){
   if(names.includes("TBILLS")){
     const accs=MEM.OFFICE.filter(o=>o.okey==="accounts");
     changed(before.TBILLS||[],MEM.TBILLS||[]).forEach(c=>{const a=c.a;if(!a)return;
-      if(!c.b)accs.forEach(o=>mail(o.id,`Transport bill ${a.id}: ${a.type} ₹${(+a.amount).toLocaleString("en-IN")}`,`${actor} raised a ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}${a.note?" ("+a.note+")":""}. Open Transport accounts → Bill requests to pay or reject it.`));
+      if(!c.b&&a.status==="pending")accs.forEach(o=>mail(o.id,`Transport bill ${a.id}: ${a.type} ₹${(+a.amount).toLocaleString("en-IN")}`,`${actor} raised a ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}${a.note?" ("+a.note+")":""}. Open Transport accounts → Bill requests to pay or reject it.`));
       else if(c.b.status==="pending"&&a.status!=="pending"&&a.by)mail(a.by,`Bill ${a.id} ${a.status}`,`${actor} ${a.status==="paid"?"paid":"rejected"} your ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}.${a.reason?" Reason: "+a.reason:""}${a.voucher?" Voucher "+a.voucher+".":""}`);
     });
   }
@@ -1407,4 +1409,11 @@ function afterWrite({sess,before,MEM,now,changed:names}){
 }
 const ROLE_TITLE={principal:"the principal",accounts:"the accountant",hr:"HR",stores:"the stores head",front:"Reception",exam:"the exam coordinator",teacher:"the class in-charge"};
 
+/* v99: a bill written as item rows must add up to its amount */
+function billLinesBad(a){if(a.lines==null)return null;const L=a.lines;
+  if(!Array.isArray(L)||!L.length||L.length>30)return "A written bill needs 1 to 30 items.";
+  for(const l of L){if(!l||typeof l.item!=="string"||!l.item.trim()||l.item.length>80||!(+l.qty>0)||!(+l.rate>=0))return "Every item needs a name, quantity and rate.";}
+  const t=Math.round(L.reduce((s,l)=>s+(+l.qty)*(+l.rate),0));if(Math.abs(t-(+a.amount))>1)return "The bill total doesn't match its items.";
+  for(const k of ["vendor","billNo","note"])if(a[k]!=null&&(typeof a[k]!=="string"||a[k].length>160))return "The bill details are too long.";
+  return null;}
 module.exports={winForFamily,redact,guard,afterWrite,roleTokens,changed,needsDirector,DIR_LIMITS};

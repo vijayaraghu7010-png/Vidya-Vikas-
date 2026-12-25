@@ -319,6 +319,8 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   const KIND_T={visitor:"Visitor",vehicle:"Vehicle",bus:"School bus"};
   const monthName=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});};
   const ymOf=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0");};
+  /* v99: trips per school bus kept for the month (a trip = the bus went out through the gate), so the vehicle history survives the 30-day clean-up */
+  const busTrips=rows=>{const t={};rows.filter(x=>x.kind==="bus"&&x.route&&x.out).forEach(x=>{const o=t[x.route]||(t[x.route]={n:0,d:new Set()});o.n++;o.d.add(x.date);});return Object.fromEntries(Object.entries(t).map(([k,v])=>[k,{n:v.n,days:v.d.size}]));};
   async function gateArchive(now=Date.now()){
     const L=MEM.GATELOG||[];if(!MEM.GATE_REPORTS)return;const cur=ymOf(now),ch=new Set();
     const kept=new Set(await kv.one(["HKEYS",P+"gate"]));
@@ -328,7 +330,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       const rows=L.filter(x=>String(x.date).startsWith(m)).sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in));
       const made=new Date(now).toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
       await kv.one(["HSET",P+"gate",m,JSON.stringify({made,count:rows.length,rows})]);kept.add(m);
-      MEM.GATE_REPORTS=MEM.GATE_REPORTS.filter(r=>r.month!==m);MEM.GATE_REPORTS.push({month:m,name:monthName(m),count:rows.length,made,visitors:rows.filter(x=>x.kind==="visitor").length,vehicles:rows.filter(x=>x.kind==="vehicle").length,buses:rows.filter(x=>x.kind==="bus").length});
+      MEM.GATE_REPORTS=MEM.GATE_REPORTS.filter(r=>r.month!==m);MEM.GATE_REPORTS.push({month:m,name:monthName(m),count:rows.length,made,visitors:rows.filter(x=>x.kind==="visitor").length,vehicles:rows.filter(x=>x.kind==="vehicle").length,buses:rows.filter(x=>x.kind==="bus").length,trips:busTrips(rows)});
       MEM.GATE_REPORTS.sort((a,b)=>b.month.localeCompare(a.month));ch.add("GATE_REPORTS");
       const seq=MEM.SEQ;[...MEM.OFFICE.filter(o=>o.okey==="hr"),MEM.OFFICE.find(o=>o.okey==="principal")].filter(Boolean).forEach(o=>{seq.GEN=(seq.GEN||1)+1;
         MEM.EMAILS.unshift({id:"EM-"+seq.GEN,to:o.id,toName:o.n,addr:o.email||"",subject:"Gate register for "+monthName(m)+" is ready",body:`The gate register for ${monthName(m)} (${rows.length} entries) is ready. Open Gate registers in the ERP to download or print it.`,at:made,from:"ERP",status:mailReady()&&o.email?"Ready to send":"In outbox"});});

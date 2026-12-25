@@ -420,12 +420,18 @@ PAGES.pana={name:"Performance analytics",icon:"chart",mod:"core",title:"Student 
       const sid=all.some(x=>x.sid===S.ui.paSid)?S.ui.paSid:"";
       const finder=`<div class="pv-filt"><div class="field pv-q"><label for="pa-q">Find a student</label><input id="pa-q" type="search" value="${esc(S.ui.paQ||"")}" data-set="paQ" placeholder="Name or admission number" autocomplete="off"></div></div>
         ${q?(hits.length?`<div class="pv-chips">${hits.map(x=>`<button type="button" class="pv-chip${x.sid===sid?" on":""}" data-act="pvStu" data-id="${x.sid}">${esc(x.name)} · ${esc(x.cls)}</button>`).join("")}</div>`:`<p class="sub">No student matches.</p>`):""}`;
-      if(!sid)out=finder+note("Choose a student","Search by name or admission number, or open a student from the other views.","blue");
+      /* or pick a class and click a student (no need to know the name) */
+      const sc=[...new Set(all.map(x=>x.cls))].sort(byNum),pc=sc.includes(S.ui.paSC)?S.ui.paSC:(all.find(x=>x.sid===sid)||{}).cls||"";
+      const picker=q?"":`<div class="pv-filt"><div class="field"><label for="pa-sc">Or pick a class</label><select id="pa-sc" data-set="paSC">${opts([["","Choose a class"],...sc.map(c=>[c,"Class "+c])],pc)}</select></div></div>
+        ${pc?`<div class="pv-chips">${all.filter(x=>x.cls===pc).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<button type="button" class="pv-chip${x.sid===sid?" on":""}${x.pass?"":" bad"}" data-act="pvStu" data-id="${x.sid}">${esc(x.name)} · ${x.avg}%</button>`).join("")}</div>`:""}`;
+      const finder2=finder+picker;
+      if(!sid)out=finder2+note("Choose a student","Search by name, or pick a class and click a student. You can also open a student from the other views.","blue");
       else{const Ru=R.filter(r=>r.sid===sid),me2=all.find(x=>x.sid===sid),st=sById(sid)||{name:me2.name,cls:me2.cls},mates=all.filter(x=>x.cls===me2.cls).sort((a,b)=>b.avg-a.avg),rank=mates.findIndex(x=>x.sid===sid)+1;
         const bs=grp(Ru,r=>r.sub),ex=exOrder().filter(id=>Ru.some(r=>r.ex===id)),subs=[...bs.keys()].sort();
-        out=finder+`<div class="pv-stu"><div><h3>${esc(me2.name)}</h3><span class="sub">${esc(sid)} · ${esc(cl(me2.cls))}</span></div></div>
+        out=finder2+`<div class="pv-stu"><div><h3>${esc(me2.name)}</h3><span class="sub">${esc(sid)} · ${esc(cl(me2.cls))}</span></div></div>
           <div class="pv-kpis"><div><span>Average</span><b>${me2.avg}%</b></div><div><span>Rank in class</span><b>${rank} of ${mates.length}</b></div><div><span>Attendance</span><b>${st.att!=null?st.att+"%":"—"}</b></div><div class="${me2.pass?"":"bad"}"><span>Result</span><b>${me2.pass?"Passed all":"Needs support"}</b></div></div>
           <div class="pv-grid">${panel("Average by exam",VZ.line(trend(Ru),{label:"Trend",fmt:fmtP,min:0,max:100,kLabel:"Exam",vLabel:"Average"}))}
+          ${panel("Subjects by marks band",VZ.donut(bands(subs.map(s=>avg(bs.get(s).map(r=>r.pct)))),{label:"Subjects by band",center:subs.length,sub:"subjects"}))}
           ${panel("Subject averages",VZ.hbars(subs.map(s=>({k:s,v:avg(bs.get(s).map(r=>r.pct)),max:100,bad:avg(bs.get(s).map(r=>r.pct))<PASS})),{label:"Subjects",fmt:fmtP,max:100,kLabel:"Subject",vLabel:"Average"}))}
           ${panel("Marks in every exam (%)",table(["Exam",...subs],ex.map(id=>`<tr><td><b>${esc((EXAMS.find(e=>e.id===id)||{}).name||id)}</b></td>${subs.map(s=>{const r=Ru.find(x=>x.ex===id&&x.sub===s);return `<td class="num${r&&r.pct<PASS?" pv-bad":""}">${r?Math.round(r.pct)+"%":"—"}</td>`;}).join("")}</tr>`),420),"wide")}</div>`;}}
     return `<div class="pv-ana">${tabsH}${F}${out}</div>`;}};
