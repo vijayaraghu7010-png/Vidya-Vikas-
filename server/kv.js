@@ -43,7 +43,7 @@ function local(dir){
   const {DatabaseSync}=require("node:sqlite");
   fs.mkdirSync(dir,{recursive:true});
   const db=new DatabaseSync(path.join(dir,"kv.db"));
-  db.exec(`PRAGMA journal_mode=WAL;PRAGMA busy_timeout=3000;CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v TEXT NOT NULL,exp INTEGER)`);
+  db.exec(`PRAGMA journal_mode=WAL;PRAGMA busy_timeout=3000;PRAGMA synchronous=NORMAL;CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v TEXT NOT NULL,exp INTEGER)`);
   const Q={get:db.prepare("SELECT v,exp FROM kv WHERE k=?"),put:db.prepare("INSERT INTO kv(k,v,exp) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v,exp=excluded.exp"),
     del:db.prepare("DELETE FROM kv WHERE k=?"),keys:db.prepare("SELECT k FROM kv")};
   /* values: {t:"s",v:string} | {t:"h",v:{f:v}} | {t:"z",v:[[score,member],...]} */

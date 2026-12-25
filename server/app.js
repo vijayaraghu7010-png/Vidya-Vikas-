@@ -139,9 +139,11 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   /* ---------------- passwords and logins ---------------- */
   const DEFAULT_PW={director:"director123",principal:"principal123",teacher:"teacher123",office:"office123",parent:"parent123",student:"student123"};
   const hashPw=(pw,salt)=>crypto.scryptSync(String(pw),salt,32).toString("hex");
+  const PROD=!!process.env.VV_PROD; /* production: reject the built-in demo passwords (only real set passwords work) */
   function checkPw(uid,kind,pw){
     const row=D.PW.get(uid);
     if(row){const h=hashPw(pw,row.salt);return crypto.timingSafeEqual(Buffer.from(h,"hex"),Buffer.from(row.hash,"hex"));}
+    if(PROD)return false;
     const def=DEFAULT_PW[kind]||"";
     return pw.length===def.length&&crypto.timingSafeEqual(Buffer.from(pw),Buffer.from(def));
   }
@@ -426,7 +428,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       await D.sessPut(token,{uid:u.uid,role:u.role,okey:u.okey||null,parent,created:t,seen:t});
       const sess={token,uid:u.uid,role:u.role,okey:u.okey||null,parent};
       hist(sess,"login","Login","Logged in",null,ip);
-      json(res,200,{me:whoAmI(sess)},{"Set-Cookie":`vv_sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${IDLE/1000}${MULTI?"; Secure":""}`});
+      json(res,200,{me:whoAmI(sess)},{"Set-Cookie":`vv_sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${IDLE/1000}${(MULTI||process.env.VV_TLS_CERT)?"; Secure":""}`});
       return;
     }
     const sess=await sessionOf(req);

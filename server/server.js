@@ -32,19 +32,29 @@ function serveStatic(req,res,url){
     fs.createReadStream(file).pipe(res);
   });
 }
-const server=http.createServer((req,res)=>{
+const handler=(req,res)=>{
   const url=new URL(req.url,"http://localhost");
   if(url.pathname.startsWith("/api/"))app.handle(req,res);
   else if(req.method==="GET"||req.method==="HEAD")serveStatic(req,res,url);
   else{res.writeHead(405,SEC);res.end();}
-});
+};
+/* HTTPS when VV_TLS_KEY and VV_TLS_CERT point to PEM files; plain HTTP otherwise (see PRODUCTION.md). */
+const TLS_KEY=process.env.VV_TLS_KEY,TLS_CERT=process.env.VV_TLS_CERT,TLS=!!(TLS_KEY&&TLS_CERT),SCHEME=TLS?"https":"http";
+let server;
+if(TLS){
+  let key,cert;
+  try{key=fs.readFileSync(TLS_KEY);cert=fs.readFileSync(TLS_CERT);}
+  catch(e){console.error("\n*** TLS is enabled but the key or certificate could not be read: "+e.message+"\n    Check that VV_TLS_KEY and VV_TLS_CERT point to readable PEM files. ***\n");process.exit(1);}
+  server=require("node:https").createServer({key,cert},handler);
+}else server=http.createServer(handler);
 server.on("error",e=>{
   if(e.code==="EADDRINUSE"){console.log(`The ERP is already running on port ${PORT}. Open http://localhost:${PORT} in the browser.\nTo run a second copy, use another port: node server/server.js --port=8092`);process.exit(0);}
   throw e;
 });
 server.listen(PORT,LAN?"0.0.0.0":"127.0.0.1",()=>{
-  console.log(`Vidyaa Vikas ERP is running: http://localhost:${PORT}`);
-  if(LAN){Object.values(os.networkInterfaces()).flat().filter(i=>i&&i.family==="IPv4"&&!i.internal).forEach(i=>console.log(`  on this Wi-Fi: http://${i.address}:${PORT}`));}
+  console.log(`Vidyaa Vikas ERP is running: ${SCHEME}://localhost:${PORT}`);
+  if(TLS)console.log("TLS: on (certificate "+TLS_CERT+")");
+  if(LAN){Object.values(os.networkInterfaces()).flat().filter(i=>i&&i.family==="IPv4"&&!i.internal).forEach(i=>console.log(`  on this Wi-Fi: ${SCHEME}://${i.address}:${PORT}`));}
   console.log("Data: "+(require("./kv.js").kind==="upstash"?"the shared Upstash store":path.join(DATA,"kv.db")));
 });
 /* timed jobs (online, Vercel Cron and ordinary requests run them) */
