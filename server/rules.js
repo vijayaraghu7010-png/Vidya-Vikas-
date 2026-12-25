@@ -103,7 +103,7 @@ function redact(name,v,sess,MEM){
       case "WORK_HANDOVERS":case "OTHER_WORKS":case "OBSERVATIONS":case "EMAILS":case "BUS_PAPERS":return [];
       case "LEAVE_BAL":case "QP":case "QPAPERS":case "SUBS":case "ROSTER":case "STAFF_TODAY":case "LESSON_PLANS":case "PREV_PAPERS":return {};
       case "WORKERS":case "TBILLS":case "OLDDATA":case "GATELOG":case "GATE_REPORTS":case "SPORT_ITEMS":return [];
-      case "SIGNS":return v&&v.principal?{principal:v.principal}:{};/* the signature printed on signed circulars */
+      case "SIGNS":return v?{...(v.principal?{principal:v.principal}:{}),...(v.director?{director:v.director}:{})}:{};/* the signatures printed on signed circulars */
       case "SBILLS":return [];
       case "TEAMS":return v.filter(t=>(t.members||[]).some(kid)).map(t=>({...t,members:t.members.filter(kid)}));
       case "HSTL":{/* a family sees only its own children's room, roll call and outpasses */
@@ -213,7 +213,7 @@ const W={
   OTHER_WORKS:["principal","teacher"],OBSERVATIONS:["principal","teacher"],
   BUS_PAPERS:["accounts","principal","transport"],VOUCHERS:["accounts","principal"],MESS:["accounts","principal"],
   FEE_REMIND_LOG:["ci","accounts","principal"],MAIL_SETUP:["principal"],SEQ:["any"],
-  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],ADM_REQ:["front","principal","ci"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],CTESTS:["teacher","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal","hr"],SBILLS:["pet","accounts","principal"]
+  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],ADM_REQ:["front","principal","ci"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],CTESTS:["teacher","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal","hr","director"],SBILLS:["pet","accounts","principal"]
 };
 const onlyAppends=ops=>ops.every(o=>o.o==="arradd"&&!(o.p||[]).length);
 const keyOf=el=>isObj(el)?el.v:el;
@@ -608,9 +608,14 @@ function guard(name,ctx){
       const IMG=x=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(x)&&x.length<=400000;
       const v=String(after.principal||"");if(v&&!IMG(v))return "The signature must be a PNG or JPEG picture under 300 KB.";
       /* v104: the HR office keeps the signatures printed on Database sheets in SIGNS.hdb; only the principal changes the principal's own */
-      if(!P&&(JSON.stringify(before.principal||"")!==JSON.stringify(after.principal||"")||JSON.stringify(before.at||"")!==JSON.stringify(after.at||"")||JSON.stringify(before.by||"")!==JSON.stringify(after.by||"")))return "Only the principal changes the principal's signature.";
+      const diff=ks=>ks.some(k=>JSON.stringify(before[k]||"")!==JSON.stringify(after[k]||""));
+      if(!P&&diff(["principal","at","by"]))return "Only the principal changes the principal's signature.";
+      /* v105: the director's own signature, changed only by the director */
+      const dv=String(after.director||"");if(dv&&!IMG(dv))return "The signature must be a PNG or JPEG picture under 300 KB.";
+      if(!tokens.has("director")&&diff(["director","dAt","dBy"]))return "Only the director changes the director's signature.";
+      if(!tokens.has("hr")&&!P&&diff(["hdb"]))return "Only the HR office changes the signatures on Database sheets.";
       const H=after.hdb;if(H!=null){if(typeof H!=="object"||Array.isArray(H))return "Bad signature list.";
-        for(const [k,x] of Object.entries(H)){if(!["prep","chk","prin"].includes(k))return "Unknown signature line.";if(!x||typeof x!=="object")return "Bad signature.";
+        for(const [k,x] of Object.entries(H)){if(!["prep","chk"].includes(k))return "Unknown signature line.";if(!x||typeof x!=="object")return "Bad signature.";
           if(x.img&&!IMG(String(x.img)))return "Each signature must be a PNG or JPEG picture under 300 KB.";if(String(x.name||"").length>60)return "A name under a signature is 60 letters at most.";}}
       return null;}
     case "TEAMS":{
@@ -1192,6 +1197,10 @@ function dirGuard(name,{ops,before,after}){
   if(name==="DIR_TASKS")return dirTaskGuard(before,after);
   /* v98: the director sends circulars of their own. Only new ones, marked as the director's; never edits or removes anyone's. */
   if(name==="NOTICES"){for(const c of changed(before,after)){if(c.b)return "The director can only send new circulars.";if(!c.a||c.a.kind!=="director"||c.a.byRole!=="Director")return "A circular from the director's login must be marked as the director's.";}return null;}
+  /* v105: the director keeps their own signature (SIGNS.director, dAt, dBy) and nothing else in SIGNS */
+  if(name==="SIGNS"){const keys=new Set([...Object.keys(before||{}),...Object.keys(after||{})]);
+    for(const k of keys)if(!["director","dAt","dBy"].includes(k)&&JSON.stringify((before||{})[k])!==JSON.stringify((after||{})[k]))return "The director changes only their own signature.";
+    const v=String((after||{}).director||"");if(v&&(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(v)||v.length>400000))return "The signature must be a PNG or JPEG picture under 300 KB.";return null;}
   if(name!=="APPROVALS")return "The director's login reads records and decides approvals. It does not change records.";
   const strip=x=>{const o={...x};["status","result","doneBy","step","back","decidedAt","doneAt","remark","log"].forEach(k=>delete o[k]);return JSON.stringify(o);};
   for(const c of changed(before,after)){

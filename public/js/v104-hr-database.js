@@ -241,7 +241,10 @@ const cur=()=>{const D=live();let d=byKey(S.ui.hdbSet);if(!d||!D.includes(d)){d=
 
 /* ---------- signatures printed on the sheets (SIGNS.hdb, kept by the HR office) ---------- */
 const SIGL=[["prep","Prepared by"],["chk","Checked by"],["prin","Principal"]];
-const sigs=()=>{const X=G("SIGNS");return X&&typeof X==="object"?O(X.hdb):{};};
+/* the Principal line uses the principal's own saved signature (Principal → My signature); HR uploads only the other two */
+const OWN=k=>k==="prin";
+const sigs=()=>{const X=G("SIGNS");const h=X&&typeof X==="object"?{...O(X.hdb)}:{};const p=X&&typeof X.principal==="string"?X.principal:"";
+  h.prin={img:p,name:principalName()};return h;};
 const principalName=()=>{const p=A(G("OFFICE")).find(o=>o.okey==="principal");return p?p.n:"";};
 /* a photo or scan of a signature → ink only on a clear background, trimmed, at most 600 × 200 */
 function cleanSig(file){return new Promise((ok,no)=>{
@@ -264,8 +267,12 @@ function sigSave(k,patch){const X=G("SIGNS");if(!X||typeof X!=="object")return;X
   if(!X.hdb[k].img&&!X.hdb[k].name)delete X.hdb[k];if(typeof queueFlush==="function")queueFlush();}
 function sigBox(){
   const H=sigs();
-  return modalFrame("Signatures on printed lists",`<p class="sub">Add a picture of each signature (sign in dark ink on white paper, then take a photo or scan). The white background is removed. These print above the signature lines on every Database sheet.</p>
-    <div class="hdb-sigs">${SIGL.map(([k,l])=>{const x=O(H[k]),ph=k==="prep"?me():k==="prin"?principalName():"Name";
+  return modalFrame("Signatures on printed lists",`<p class="sub">Add a picture of the Prepared by and Checked by signatures (sign in dark ink on white paper, then take a photo or scan). The white background is removed. The Principal line uses the principal's own saved signature. All of them print above the signature lines on every Database sheet.</p>
+    <div class="hdb-sigs">${SIGL.map(([k,l])=>{const x=O(H[k]),ph=k==="prep"?me():"Name";
+      if(OWN(k))return `<div class="hdb-sgc"><div class="hdb-sgh"><b>${l}</b><small>From the principal</small></div>
+        <div class="hdb-sgp">${x.img?`<img src="${x.img}" alt="Principal's signature">`:`<span>No signature yet</span>`}</div>
+        <p class="sub hdb-sgn">${x.img?"This is the principal's own saved signature. The principal changes it in their portal (My profile → My signature).":"The principal has not saved a signature yet. They add it in their portal (My profile → My signature); it then prints here by itself."}</p>
+        ${x.name?`<div class="hdb-sgnm"><small>Name printed under it</small><b>${esc(x.name)}</b></div>`:""}</div>`;
       return `<div class="hdb-sgc"><div class="hdb-sgh"><b>${l}</b>${x.at?`<small>Added by ${esc(x.by||"")}</small>`:""}</div>
         <div class="hdb-sgp">${x.img?`<img src="${x.img}" alt="${esc(l)} signature">`:`<span>No signature yet</span>`}</div>
         <label class="hdb-sgf"><input type="file" accept="image/png,image/jpeg" data-chg="hdbSigFile" data-k="${k}"><span class="btn sm">${x.img?"Change picture":"Upload signature"}</span></label>
@@ -275,11 +282,11 @@ function sigBox(){
 }
 ACT.hdbSigs=x=>{if(!HRK())return;S.ui.hdbSigFrom=x&&x.from||"";openModal(sigBox,{wide:true});};
 ACT.hdbSigDone=()=>{if(S.ui.hdbSigFrom==="pv")openModal(preview,{wide:true});else closeModal();};
-ACT.hdbSigFile=async(x,el)=>{if(!HRK())return;const f=el.files&&el.files[0];if(!f)return;toast("Cleaning the signature…");
+ACT.hdbSigFile=async(x,el)=>{if(!HRK()||OWN(x.k))return;const f=el.files&&el.files[0];if(!f)return;toast("Cleaning the signature…");
   try{const url=await cleanSig(f);sigSave(x.k,{img:url});audit("Database: added the signature for "+(SIGL.find(s=>s[0]===x.k)||[,""])[1],"Staff only");toast("Signature saved");render(true);}
   catch(e){toast(e.message||"The picture could not be used");}};
-ACT.hdbSigName=(x,el)=>{if(!HRK())return;sigSave(x.k,{name:String(el.value||"").trim().slice(0,60)});render(true);};
-ACT.hdbSigDel=x=>{if(!HRK())return;const X=G("SIGNS");if(X&&X.hdb){delete X.hdb[x.k];if(typeof queueFlush==="function")queueFlush();}audit("Database: removed the signature for "+(SIGL.find(s=>s[0]===x.k)||[,""])[1],"Staff only");toast("Removed");render(true);};
+ACT.hdbSigName=(x,el)=>{if(!HRK()||OWN(x.k))return;sigSave(x.k,{name:String(el.value||"").trim().slice(0,60)});render(true);};
+ACT.hdbSigDel=x=>{if(!HRK()||OWN(x.k))return;const X=G("SIGNS");if(X&&X.hdb){delete X.hdb[x.k];if(typeof queueFlush==="function")queueFlush();}audit("Database: removed the signature for "+(SIGL.find(s=>s[0]===x.k)||[,""])[1],"Staff only");toast("Removed");render(true);};
 
 /* ---------- actions ---------- */
 ACT.hdbOpen=x=>{if(!byKey(x.k))return;S.ui.hdbSet=x.k;S.ui.hdbQ=x.q||"";S.ui.hdbFind="";S.ui.hdbShow=100;S.ui.hdbColsOpen=false;render(true);};

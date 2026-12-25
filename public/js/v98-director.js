@@ -132,7 +132,7 @@ function dateOfN(n){
   return s.replace(/,?\s*\d{1,2}:\d{2}$/,"");
 }
 const refOfN=n=>n.ref||("VV/"+({director:"DIR",principal:"PRN",class:"CLS",office:"OFF"}[kindOfN(n)])+"/"+String(n.id||"").replace(/^N-?/,""));
-const signOfN=n=>{if(!n.sign)return "";const s=typeof SIGNS!=="undefined"&&SIGNS.principal;const src=s?(typeof s==="string"?s:s.img||s.data||s.src||""):"";return src?`<img src="${esc(src)}" alt="Signature" class="cp-signimg">`:"";};
+const signOfN=n=>{if(!n.sign)return "";const s=typeof SIGNS!=="undefined"&&(kindOfN(n)==="director"?SIGNS.director:SIGNS.principal);const src=s?(typeof s==="string"?s:s.img||s.data||s.src||""):"";return src?`<img src="${esc(src)}" alt="Signature" class="cp-signimg">`:"";};
 const paras=t=>String(t||"").split(/\n{1,}/).map(x=>x.trim()).filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join("")||"<p>&nbsp;</p>";
 function paper(n,o={}){
   const s=SC(),tot=n.total||0,rd=typeof readCount==="function"?readCount(n):(n.read||0);
@@ -193,6 +193,8 @@ FORM.dcSend=d=>{
   const seq=NOTICES.filter(n=>n.kind==="director").length+1,at=new Date().toISOString();
   const n={id:"N-D"+Date.now().toString(36).toUpperCase(),title,body,tag:"Circular",aud,kind:"director",byRole:"Director",ch,date:"Today, "+now(),at,
     by:(S.user&&S.user.n)||"Director",read:0,total,ref:"VV/DIR/"+new Date().getFullYear()+"/"+String(seq).padStart(3,"0")};
+  /* v105: signed with the director's saved signature (Director → My signature), if there is one */
+  if(typeof SIGNS!=="undefined"&&SIGNS.director)n.sign={n:n.by,role:"Director",at};
   NOTICES.unshift(n);
   message(aud,title,ch.join(" + "),"notice");audit("Director sent circular to "+aud,"Open");
   S.ui.dcv="all";S.ui.dck="all";toast(`Sent to ${total} by ${ch.join(", ")}`);render(true);queueFlush();

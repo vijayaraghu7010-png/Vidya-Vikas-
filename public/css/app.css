@@ -5328,6 +5328,7 @@ html.dark .hdb-st.t-ok,[data-theme=dark] .hdb-st.t-ok{background:#1f3b22;color:#
 .hdb-sgf input{position:absolute;width:1px;height:1px;opacity:0}.hdb-sgf .btn{width:100%;justify-content:center;cursor:pointer}.hdb-sgf:focus-within .btn{outline:2px solid var(--accent,#4d5a2c);outline-offset:2px}
 .hdb-sgc .field{margin:0}.hdb-sgc .danger{color:#b8463a;align-self:flex-start}
 @media (max-width:760px){.hdb-sigs{grid-template-columns:1fr}}
+.hdb-sgn{margin:0;font-size:12.5px}.hdb-sgnm{display:flex;flex-direction:column;gap:2px}.hdb-sgnm small{font-size:12px;color:var(--muted)}.ds-del{margin-top:10px;color:#b8463a}
 .dbp-ft p{margin:14px 0 0;font-size:9px;color:#777;text-align:center}
 @media print{#ecPrint .dbp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#ecPrint .dbp-g.brk{break-before:page;page-break-before:always}}
 [data-theme=dark] .hdb-h1{background:linear-gradient(135deg,#34431d,#1a230f);color:#f4f7ea;box-shadow:0 0 0 1px rgba(255,255,255,.06) inset}

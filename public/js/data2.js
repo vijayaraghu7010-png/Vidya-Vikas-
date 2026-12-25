@@ -349,7 +349,7 @@ const SPORT_ITEMS=[["Football","Football",12,"Store room"],["Football goal net",
   .map(([name,sport,qty,place],i)=>({id:"SI-"+(i+1),name,sport,qty,damaged:0,place,issues:[]}));
 
 /* ---- v42 · the principal's digital signature (a cleaned PNG), printed on approved letters ---- */
-const SIGNS={principal:"",at:"",by:""};
+const SIGNS={principal:"",at:"",by:"",director:"",dAt:"",dBy:""};
 /* v43 · sports bills sent by the P.E.T to the accountant */
 const SBILLS=[];
 /* salary automation (v49): settings, advances recovered monthly, monthly deductions */
