@@ -103,12 +103,14 @@ function redact(name,v,sess,MEM){
       case "WORK_HANDOVERS":case "OTHER_WORKS":case "OBSERVATIONS":case "EMAILS":case "BUS_PAPERS":return [];
       case "LEAVE_BAL":case "QP":case "QPAPERS":case "SUBS":case "ROSTER":case "STAFF_TODAY":case "LESSON_PLANS":case "PREV_PAPERS":return {};
       case "WORKERS":case "TBILLS":case "OLDDATA":case "GATELOG":case "GATE_REPORTS":case "SPORT_ITEMS":return [];
-      case "SIGNS":return v&&v.principal?{principal:v.principal}:{};/* the signature printed on signed circulars */
+      case "SIGNS":return v?{...(v.principal?{principal:v.principal}:{}),...(v.director?{director:v.director}:{})}:{};/* the signatures printed on signed circulars */
       case "SBILLS":return [];
       case "TEAMS":return v.filter(t=>(t.members||[]).some(kid)).map(t=>({...t,members:t.members.filter(kid)}));
       case "HSTL":{/* a family sees only its own children's room, roll call and outpasses */
         const o={blocks:v.blocks,rooms:[],stay:{},roll:{},outpass:(v.outpass||[]).filter(x=>kid(x.sid)),seq:0,phone:v.phone};
         Object.keys(v.stay||{}).forEach(id=>{if(kid(id))o.stay[id]=v.stay[id];});
+        /* v102: only the rooms their own children stay in, so the page can name the block */
+        {const mine=new Set(Object.values(o.stay).map(x=>x&&x.room));o.rooms=(v.rooms||[]).filter(r=>mine.has(r.id));}
         Object.entries(v.roll||{}).forEach(([d,ss])=>{o.roll[d]={};Object.entries(ss||{}).forEach(([k,r])=>{const m={};Object.keys((r&&r.marks)||{}).forEach(id=>{if(kid(id))m[id]=r.marks[id];});o.roll[d][k]={at:r&&r.at,marks:m};});});
         return o;}
       case "SATT":case "SATT_MONTH":case "PAYRUNS":return {};
@@ -211,7 +213,7 @@ const W={
   OTHER_WORKS:["principal","teacher"],OBSERVATIONS:["principal","teacher"],
   BUS_PAPERS:["accounts","principal","transport"],VOUCHERS:["accounts","principal"],MESS:["accounts","principal"],
   FEE_REMIND_LOG:["ci","accounts","principal"],MAIL_SETUP:["principal"],SEQ:["any"],
-  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],ADM_REQ:["front","principal","ci"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],CTESTS:["teacher","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal"],SBILLS:["pet","accounts","principal"]
+  AUDIT:["append"],MSG_LOG:["append"],ACHIEVE:["pet","principal"],FEEDBACK:["ci","principal"],ASSESS:["ci","principal"],SECTIONS:["front","hr","principal"],ADM_REQ:["front","principal","ci"],PROMO:["principal","exam"],ALUMNI:["principal"],WINS:["pet","principal"],OD_FORMS:["pet","principal"],CTESTS:["teacher","principal"],TEAMS:["pet","principal"],SPORT_ITEMS:["pet","principal"],SIGNS:["principal","hr","director"],SBILLS:["pet","accounts","principal"]
 };
 const onlyAppends=ops=>ops.every(o=>o.o==="arradd"&&!(o.p||[]).length);
 const keyOf=el=>isObj(el)?el.v:el;
@@ -395,6 +397,21 @@ function adminGuard(name,{ops,before,after,MEM,next}){
         if(!/^[A-Z0-9]+-[A-Z]\|.+$/.test(k))return "Unknown class or subject.";
         /* v90: a teacher added in this same save counts (the admin adds a teacher with their classes) */
         if(!((next&&next.TEACHERS)||MEM.TEACHERS||[]).some(t=>t.id===v))return "Choose a teacher from the staff list.";}
+      return null;}
+    /* v109: moving students into a new section takes their mark off the old class's register for today; a new class gets an empty one.
+       The admin may only remove marks or add an empty register, never mark or change attendance. */
+    case "TODAY_REG":case "TODAY_REG_AN":{
+      const B=before||{},A=after||{};
+      for(const c of Object.keys(A)){const a=A[c]||{},b=B[c];
+        if(!b){if(Object.keys(a.marks||{}).length)return "Attendance is marked by the class teacher.";continue;}
+        for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(k!=="marks"&&JSON.stringify(a[k])!==JSON.stringify(b[k]))return "Attendance is marked by the class teacher.";
+        const am=a.marks||{},bm=b.marks||{};for(const id of Object.keys(am))if(JSON.stringify(am[id])!==JSON.stringify(bm[id]))return "Attendance is marked by the class teacher.";}
+      return null;}
+    /* v108: the admin keeps the director's and the principal's signatures (printed on their circulars); nothing else in SIGNS */
+    case "SIGNS":{
+      const ok=["principal","at","by","director","dAt","dBy"];
+      for(const k of new Set([...Object.keys(before||{}),...Object.keys(after||{})]))if(!ok.includes(k)&&JSON.stringify((before||{})[k])!==JSON.stringify((after||{})[k]))return "The admin changes only the director's and the principal's signatures.";
+      for(const k of ["principal","director"]){const v=String((after||{})[k]||"");if(v&&(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(v)||v.length>400000))return "The signature must be a PNG or JPEG picture under 300 KB.";}
       return null;}
     default:return "The admin login keeps student and staff records and boards. "+name.toLowerCase().replace(/_/g," ")+" is changed by the person in charge of it.";
   }
@@ -603,7 +620,18 @@ function guard(name,ctx){
       }
       return null;}
     case "SIGNS":{
-      const v=String(after.principal||"");if(v&&(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(v)||v.length>400000))return "The signature must be a PNG or JPEG picture under 300 KB.";
+      const IMG=x=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(x)&&x.length<=400000;
+      const v=String(after.principal||"");if(v&&!IMG(v))return "The signature must be a PNG or JPEG picture under 300 KB.";
+      /* v104: the HR office keeps the signatures printed on Database sheets in SIGNS.hdb; only the principal changes the principal's own */
+      const diff=ks=>ks.some(k=>JSON.stringify(before[k]||"")!==JSON.stringify(after[k]||""));
+      if(!P&&diff(["principal","at","by"]))return "Only the principal changes the principal's signature.";
+      /* v105: the director's own signature, changed only by the director */
+      const dv=String(after.director||"");if(dv&&!IMG(dv))return "The signature must be a PNG or JPEG picture under 300 KB.";
+      if(!tokens.has("director")&&diff(["director","dAt","dBy"]))return "Only the director changes the director's signature.";
+      if(!tokens.has("hr")&&!P&&diff(["hdb"]))return "Only the HR office changes the signatures on Database sheets.";
+      const H=after.hdb;if(H!=null){if(typeof H!=="object"||Array.isArray(H))return "Bad signature list.";
+        for(const [k,x] of Object.entries(H)){if(!["prep","chk"].includes(k))return "Unknown signature line.";if(!x||typeof x!=="object")return "Bad signature.";
+          if(x.img&&!IMG(String(x.img)))return "Each signature must be a PNG or JPEG picture under 300 KB.";if(String(x.name||"").length>60)return "A name under a signature is 60 letters at most.";}}
       return null;}
     case "TEAMS":{
       for(const c of changed(before,after)){if(!c.a)continue;const t=c.a;
@@ -809,6 +837,7 @@ function guard(name,ctx){
         if(!(Number.isInteger(max)&&max>=5&&max<=200))return "Maximum marks must be a whole number from 5 to 200.";
         if(pass!=null&&!(Number.isInteger(pass)&&pass>=0&&pass<=max))return "Pass marks must be between 0 and the maximum.";
         if(e.grades!=null&&!(Array.isArray(e.grades)&&e.grades.length<=14&&e.grades.every(g=>/^(UKG|LKG|\d{1,2})$/.test(String(g)))))return "Choose the classes for "+name+" again.";
+        if(e.board!=null&&!["CBSE","Matric"].includes(e.board))return "Choose the board for "+name+" again.";
         const b=bm.get(e.id);
         if(!b){if(!/^EX[A-Z0-9]{2,12}$/.test(e.id))return "The exam code is not right.";if(e.state!=="Scheduled")return "A new exam starts as Scheduled.";continue;}
         if(e.state!==b.state||e.deadline!==b.deadline)return "Opening or closing marks entry needs the principal's approval.";
@@ -1184,6 +1213,10 @@ function dirGuard(name,{ops,before,after}){
   if(name==="DIR_TASKS")return dirTaskGuard(before,after);
   /* v98: the director sends circulars of their own. Only new ones, marked as the director's; never edits or removes anyone's. */
   if(name==="NOTICES"){for(const c of changed(before,after)){if(c.b)return "The director can only send new circulars.";if(!c.a||c.a.kind!=="director"||c.a.byRole!=="Director")return "A circular from the director's login must be marked as the director's.";}return null;}
+  /* v105: the director keeps their own signature (SIGNS.director, dAt, dBy) and nothing else in SIGNS */
+  if(name==="SIGNS"){const keys=new Set([...Object.keys(before||{}),...Object.keys(after||{})]);
+    for(const k of keys)if(!["director","dAt","dBy"].includes(k)&&JSON.stringify((before||{})[k])!==JSON.stringify((after||{})[k]))return "The director changes only their own signature.";
+    const v=String((after||{}).director||"");if(v&&(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(v)||v.length>400000))return "The signature must be a PNG or JPEG picture under 300 KB.";return null;}
   if(name!=="APPROVALS")return "The director's login reads records and decides approvals. It does not change records.";
   const strip=x=>{const o={...x};["status","result","doneBy","step","back","decidedAt","doneAt","remark","log"].forEach(k=>delete o[k]);return JSON.stringify(o);};
   for(const c of changed(before,after)){
@@ -1330,7 +1363,7 @@ function afterWrite({sess,before,MEM,now,changed:names}){
     const accs=MEM.OFFICE.filter(o=>o.okey==="accounts");
     changed(before.TBILLS||[],MEM.TBILLS||[]).forEach(c=>{const a=c.a;if(!a)return;
       if(!c.b&&a.status==="pending")accs.forEach(o=>mail(o.id,`Transport bill ${a.id}: ${a.type} ₹${(+a.amount).toLocaleString("en-IN")}`,`${actor} raised a ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}${a.note?" ("+a.note+")":""}. Open Transport accounts → Bill requests to pay or reject it.`));
-      else if(c.b.status==="pending"&&a.status!=="pending"&&a.by)mail(a.by,`Bill ${a.id} ${a.status}`,`${actor} ${a.status==="paid"?"paid":"rejected"} your ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}.${a.reason?" Reason: "+a.reason:""}${a.voucher?" Voucher "+a.voucher+".":""}`);
+      else if(c.b&&c.b.status==="pending"&&a.status!=="pending"&&a.by)mail(a.by,`Bill ${a.id} ${a.status}`,`${actor} ${a.status==="paid"?"paid":"rejected"} your ${a.type.toLowerCase()} bill of ₹${(+a.amount).toLocaleString("en-IN")} for ${a.bus}.${a.reason?" Reason: "+a.reason:""}${a.voucher?" Voucher "+a.voucher+".":""}`);
     });
   }
   if(names.includes("SBILLS")){

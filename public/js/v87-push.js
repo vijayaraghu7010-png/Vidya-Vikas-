@@ -112,7 +112,8 @@ function banner(p){
   const txt=p==="ios"?"On iPhone, add the app to your home screen first, then turn on notifications."
     :p==="denied"?"Notifications are blocked for this site. Allow them in the browser's site settings."
     :"Get attendance, homework, results and circulars on this phone, even when the app is closed.";
-  const b=el(`<div id="vv-pn" class="vv-pn" role="region" aria-label="Notifications"><span class="vv-pn-i" aria-hidden="true">🔔</span><div><b>Turn on school notifications</b><small>${txt}</small></div>
+  /* a slim one-line banner; the longer note is kept only when there is a step to explain (iPhone, blocked) */
+  const b=el(`<div id="vv-pn" class="vv-pn${p==="default"?" slim":""}" role="region" aria-label="Notifications" title="${txt}"><div><b>${p==="default"?"Get school notifications":"Turn on school notifications"}</b>${p==="default"?"":`<small>${txt}</small>`}</div>
     ${p==="default"?`<button type="button" class="btn primary sm" id="vv-pn-on">Turn on</button>`:p==="ios"?`<button type="button" class="btn sm" id="vv-pn-how">How</button>`:""}<button type="button" class="x" aria-label="Later" id="vv-pn-x">×</button></div>`);
   document.body.appendChild(b);
   b.querySelector("#vv-pn-x").onclick=()=>{try{localStorage.setItem("vv-pn-later",new Date().toDateString());}catch(e){}b.remove();};

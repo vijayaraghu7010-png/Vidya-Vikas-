@@ -1,7 +1,7 @@
 /* v101 · Security portal, redesigned (School bus entry)
    A gate desk made for a guard on a phone: live clock, who is inside, one big IN / OUT button per bus,
    today's trips per bus and a live activity feed.
-   Saving is unchanged: the buttons call v37's geBusIn / geBusOut (GATELOG, real date). Each OUT is one trip. */
+   Saving is unchanged: the buttons call v37's geBusIn / geBusOut (GATELOG, real date). OUT starts a trip, the next IN completes it (one trip). */
 (function(){
 if(typeof PAGES==="undefined"||!PAGES.gbus)return;
 const G=()=>S.role==="office"&&S.okey==="gate";
@@ -21,7 +21,7 @@ const ARROW_IN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const ARROW_OUT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12h13M16 6l6 6-6 6M3 4v16"/></svg>';
 
 function busCard(r){
-  const e=busIn(r),day=todayOf(r).slice().sort((a,b)=>(mins(a.in)||0)-(mins(b.in)||0)),trips=day.filter(x=>x.out).length,last=day.filter(x=>x.out).pop();
+  const e=busIn(r),day=todayOf(r).slice().sort((a,b)=>(mins(a.in)||0)-(mins(b.in)||0)),trips=(window.vvTripList?window.vvTripList(r.id):[]).filter(t=>t.date===T()).length,last=day.filter(x=>x.out).pop();
   const crew=[["Driver",r.driver,r.phone],["Attendant",r.attendant,""]].filter(x=>x[1]);
   return `<article class="gx-bus ${e?"in":"out"}" id="gx-${esc(r.id)}">
     <header><span class="gx-plate">${esc(regOf(r))}</span><span class="gx-route">${esc(r.id)}</span></header>
@@ -37,7 +37,7 @@ function busCard(r){
 PAGES.gbus.title="Gate desk";PAGES.gbus.sub="";
 PAGES.gbus.view=function(){
   const f=["all","in","out"].includes(S.ui.gxF)?S.ui.gxF:"all",q=String(S.ui.gxQ||"").toLowerCase().trim();
-  const day=GATELOG.filter(x=>x.kind==="bus"&&x.date===T()),inside=ROUTES.filter(busIn),trips=day.filter(x=>x.out).length,notYet=ROUTES.filter(r=>!todayOf(r).length).length;
+  const day=GATELOG.filter(x=>x.kind==="bus"&&x.date===T()),inside=ROUTES.filter(busIn),trips=(window.vvTripList?window.vvTripList():[]).filter(t=>t.date===T()).length,notYet=ROUTES.filter(r=>!todayOf(r).length).length;
   const L=ROUTES.filter(r=>(f==="all"||(f==="in"?busIn(r):!busIn(r)))&&(!q||(regOf(r)+" "+r.bus+" "+r.id+" "+(r.driver||"")).toLowerCase().includes(q)))
     .sort((a,b)=>(busIn(b)?1:0)-(busIn(a)?1:0)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
   const feed=[];day.forEach(x=>{const r=ROUTES.find(y=>y.id===x.route)||{id:x.route};feed.push({t:mins(x.in),tt:x.in,k:"in",r,x,by:x.by});if(x.out)feed.push({t:mins(x.out),tt:x.out,k:"out",r,x,by:x.outBy||x.by});});
@@ -47,7 +47,7 @@ PAGES.gbus.view=function(){
     <section class="gx-hero">
       <div class="gx-hl"><small>${new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}${name?" · "+esc(name)+" on duty":""}</small>
         <div class="gx-clock" aria-live="off">${clock()}</div>
-        <p>Tap <b>IN</b> when a bus enters the gate and <b>OUT</b> when it leaves. Each OUT is one trip.</p></div>
+        <p>Tap <b>IN</b> when a bus enters the gate and <b>OUT</b> when it leaves. OUT starts a trip; IN when it comes back completes it.</p></div>
       <div class="gx-hr">
         <div class="gx-st in"><b>${inside.length}</b><span>Inside now</span></div>
         <div class="gx-st"><b>${ROUTES.length-inside.length}</b><span>Out on route</span></div>

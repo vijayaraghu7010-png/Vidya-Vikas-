@@ -158,7 +158,6 @@ ACT.sxMark=d=>{const [c,s]=d.k.split("|");if(!canEdit(c,s))return;const kind=d.k
   const y=SYLLABUS[d.k]||(SYLLABUS[d.k]={done:i.done,total:i.total});y.done=i.done;y.total=i.total;
   const f=kind+"Done";y[f]=y[f]||{};const L=new Set(y[f][n]||[]);if(d.all)i[kind][n].forEach((_,j)=>L.add(j));else{const j=+d.j;L.has(j)?L.delete(j):L.add(j);}
   y[f][n]=[...L].sort((a,b)=>a-b);const msg=maybeFinish(c,s,y,i,n);if(msg)toast(msg);save();};
-ACT.sxEx=d=>ACT.sxMark(Object.assign({},d,{kind:"ex"}));ACT.sxExAll=d=>ACT.sxMark(Object.assign({},d,{kind:"ex",all:"1"}));
 ACT.sxTick=(d,el)=>{const [c,s]=d.k.split("|");if(!canEdit(c,s))return;const i=sylInfo(c,s),n=+d.n,j=+d.j;
   const y=SYLLABUS[d.k]||(SYLLABUS[d.k]={done:i.done,total:i.total});
   /* store the count against this list, so an older count from a longer list isn't scaled again */

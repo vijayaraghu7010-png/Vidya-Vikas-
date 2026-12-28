@@ -35,7 +35,7 @@ const hello=()=>{const h=new Date().getHours();return h<12?"Good morning":h<17?"
 /* ---------- one fleet card (Vehicles and Today) ---------- */
 function fleetCard(r,o={}){
   const d=drvOf(r),a=attOf(r),k=kidsOf(r),seats=+r.seats||0,inC=inCampus(r),T=trips(r.id),tm=(T.byMonth[ym()]||{}).n||0;
-  const today=gateToday().filter(x=>x.route===r.id&&x.out).length,P=papersOf(r),bad=P.filter(p=>p.b==="exp").length,soon=P.filter(p=>p.b==="soon").length;
+  const today=(window.vvTripList?window.vvTripList(r.id):[]).filter(t=>t.date===DAY()).length,P=papersOf(r),bad=P.filter(p=>p.b==="exp").length,soon=P.filter(p=>p.b==="soon").length;
   const stops=r.stops||[];
   return `<article class="trx-bus${inC?" in":""}${bad?" alert":""}" data-act="vehHist" data-id="${esc(r.id)}" tabindex="0" aria-label="${esc(regOf(r))}, open complete history">
     <header><span class="trx-plate">${esc(regOf(r))}</span><span class="trx-state ${inC?"in":"out"}"><i></i>${inC?"In campus · "+esc(inC.in):"On route"}</span></header>
@@ -56,7 +56,7 @@ document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.tar
 /* ---------- Today ---------- */
 PAGES.trhome={name:"Today",icon:"home",mod:"core",title:"Today",sub:"",
   view(){
-    const g=gateToday(),outs=g.filter(x=>x.out).length,inNow=ROUTES.filter(inCampus).length,A=attToday();
+    const g=gateToday(),outs=(window.vvTripList?window.vvTripList():[]).filter(t=>t.date===DAY()).length,inNow=ROUTES.filter(inCampus).length,A=attToday();
     const bills=(typeof TBILLS!=="undefined"?TBILLS:[]).filter(b=>b.status!=="rejected");
     const mSpend=bills.filter(b=>String(b.date).slice(0,7)===ym()).reduce((s,b)=>s+(+b.amount||0),0);
     const kids=STUDENTS.filter(s=>s.route).length,seats=ROUTES.reduce((s,r)=>s+(+r.seats||0),0);
@@ -75,7 +75,7 @@ PAGES.trhome={name:"Today",icon:"home",mod:"core",title:"Today",sub:"",
       <section class="trx-hero">
         <div class="trx-hero-l"><small>${new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}</small>
           <h2>${hello()}${name?", "+esc(name):""}</h2>
-          <p>${inNow?`${inNow} bus${inNow>1?"es are":" is"} in campus, ${ROUTES.length-inNow} on route.`:`All ${ROUTES.length} buses are on route.`} ${outs?`${outs} trip${outs>1?"s":""} out of the gate today.`:"No trips out of the gate yet today."}</p>
+          <p>${inNow?`${inNow} bus${inNow>1?"es are":" is"} in campus, ${ROUTES.length-inNow} on route.`:`All ${ROUTES.length} buses are on route.`} ${outs?`${outs} trip${outs>1?"s":""} done today (out and back in).`:"No trips done yet today."}</p>
           <div class="trx-qa">${TR()?`<button class="trx-qbtn" data-act="trxGo" data-p="trexp" data-t="new">${svg("money")}Write a bill</button><button class="trx-qbtn" data-act="trxGo" data-p="trdrv">${svg("staff")}Mark attendance</button><button class="trx-qbtn" data-act="trVehNew">${svg("bus")}Add vehicle</button>`:""}</div></div>
         <div class="trx-hero-r">
           <div class="trx-hs"><b>${outs}</b><span>Trips today</span></div>

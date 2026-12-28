@@ -60,7 +60,7 @@ function reportCard(st,{edit}={}){
     <div class="rc-body">
       <div class="block"><h2 style="color:var(--purple)">Scholastic</h2>
         <div class="tablewrap"><table><thead><tr><th>Subject</th><th class="num">UT-1 /20</th><th class="num">Half-yr /80</th><th class="num">Total</th><th>Grade</th><th>Level</th></tr></thead><tbody>
-        ${subs.map(s=>{const t=term1(st,s);return `<tr><td><b>${s}</b></td><td class="num">${M.UT1[s]}</td><td class="num">${M.HY[s]}</td><td class="num"${t<33?' style="color:var(--red);font-weight:600"':""}>${t}</td><td>${grade(t)}</td><td class="sub">${level(t)}</td></tr>`;}).join("")}
+        ${subs.map(s=>{const t=term1(st,s);return `<tr><td><b>${s}</b></td><td class="num">${M.UT1&&M.UT1[s]!=null?M.UT1[s]:"—"}</td><td class="num">${M.HY&&M.HY[s]!=null?M.HY[s]:"—"}</td><td class="num"${t<33?' style="color:var(--red);font-weight:600"':""}>${t}</td><td>${grade(t)}</td><td class="sub">${level(t)}</td></tr>`;}).join("")}
         <tr><td><b>Overall</b></td><td></td><td></td><td class="num"><b>${p}%</b></td><td><b>${grade(p)}</b></td><td class="sub">${level(p)}</td></tr>
         </tbody></table></div>
         <p class="sub"><i>Attendance ${st.att}% · ${st.att<75?"below the 75% board rule":"meets the 75% board rule"}</i></p>

@@ -53,7 +53,6 @@ PAGES.addash={name:"Dashboard",icon:"home",mod:"core",title:"Admin",sub:()=>`${T
   }};
 ACT.adGo=d=>{try{Object.assign(S.ui,JSON.parse(d.u||"{}"));}catch(e){}go(d.p);};
 ACT.adGoSec=()=>go("adsec");ACT.adGoUp=()=>go("adup");ACT.adGoSys=()=>go("adsys");
-ACT.adImport=()=>{S.ui.adtab="import";go("adstu");};
 
 /* ---------- students ---------- */
 PAGES.adstu={name:"Students",icon:"cap",mod:"core",title:"Student records",sub:"Add students, correct their details, move them between classes, and import many at once.",
@@ -112,7 +111,6 @@ function readForm(d,s){
   if(!CLASSES.includes(out.cls))return "Choose a class";
   return out;
 }
-ACT.adEdit=d=>{const s=sById(d.id);if(!s)return;S.ui.adEditId=s.id;openModal(()=>modalFrame("Edit "+esc(s.name),stuForm(s,false),{sub:s.id+" · "+esc(s.cls)+" · roll "+s.roll}));};
 FORM.adEditSave=d=>{if(!ADM())return;const s=sById(S.ui.adEditId);if(!s)return;const v=readForm(d,s);if(typeof v==="string"){toast(v);return;}
   const roll=Math.max(1,parseInt(d.roll,10)||s.roll);
   if(STUDENTS.some(x=>x.id!==s.id&&x.cls===v.cls&&x.roll===roll)){toast(`${v.cls} already has roll ${roll}. Choose another roll number`);return;}
@@ -146,14 +144,6 @@ FORM.adAddSave=d=>{if(!ADM())return;const v=readForm(d,{});if(typeof v==="string
 
 
 /* ---------- classes and boards ---------- */
-function classesView(){
-  const rows=CLASSES.slice().sort(clsSort).map(c=>{const n=STUDENTS.filter(s=>s.cls===c).length,ct=TEACHERS.find(t=>t.ct===c);
-    return {c,n,ct,b:boardOf(c)};});
-  return note("Board of each class","Each section follows CBSE or the State Board. Changing it changes the subjects, report cards and reports for that class.","blue")+
-    mob(`<div class="ec-mlist">${rows.map(r=>`<div class="ec-mrow"><div><b>${r.c}</b><span>${r.n} students · ${r.ct?esc(r.ct.n):"no class teacher"}</span></div><select data-chg="adBoard" data-c="${r.c}" aria-label="Board of ${r.c}">${opts([["CBSE","CBSE"],["Matric","State Board"]],r.b)}</select></div>`).join("")}</div>`)+
-    desk(table(["Class","Students","Class teacher","Board"],rows.map(r=>`<tr><td><b>${r.c}</b></td><td class="num">${r.n}</td><td>${r.ct?esc(r.ct.n):'<span class="sub">none · the principal gives this duty</span>'}</td><td><select data-chg="adBoard" data-c="${r.c}" aria-label="Board of ${r.c}">${opts([["CBSE","CBSE"],["Matric","State Board"]],r.b)}</select></td></tr>`),560));
-}
-ACT.adBoard=(d,el)=>{if(!ADM())return;const was=BOARDS[d.c];if(was===el.value)return;BOARDS[d.c]=el.value;audit(`Changed the board of ${d.c} to ${el.value==="CBSE"?"CBSE":"State Board"}`,"Staff only");toast(d.c+" is now "+(el.value==="CBSE"?"CBSE":"State Board"));render(true);};
 
 /* ---------- import many students from a CSV file ---------- */
 const IMP={rows:null,err:[],name:""};
@@ -443,7 +433,6 @@ function pickModal(){
     {actions:`<button class="btn" data-act="closeModal">Close</button>`});
 }
 ACT.alChoose=d=>{const [c,s]=S.ui.alPk||[];closeModal();if(c)allotTo(c,s,d.id);};
-ACT.adAllot=(d,el)=>allotTo(d.c,d.s,el.value);
 ACT.alT=(d,el)=>{S.ui.alt=el.value;render(true);};
 /* change which subjects a teacher teaches, right here */
 ACT.alSubs=d=>{if(!ADM())return;const t=TEACHERS.find(x=>x.id===d.id);if(!t)return;S.ui.alSubT=t.id;S.ui.alSubSel=[...(t.subs||[])];openModal(subsModal);};
@@ -523,7 +512,7 @@ const accOf=k=>ACC.rows.find(a=>a.key===k);
 ACT.aaReset=d=>{const a=accOf(d.k);if(!a)return;openModal(()=>modalFrame("Reset the password?",`<p>A new password is made for <b>${esc(a.name)}</b> (${esc(a.uid)}${a.kind==="parent"?", parent login":a.kind==="student"?", student login":""}). Their old password stops working and they are signed out.</p>`,
   {actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="aaResetYes" data-k="${esc(a.key)}">Reset password</button>`}));};
 ACT.aaResetYes=async d=>{const a=accOf(d.k);if(!a)return;try{const r=await apiCall("POST","/api/admin/reset",{key:a.key});
-  openModal(()=>modalFrame("New password",`<p>Give this to <b>${esc(a.name)}</b>. It is shown only once.</p><div class="ad-pw mono">${esc(r.password)}</div><div class="rows"><div><span>Login</span><b>${esc(a.uid)}${a.kind==="parent"?" · Parent tab":a.kind==="student"?" · Student (Parent / Student tab)":""}</b></div></div><p class="sub">Ask them to change it after logging in.</p>`,{actions:`<button class="btn primary" data-act="closeModal">Done</button>`}));
+  openModal(()=>modalFrame("New password",`<p>Give this to <b>${esc(a.name)}</b>. It is shown only once.</p><div class="ad-pw mono">${esc(r.password)}</div><div class="rows"><div><span>Login</span><b>${esc(a.uid)}${a.kind==="parent"?" · Parent tab":a.kind==="student"?" · Student (Parent tab)":""}</b></div></div><p class="sub">Ask them to change it after logging in.</p>`,{actions:`<button class="btn primary" data-act="closeModal">Done</button>`}));
   accLoad(true);}catch(e){toast(e.message);}};
 ACT.aaLock=async d=>{const a=accOf(d.k);if(!a)return;try{await apiCall("POST","/api/admin/lock",{key:a.key,on:d.on==="1"});toast(d.on==="1"?a.name+" can't log in now":a.name+" can log in again");accLoad(true);}catch(e){toast(e.message);}};
 ACT.aaOut=async d=>{const a=accOf(d.k);if(!a)return;try{const r=await apiCall("POST","/api/admin/signout",{key:a.key});toast(`Signed out on ${r.n} device${r.n===1?"":"s"}`);accLoad(true);}catch(e){toast(e.message);}};

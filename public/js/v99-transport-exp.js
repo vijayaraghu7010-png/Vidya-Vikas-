@@ -3,7 +3,8 @@
      Write a bill (item rows, total worked out) or Attach a bill (photo / PDF). There is no accountant now, so a bill is recorded as spent.
      expense history with filters, and the overall spend with charts.
    Director, principal and transport head → tap any vehicle for its complete history:
-     trips = every time the bus goes OUT through the gate (security's gate log), days it ran, expenses, papers.
+     trips = the bus goes OUT through the gate and comes back IN (security's gate log): OUT starts a trip, the next IN completes it.
+     A bus out right now is "on a trip" and is counted when it comes back. Days it ran, expenses, papers.
    Gate entries older than 30 days are deleted by the server; it keeps each month's trips per bus in GATE_REPORTS[].trips. */
 (function(){
 if(typeof PAGES==="undefined"||typeof TBILLS==="undefined")return;
@@ -28,17 +29,26 @@ const kpis=list=>`<div class="pv-kpis">${list.map(([k,v,s,bad])=>`<div${bad?' cl
 const VZ_=()=>window.VZ;
 
 /* ---------------- trips from the gate log ---------------- */
+/* one gate row = the bus came IN (in) and later left (out). A trip = left (out of one row) → came back (in of the next row). */
+const tmin=s=>{const m=String(s||"").match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);if(!m)return 0;let h=+m[1];const ap=(m[3]||"").toLowerCase();if(ap==="pm"&&h<12)h+=12;if(ap==="am"&&h===12)h=0;return h*60+(+m[2]);};
+const busRows=id=>(typeof GATELOG!=="undefined"?GATELOG:[]).filter(x=>x.kind==="bus"&&x.route&&(!id||x.route===id)).slice()
+  .sort((a,b)=>String(a.route).localeCompare(String(b.route))||String(a.date).localeCompare(String(b.date))||tmin(a.in)-tmin(b.in));
+function tripList(id){const rows=busRows(id),out=[];
+  for(let i=1;i<rows.length;i++){const p=rows[i-1],c=rows[i];if(p.route===c.route&&p.out)out.push({route:c.route,date:c.date,outDate:p.date,out:p.out,outBy:p.outBy||"",in:c.in,by:c.by||"",kids:c.kids});}
+  return out;}
+function onTrip(id){const rows=busRows(id);const l=rows[rows.length-1];return l&&l.out?{route:id,date:l.date,out:l.out,outBy:l.outBy||""}:null;}
+window.vvTripList=tripList;window.vvOnTrip=onTrip;
 function tripsOf(id){
   const reps=(typeof GATE_REPORTS!=="undefined"?GATE_REPORTS:[]).filter(r=>r.trips&&r.trips[id]);
   const kept=new Set(reps.map(r=>r.month));
   const live=(typeof GATELOG!=="undefined"?GATELOG:[]).filter(x=>x.kind==="bus"&&x.route===id&&!kept.has(ym(x.date)));
-  const outs=live.filter(x=>x.out);
+  const outs=tripList(id).filter(t=>!kept.has(ym(t.date)));
   const byMonth={};reps.forEach(r=>{byMonth[r.month]={n:+r.trips[id].n||0,days:+r.trips[id].days||0};});
   const lm={};outs.forEach(x=>{const m=ym(x.date);(lm[m]=lm[m]||{n:0,d:new Set()}).n++;lm[m].d.add(x.date);});
   Object.entries(lm).forEach(([m,v])=>{byMonth[m]={n:v.n,days:v.d.size};});
   const total=Object.values(byMonth).reduce((s,v)=>s+v.n,0),days=Object.values(byMonth).reduce((s,v)=>s+v.days,0);
   const inNow=live.find(x=>!x.out);
-  return {total,days,byMonth,live:live.slice().sort((a,b)=>(b.date+b.in).localeCompare(a.date+a.in)),outs,inNow};
+  return {total,days,byMonth,live:live.slice().sort((a,b)=>(b.date+b.in).localeCompare(a.date+a.in)),outs,trips:outs,inNow,onTrip:onTrip(id)};
 }
 
 window.vvTrips=tripsOf;
@@ -57,13 +67,14 @@ function vehHistory(r){
   const bt=TYPES.map(k=>({k,v:sumA(ok.filter(b=>b.type===k))})).filter(x=>x.v>0);
   const papers=(typeof BUS_PAPERS!=="undefined"&&BUS_PAPERS.find(p=>p.id===r.id))||{};
   const pp=(l,d)=>{if(!d)return `<div><small>${l}</small><b>—</b></div>`;const n=typeof daysFrom==="function"?daysFrom(d):null;return `<div class="${n!=null&&n<0?"bad":n!=null&&n<=45?"warn":""}"><small>${l}</small><b>${esc(d)}</b>${n!=null?`<i>${n<0?-n+" days over":n+" days left"}</i>`:""}</div>`;};
-  const tripRows=T.live.slice(0,60).map(x=>`<tr><td class="nowrap">${dShort(x.date)}</td><td>${esc(x.in||"—")}</td><td>${x.out?esc(x.out):pill("In campus","ok")}</td><td class="num">${x.kids==null?"—":x.kids}</td><td class="sub">${esc(x.outBy||x.by||"")}</td></tr>`);
+  const tripRows=[...(T.onTrip?[`<tr><td class="nowrap">${dShort(T.onTrip.date)}</td><td>${esc(T.onTrip.out)}</td><td>${pill("On the trip now","warn")}</td><td class="sub">${esc(T.onTrip.outBy)}</td></tr>`]:[]),
+    ...T.trips.slice().reverse().slice(0,60).map(x=>`<tr><td class="nowrap">${dShort(x.date)}</td><td>${esc(x.out)}${x.outDate!==x.date?` <span class="sub">(${dShort(x.outDate)})</span>`:""}</td><td>${esc(x.in||"—")}</td><td class="sub">${esc([x.outBy,x.by].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(" · "))}</td></tr>`)];
   const past=Object.entries(T.byMonth).filter(([m])=>!T.outs.some(x=>ym(x.date)===m)).sort((a,b)=>b[0].localeCompare(a[0]));
   return `<div class="vhx">
     <header class="vh-head"><div class="vh-plate">${esc(regOf(r))}</div><div class="grow"><b>${esc(vName(r))}${r.type?" · "+esc(r.type):""}</b>
       <small>${esc(r.id)} · Driver ${esc(r.driver||"—")}${r.attendant?" · Attendant "+esc(r.attendant):""} · ${kids} students${r.seats?" / "+r.seats+" seats":""}</small></div>
       ${T.inNow?pill("In campus since "+T.inNow.in,"ok"):pill("Out on route","mute")}</header>
-    ${kpis([["Trips in all",T.total.toLocaleString("en-IN"),"each gate exit is one trip"],["Days it ran",T.days.toLocaleString("en-IN"),"days with a trip"],["This month",mT.n+" trips",mT.days+" days"],
+    ${kpis([["Trips in all",T.total.toLocaleString("en-IN"),"out of the gate and back in"],["Days it ran",T.days.toLocaleString("en-IN"),"days with a trip"],["This month",mT.n+" trips",mT.days+" days"],
       ["Spent in all",inr(sumA(ok)),ok.length+" bill"+(ok.length===1?"":"s")],["Spent this month",inr(spentM),""],["Cost per trip",T.total?inr(perTrip):"—","spend ÷ trips"]])}
     <div class="pv-grid">
       ${panel("Trips · last 30 days",V.bars(byDay,{label:"Trips each day",kLabel:"Day",vLabel:"Trips"}))}
@@ -73,8 +84,8 @@ function vehHistory(r){
     </div>
     <section class="vh-papers">${pp("FC (fitness)",papers.fc)}${pp("Insurance",papers.ins)}${pp("Road tax",papers.tax)}${pp("Permit",papers.permit)}</section>
     ${block("Expense history",bills.length?expTable(bills,{noBus:true}):`<p class="sub">No expenses written for this vehicle yet.</p>`,bills.length+" bills · "+inr(sumA(ok)))}
-    ${block("Gate trips",(tripRows.length?table(["Date","In","Out","Students on board","Security"],tripRows,620):`<p class="sub">No gate entries in the last 30 days. Security marks the bus in and out at the gate; each exit is one trip.</p>`)
-      +(past.length?`<div class="vh-past">${past.map(([m,v])=>`<span><b>${esc(mLabel(m))}</b>${v.n} trips · ${v.days} days</span>`).join("")}</div>`:""),T.live.length+" entries in the last 30 days")}
+    ${block("Gate trips",(tripRows.length?table(["Date","Left the gate (OUT)","Came back (IN)","Security"],tripRows,620):`<p class="sub">No trips in the last 30 days. Security taps OUT when the bus leaves and IN when it comes back: that is one trip.</p>`)
+      +(past.length?`<div class="vh-past">${past.map(([m,v])=>`<span><b>${esc(mLabel(m))}</b>${v.n} trips · ${v.days} days</span>`).join("")}</div>`:""),T.trips.length+" trips in the last 30 days")}
   </div>`;
 }
 ACT.vehHist=(d,el,e)=>{

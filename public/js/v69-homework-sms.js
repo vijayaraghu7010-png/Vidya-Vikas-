@@ -147,7 +147,6 @@ FORM.smAcc=d=>post("/api/admin/sms/account",{user:d.user,pass:d.pass,url:d.url},
 ACT.smFind=()=>post("/api/admin/sms/find");
 const P=id=>ST.phones.find(p=>p.id===id);
 ACT.smOn=(d,el)=>{const p=P(d.id);if(!p)return;if(el.checked&&ST.phones.filter(x=>x.on).length>=20){el.checked=false;toast("Use at most 20 phones");return;}p.on=el.checked;render(true);};
-ACT.smName=(d,el)=>{const p=P(d.id);if(p)p.name=el.value;};
 ACT.smNum=(d,el)=>{const p=P(d.id);if(p)p.num=el.value;};
 ACT.smNums=()=>{const L=[...document.querySelectorAll(".sm-nn")].map(el=>({n:el.value.trim(),label:(document.querySelector(`.sm-nl[data-i="${el.dataset.i}"]`)||{}).value||""})).filter(x=>x.n);
   const bad=L.find(x=>x.n.replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"").length!==10);if(bad){toast(bad.n+" is not a 10-digit mobile number");return;}

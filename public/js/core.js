@@ -166,7 +166,7 @@ function teacherMenu(u){
 const OFFICE_ROLES={
   front:{t:"Front office",menu:[["Front office",["admissions","approvals","students","certificates","gate"]]]},
   accounts:{t:"Accountant",menu:[["Accounts",["fees","transacc","mess","approvals","reports"]]]},
-  exam:{t:"Exam work",menu:[["Exam work",["ecdash","ectt","echall","ecresults","eccirc","ecset"]]]},
+  exam:{t:"Exam work",menu:[["Exam work",["ecdash","ectt","echall","ecinvig","ecresults","eccirc","ecset"]]]},
   hr:{t:"HR / office admin",menu:[["HR",["staff","reports"]]]},
   librarian:{t:"Librarian",menu:[["Library",["library"]]]},
   transport:{t:"Transport head",menu:[["Transport",["transport"]]]},
@@ -344,7 +344,7 @@ function render(keep){
   if(isDirector())document.querySelectorAll("#root .pad [data-act],#overlay [data-act]").forEach(el=>{if(!READ_ACTS.has(el.dataset.act))el.remove();});
   const nv2=$(".rail .nav"),rl2=$(".rail");if(nv2)nv2.scrollTop=navTop;if(rl2)rl2.scrollTop=railTop;
   $("#overlay").innerHTML=overlayHTML();
-  if(isDirector())document.querySelectorAll("#root .pad form[data-form],#overlay form[data-form],#root .pad [data-chg],#overlay [data-chg]").forEach(el=>{if(el.tagName==="FORM"){if(!DIR_FORMS.has(el.dataset.form))el.remove();}else if(!el.closest("form[data-form]")||!DIR_FORMS.has(el.closest("form[data-form]").dataset.form))el.disabled=true;});
+  if(isDirector())document.querySelectorAll("#root .pad form[data-form],#overlay form[data-form],#root .pad [data-chg],#overlay [data-chg]").forEach(el=>{if(el.tagName==="FORM"){if(!DIR_FORMS.has(el.dataset.form))el.remove();}else if(el.dataset.chg&&READ_ACTS.has(el.dataset.chg))return;else if(!el.closest("form[data-form]")||!DIR_FORMS.has(el.closest("form[data-form]").dataset.form))el.disabled=true;});
   stackTables();
   const w2=$("#work");if(w2)w2.scrollTop=top;
   const o2=$(".modal,.drawer");if(o2)o2.scrollTop=otop;
@@ -391,7 +391,13 @@ document.addEventListener("keydown",e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;
-  if(el.dataset.set!=null&&el.type!=="search"&&el.type!=="text"){S.ui[el.dataset.set]=el.type==="checkbox"?el.checked:el.value;render(true);return;}
+  if(el.dataset.set!=null&&el.type!=="search"&&el.type!=="text"){S.ui[el.dataset.set]=el.type==="checkbox"?el.checked:el.value;
+    /* a dropdown inside a form redraws the page: keep what was already typed in that form */
+    const f=el.closest("form[data-form]"),name=f&&f.dataset.form,keep={};
+    if(f)[...f.elements].forEach(x=>{if(x.name&&x!==el&&x.type!=="file"&&x.type!=="hidden"&&x.type!=="checkbox"&&x.type!=="radio"&&x.tagName!=="SELECT"&&x.value)keep[x.name]=x.value;});
+    render(true);
+    if(name){const g=document.querySelector(`form[data-form="${name}"]`);if(g)Object.entries(keep).forEach(([k,v])=>{const x=g.elements[k];if(x&&x.tagName&&!x.value)x.value=v;});}
+    return;}
   if(el.dataset.chg){const f=ACT[el.dataset.chg];if(f){if(isDirector()&&!READ_ACTS.has(el.dataset.chg))return;f(el.dataset,el,e);queueFlush();}}
 });
 document.addEventListener("input",e=>{

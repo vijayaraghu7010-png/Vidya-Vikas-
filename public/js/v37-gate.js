@@ -91,26 +91,7 @@ ACT.geBusOut=d=>{if(!G())return;const r=ROUTES.find(x=>x.id===d.id),e=r&&busIn(r
 /* ================= the log: security, principal and director ================= */
 const COLS=[["date","Date"],["kind","Type"],["name","Visitor"],["count","People"],["meet","To meet"],["vno","Vehicle no."],["vtype","Vehicle type"],["driver","Driver"],["phone","Phone"],["purpose","Purpose"],["kids","Students on bus"],["in","In"],["out","Out"],["by","Entered by"],["outBy","Out by"]];
 const KT={visitor:"Visitor",vehicle:"Vehicle",bus:"School bus"};
-const csvOf=items=>items.map(x=>COLS.map(([k])=>k==="kind"?KT[x.kind]||x.kind:k==="date"?nice(x.date):x[k]==null?"":x[k]));
 const mName=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});};
-PAGES.glog={name:"Log",icon:"clip",mod:"core",title:"Gate log",sub:"Every visitor, vehicle and school bus written at the gate. Download any day or the whole month.",
-  view(){
-    const days=[...new Set(GATELOG.map(x=>x.date))].sort().reverse();const day=days.includes(S.ui.glD)?S.ui.glD:(days[0]||T());
-    const k=["all","visitor","vehicle","bus"].includes(tab("glK","all"))?tab("glK","all"):"all";
-    const items=GATELOG.filter(x=>x.date===day&&(k==="all"||x.kind===k)).slice().sort((a,b)=>b.in.localeCompare(a.in));
-    const ym=day.slice(0,7),monthN=GATELOG.filter(x=>x.date.startsWith(ym)).length;
-    const row=x=>`<tr><td>${pill(KT[x.kind],x.kind==="bus"?"info":x.kind==="vehicle"?"warn":"mute")}</td><td class="ge-who">${x.kind==="visitor"?`<b>${esc(x.name)}</b>${x.count>1?` <small>+${x.count-1}</small>`:""}<small>${esc(x.phone||"")}${x.meet?" · to meet "+esc(x.meet):""}</small>`:`<b class="mono">${esc(x.vno)}</b><small>${esc(x.vtype||"")}${x.driver?" · "+esc(x.driver):""}${x.kids!=null&&x.kids!==""?" · "+x.kids+" students":""}</small>`}</td><td class="wrap">${esc(x.purpose||"—")}</td><td class="nowrap">${esc(x.in)}</td><td class="nowrap">${x.out?esc(x.out):pill("Inside","acc")}</td><td>${esc(x.by||"")}</td></tr>`;
-    const reps=(typeof GATE_REPORTS!=="undefined"?GATE_REPORTS:[]);
-    return page(`<div class="ad-bar">${selectUI("glD","Day",(days.length?days:[T()]).map(x=>[x,nice(x)+(x===T()?" (today)":"")]),day)}${selectUI("glK","Show",[["all","Everything"],["visitor","Visitors"],["vehicle","Vehicles"],["bus","School buses"]],"all")}
-        <div class="row ad-btns"><button class="btn" data-act="glCsv" data-d="${day}" data-k="${k}">Download this day</button><button class="btn primary" data-act="glMonth" data-m="${ym}">Download ${esc(mName(ym))} (${monthN})</button></div></div>
-      <div class="grid g4">${stat("Visitors",GATELOG.filter(x=>x.date===day&&x.kind==="visitor").length,inside("visitor").length+" inside now")}${stat("Vehicles",GATELOG.filter(x=>x.date===day&&x.kind==="vehicle").length,inside("vehicle").length+" inside now")}${stat("School bus trips",GATELOG.filter(x=>x.date===day&&x.kind==="bus").length,inside("bus").length+" in campus now")}${stat("Kept here",days.length+" day"+(days.length===1?"":"s"),"the last 30 days")}</div>
-      ${items.length?`<div class="tablewrap">${table(["Type","Who / vehicle","Purpose","In","Out","Written by"],items.map(row),760)}</div>`:card(`<div class="empty">Nothing written down for ${nice(day)}.</div>`)}
-      ${reps.length?block("Monthly registers sent to HR",regList(reps,false)):""}
-      ${note("Kept for 30 days","At the start of each month the whole of the last month's register is saved and sent to HR to print. Entries older than 30 days are then deleted from here automatically. Download a day or a month any time.","blue")}`);
-  }};
-ACT.glCsv=d=>{const items=GATELOG.filter(x=>x.date===d.d&&(d.k==="all"||x.kind===d.k)).sort((a,b)=>a.in.localeCompare(b.in));
-  if(!items.length){toast("Nothing to download for this day");return;}csvDownload("gate-log-"+d.d+".csv",COLS.map(c=>c[1]),csvOf(items));};
-ACT.glMonth=d=>{location.href="/api/gate-report/current?m="+encodeURIComponent(d.m);};
 
 /* the monthly registers: list with download and print */
 function regList(reps,big){

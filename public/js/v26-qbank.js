@@ -128,17 +128,6 @@ function prevView(){
         <td><button class="btn sm" data-act="qbOpen" data-id="${p.id}">View</button>${(p.by===me().id&&!p.demo)?` <button class="btn sm" data-act="qbDel" data-id="${p.id}">Remove</button>`:""}</td></tr>`),640)
       :note("No previous papers yet","Upload the last 3 to 5 years' papers. The more papers, the better the generated paper.","amber")}`;
 }
-function anaView(){
-  const k=curKey(),x=ctxOf(k),A=analyse(x.b,x.g,x.s,x.i.chapters);
-  if(!A.n)return pairSelect(k)+note("Nothing to analyse yet","Upload previous papers in the “Previous papers” tab first.","amber");
-  const rows=[...A.ch].sort((a,b)=>b.marks-a.marks),max=Math.max(1,...rows.map(r=>r.avg));
-  const top=rows.filter(r=>r.marks).slice(0,3).map(r=>r.t);
-  return pairSelect(k)+`<div class="grid g3">${stat("Papers analysed",A.n,A.ps.map(p=>p.year).join(", "))}${stat("Questions",A.ps.reduce((a,p)=>a+p.qs.length,0),"about "+Math.round(A.totalMarks/A.n)+" marks a paper")}${stat("Repeated questions",A.reps.length,"asked in more than one year",{tone:A.reps.length?"amber":undefined})}</div>
-    ${top.length?note("Most asked",esc(top.join(" · "))+(A.none.qs?` <span class="sub">· ${A.none.qs} questions not matched to a chapter</span>`:""),"green"):""}
-    <div class="grid split">${block("Marks per chapter · average in a paper",card(`<div class="qb-bars">${rows.map(r=>`<div class="qb-bar"><span class="qb-l">${r.i+1}. ${esc(r.t)}</span><span class="qb-m"><i style="width:${Math.round(r.avg/max*100)}%"></i></span><b>${r.avg?Math.round(r.avg*10)/10:"—"}</b><small>${r.seen}/${A.n} papers</small></div>`).join("")}</div>`))}
-      ${block("Pattern of marks",card(table(["Question type","#Total","#Per paper"],A.byM.map(m=>`<tr><td>${esc(m.k)}</td><td class="num">${m.cnt}</td><td class="num">${Math.round(m.cnt/A.n*10)/10}</td></tr>`))))}</div>
-    ${block("Questions asked again",A.reps.length?card(`<div class="list">${A.reps.map(g=>`<div><span class="dot"></span><div class="grow"><b>${esc(g[0].q)}</b><div class="sub">${g.map(q=>q.year).join(", ")} · ${q0(g[0],x.i)} · ${g[0].marks} mark${g[0].marks>1?"s":""}</div></div>${pill("×"+g.length,"warn")}</div>`).join("")}</div>`):`<p class="sub">No question was repeated in the papers uploaded.</p>`)}`;
-}
 const q0=(q,i)=>q.ch>=0&&i.chapters[q.ch]?"Ch "+(q.ch+1)+" "+esc(i.chapters[q.ch]):"chapter not set";
 
 /* ---------- upload: review before saving ---------- */

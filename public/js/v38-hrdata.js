@@ -64,27 +64,6 @@ const names=D=>Object.fromEntries([...D.TEACHERS,...D.OFFICE,...(D.WORKERS||[])]
 const sNames=D=>Object.fromEntries(D.STUDENTS.map(s=>[s.id,s]));
 const stamp=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 
-PAGES.hdata={name:"All data",icon:"clip",mod:"core",title:"All data",sub:"Download any part of the school's records, or everything at once as one Excel file.",
-  view(){
-    if(!HR())return page(note("HR only","This page is for HR and the principal.","red"));
-    const n=S.ui.hdN||{};
-    return page(`<div class="card hd-all"><div><b>Everything in one Excel file</b><div class="sub">${SET.length} sheets: students, staff, attendance, marks, hostel, gate, timetable and more</div></div>
-        <button class="btn primary" data-act="hdAll"${S.ui.hdBusy?" disabled":""}>${S.ui.hdBusy?"Preparing…":"Download everything"}</button></div>
-      <div class="hd-grid">${SET.map(([k,t,d])=>`<div class="card hd-item"><div class="grow"><b>${esc(t)}</b><small>${esc(d)}</small>${n[k]!=null?`<small class="hd-n">${n[k]} rows</small>`:""}</div><button class="btn sm" data-act="hdOne" data-k="${k}">Download</button></div>`).join("")}</div>
-      ${note("What is in the files","The files open in Excel or Google Sheets. They hold the full records of the school, so keep them safe and don't share them outside the office. Salary data (pay lists and staff pay), passwords, logins, and confidential health and counselling notes are never included. Every download is written in History.","amber")}`);
-  }};
-ACT.hdOne=async d=>{const it=SET.find(x=>x[0]===d.k);if(!it)return;toast("Preparing "+it[1]+"…");
-  try{const D=await getData(it[1]);const {cols,rows}=it[3](D);S.ui.hdN=Object.assign({},S.ui.hdN,{[it[0]]:rows.length});
-    csvDownload(it[0]+"-"+stamp()+".csv",cols,rows);toast(it[1]+": "+rows.length+" rows downloaded");render(true);}
-  catch(e){toast(e.message);}};
-ACT.hdAll=async()=>{if(S.ui.hdBusy)return;S.ui.hdBusy=true;render(true);
-  try{const D=await getData("everything");if(!window.XLSX)await loadScript("vendor/xlsx.full.min.js");
-    const wb=XLSX.utils.book_new(),cnt={};
-    SET.forEach(([k,t,,fn])=>{let r;try{r=fn(D);}catch(e){r={cols:["Could not prepare"],rows:[[e.message]]};}cnt[k]=r.rows.length;
-      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([r.cols,...r.rows]),t.slice(0,31));});
-    XLSX.writeFile(wb,"vidyaa-vikas-all-data-"+stamp()+".xlsx");S.ui.hdN=cnt;toast("Everything downloaded · "+SET.length+" sheets");}
-  catch(e){toast(e.message||"Could not prepare the file");}
-  S.ui.hdBusy=false;render(true);};
 
 /* v59: the HR Records page reuses these tables */
 window.vvHrSet=SET;window.vvHrGet=getData;

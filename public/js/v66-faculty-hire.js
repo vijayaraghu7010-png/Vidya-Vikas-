@@ -79,7 +79,6 @@ ACT.hfLater=()=>{if(isD()){forDir().forEach(a=>SEEN.add(a.id));closeModal();retu
   const a=APPROVALS.find(x=>x.id===S.ui.hfCur);
   if(a&&isA()&&!a.later){a.later={at:new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}),by:String((S.user&&S.user.id)||"admin")};toast("Kept in Later · open it from the dashboard when ready");}
   forAdm().forEach(x=>SEEN.add(x.id));closeModal();render(true);};
-ACT.hfUnlater=d=>{const a=APPROVALS.find(x=>x.id===d.id);if(a&&isA()){delete a.later;S.ui.hfCur=a.id;S.ui.hfDone=null;openModal(admPop,{wide:true});}};
 ACT.hfOpenOne=d=>{S.ui.hfCur=d.id;S.ui.hfDone=null;openModal(admPop,{wide:true});};
 /* the director's login allows only listed actions */
 ["hfGo","hfYes","hfNo","hfLater","hfOpenDir"].forEach(a=>{if(typeof READ_ACTS!=="undefined")READ_ACTS.add(a);});

@@ -15,6 +15,7 @@ const {sapply}=require(path.join(PUB,"js","store.js"));
 const {redact,guard,afterWrite,roleTokens,changed,needsDirector,winForFamily}=require("./rules.js");
 const {sendMail,okAddr}=require("./mail.js");
 const grammar=require("./grammar.js");
+const TA_CACHE=new Map();/* v107: circular text → Tamil, kept while the server runs */
 const kv=require("./kv.js");
 const PAYX=require("../public/js/payroll.js");
 
@@ -356,7 +357,11 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   const monthName=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});};
   const ymOf=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0");};
   /* v99: trips per school bus kept for the month (a trip = the bus went out through the gate), so the vehicle history survives the 30-day clean-up */
-  const busTrips=rows=>{const t={};rows.filter(x=>x.kind==="bus"&&x.route&&x.out).forEach(x=>{const o=t[x.route]||(t[x.route]={n:0,d:new Set()});o.n++;o.d.add(x.date);});return Object.fromEntries(Object.entries(t).map(([k,v])=>[k,{n:v.n,days:v.d.size}]));};
+  /* a trip = the bus leaves (OUT of one gate row) and comes back (IN of its next row); it counts on the day it came back */
+  const tmin=s=>{const m=String(s||"").match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);if(!m)return 0;let h=+m[1];const ap=(m[3]||"").toLowerCase();if(ap==="pm"&&h<12)h+=12;if(ap==="am"&&h===12)h=0;return h*60+(+m[2]);};
+  const busTrips=rows=>{const t={},B=rows.filter(x=>x.kind==="bus"&&x.route).slice().sort((a,b)=>String(a.route).localeCompare(String(b.route))||String(a.date).localeCompare(String(b.date))||tmin(a.in)-tmin(b.in));
+    for(let i=1;i<B.length;i++){const p=B[i-1],c=B[i];if(p.route!==c.route||!p.out)continue;const o=t[c.route]||(t[c.route]={n:0,d:new Set()});o.n++;o.d.add(c.date);}
+    return Object.fromEntries(Object.entries(t).map(([k,v])=>[k,{n:v.n,days:v.d.size}]));};
   async function gateArchive(now=Date.now()){
     const L=MEM.GATELOG||[];if(!MEM.GATE_REPORTS)return;const cur=ymOf(now),ch=new Set();
     const kept=new Set(await kv.one(["HKEYS",P+"gate"]));
@@ -366,7 +371,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       const rows=L.filter(x=>String(x.date).startsWith(m)).sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in));
       const made=new Date(now).toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
       await kv.one(["HSET",P+"gate",m,JSON.stringify({made,count:rows.length,rows})]);kept.add(m);
-      MEM.GATE_REPORTS=MEM.GATE_REPORTS.filter(r=>r.month!==m);MEM.GATE_REPORTS.push({month:m,name:monthName(m),count:rows.length,made,visitors:rows.filter(x=>x.kind==="visitor").length,vehicles:rows.filter(x=>x.kind==="vehicle").length,buses:rows.filter(x=>x.kind==="bus").length,trips:busTrips(rows)});
+      MEM.GATE_REPORTS=MEM.GATE_REPORTS.filter(r=>r.month!==m);MEM.GATE_REPORTS.push({month:m,name:monthName(m),count:rows.length,made,visitors:rows.filter(x=>x.kind==="visitor").length,vehicles:rows.filter(x=>x.kind==="vehicle").length,buses:Object.values(busTrips(rows)).reduce((a,v)=>a+v.n,0),trips:busTrips(rows)});
       MEM.GATE_REPORTS.sort((a,b)=>b.month.localeCompare(a.month));ch.add("GATE_REPORTS");
       const seq=MEM.SEQ;[...MEM.OFFICE.filter(o=>o.okey==="hr"),MEM.OFFICE.find(o=>o.okey==="principal")].filter(Boolean).forEach(o=>{seq.GEN=(seq.GEN||1)+1;
         MEM.EMAILS.unshift({id:"EM-"+seq.GEN,to:o.id,toName:o.n,addr:o.email||"",subject:"Gate register for "+monthName(m)+" is ready",body:`The gate register for ${monthName(m)} (${rows.length} entries) is ready. Open Gate registers in the ERP to download or print it.`,at:made,from:"ERP",status:mailReady()&&o.email?"Ready to send":"In outbox"});});
@@ -745,7 +750,8 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
           /* what notifications may need to compare (the server's own extra changes included) */
           const pushBefore={};push.WATCH.forEach(n=>{if(n in MEM)pushBefore[n]=JSON.parse(JSON.stringify(MEM[n]));});
           names.forEach(n=>{MEM[n]=next[n];});
-          extra=afterWrite({sess,tokens,before,MEM,now:nowText,changed:names})||[];
+          /* notifications must never lose the save itself */
+          try{extra=afterWrite({sess,tokens,before,MEM,now:nowText,changed:names})||[];}catch(e){console.error("afterWrite:",e);extra=[];}
           const all=[...new Set([...names,...extra])];
           if(await D.commit(all)==null){
             /* another server copy saved some of these first: read them again and check the save again */
@@ -806,6 +812,17 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       json(res,200,await grammar.correct(String(b.text||"")));return;
     }
     /* Tamil version of a feedback note, made once and kept with the note */
+    /* v107: Tamil for the parent portal's circulars. Only text of circulars this login can see; translations are remembered. */
+    if(route==="POST /api/tamil"){
+      const b=await body(req,16384);
+      if(!(sess.role==="student"&&sess.parent)){json(res,403,{error:"Only for the parent portal."});return;}
+      const seen=new Set();(redact("NOTICES",MEM.NOTICES||[],sess,MEM)||[]).forEach(n=>{[n.title,n.body,...String(n.body||"").split(/\n+/)].forEach(t=>{t=String(t||"").trim();if(t)seen.add(t);});});
+      const want=[...new Set((Array.isArray(b.texts)?b.texts:[]).map(t=>String(t||"").trim()).filter(t=>t&&seen.has(t)))].slice(0,12);
+      const out={};
+      for(const t of want){if(TA_CACHE.has(t)){out[t]=TA_CACHE.get(t);continue;}
+        const ta=await grammar.toTamil(t).catch(()=>"");if(ta){if(TA_CACHE.size>3000)TA_CACHE.clear();TA_CACHE.set(t,ta);out[t]=ta;}}
+      json(res,200,{ta:out});return;
+    }
     if(route==="POST /api/feedback/tamil"){
       const b=await body(req,4096),id=String(b.id||"");
       const seen=redact("FEEDBACK",MEM.FEEDBACK||[],sess,MEM).some(e=>e.id===id);

@@ -58,11 +58,6 @@ function dashAssembly(){
     <p class="sub" style="margin-top:10px">Weekly rota: ${Object.entries(ASSEMBLY_ROTA).map(([d,x])=>d===TODAY.day?`<b>${d} ${x}</b>`:`${d} ${x}`).join(" · ")}</p>
     <p class="sub">View only. The class teacher plans the assembly and chooses the students.</p>`),"view only");
 }
-ACT.asmClass=(d,el)=>{ASSEMBLY.cls=el.value;ASSEMBLY.done=false;audit("Changed today's assembly to "+el.value,"Staff only");toast("Assembly given to "+cl(el.value));render(true);};
-ACT.asmSwap=(d,el)=>{const c=ASSEMBLY.cls;(ASSEMBLY.overrides[c]=ASSEMBLY.overrides[c]||{})[d.i]=el.value;toast(ASSEMBLY_ROLES[d.i]+": "+sname(el.value));render(true);};
-ACT.asmDone=()=>{ASSEMBLY.done=true;audit("Assembly held by "+ASSEMBLY.cls,"Open");toast("Assembly marked as held");render(true);};
-ACT.asmSend=()=>{const ct=STAFF.find(x=>x.ct===ASSEMBLY.cls);message(ct?ct.n:"Class teacher, "+cl(ASSEMBLY.cls),"Assembly list for "+cl(ASSEMBLY.cls)+" sent","App","assembly");toast("List sent to "+(ct?ct.n:"the class teacher"));};
-ACT.asmPrint=()=>openModal(()=>modalFrame("Assembly · "+cl(ASSEMBLY.cls),`<p class="sub">${TODAY.long} · ${ASSEMBLY.time} · ${ASSEMBLY.place} · theme: ${esc(ASSEMBLY.theme)}</p>`+table(["Role","Student","Roll"],assemblyList(ASSEMBLY.cls).map(([r,id])=>{const s=sById(id);return `<tr><td>${r}</td><td>${s?esc(s.name):"—"}</td><td>${s?s.roll:""}</td></tr>`;})),{actions:`<button class="btn primary" data-act="print">Print or save as PDF</button>`}));
 
 /* ---------- events ---------- */
 function dashEvents(){

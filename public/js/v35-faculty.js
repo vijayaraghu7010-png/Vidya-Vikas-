@@ -14,7 +14,6 @@ const save=()=>{render(true);if(typeof queueFlush==="function")queueFlush();};
 const nrm=x=>String(x==null?"":x).toLowerCase().replace(/[._:#()\/]+/g," ").replace(/\s+/g," ").trim();
 const STATE="Matric",boardName=b=>b==="CBSE"?"CBSE":"State Board";
 const gradeOf=c=>String(c).split("-")[0];
-const isoNice=iso=>{const d=new Date(iso+"T00:00:00");return isNaN(d)?iso:d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"});};
 const SUBN=s=>s==="Games"?"Games (P.E.)":s;
 
 /* ================= librarian and nurse/counsellor portals removed =================
@@ -52,78 +51,16 @@ if(PAGES.tleave){const v=PAGES.tleave.view;PAGES.tleave.name="Leave";PAGES.tleav
   PAGES.tleave.view=function(){return v.call(this).replace(/<section class="block"><h2>Payslip<\/h2>[\s\S]*?<\/section>/,"").replace(/<section class="block"><h2>How it works<\/h2>[\s\S]*?<\/section>/,"");};}
 
 /* ================= today's periods of a teacher ================= */
-function periodsOf(tid,day){
-  const own=teacherSlots(tid)[day]||{},out=[];
-  const today=day===TODAY.day;
-  PIDS.forEach(p=>{
-    const x=own[p];
-    if(x){const sub=today&&typeof SUBS!=="undefined"&&SUBS[x.cls+"|"+p];if(!sub||sub===tid)out.push({p,cls:x.cls,sub:x.sub});}
-    if(today&&typeof SUBS!=="undefined")CLASSES.forEach(c=>{if(SUBS[c+"|"+p]===tid&&!(x&&x.cls===c)){const g=GRID[c][day][p];if(g)out.push({p,cls:c,sub:g.sub,cover:true});}});
-  });
-  return out;
-}
 const keyOf=(tid,day,p)=>tid+"|"+DAY_DATE[day]+"|"+p;
 const DONE={taught:["Taught","ok"],partly:["Partly taught","warn"],not:["Not taught","bad"]};
-const updated=r=>r&&DONE[r.status];
 const sylOf=(c,s)=>{try{return SUBJECTS[c].includes(s)?sylInfo(c,s):null;}catch(e){return null;}};
 
 /* ================= teacher: day update ================= */
-PAGES.tdayupd={name:"Day update",icon:"check",mod:"teaching",title:"Day update",sub:"After each period, say which lesson you took. The principal sees it the same day.",
-  view(){
-    const id=me().id,days=DAYS.slice(0,DAYS.indexOf(TODAY.day)+1),day=days.includes(S.ui.duD)?S.ui.duD:TODAY.day;
-    const list=periodsOf(id,day),done=list.filter(x=>updated(LESSON_PLANS[keyOf(id,day,x.p)])).length;
-    const daySel=`<div class="seg ad-seg du-days">${days.slice(-6).map(d=>`<button class="segbtn${d===day?" on":""}" data-ui="duD:${d}" aria-pressed="${d===day}">${d===TODAY.day?"Today":d} <small>${isoNice(DAY_DATE[d]).replace(/^\w+,?\s*/,"")}</small></button>`).join("")}</div>`;
-    if(!list.length)return page(daySel+card(`<div class="empty">No class periods on ${day===TODAY.day?"today":isoNice(DAY_DATE[day])}.</div>`));
-    const rows=list.map(x=>{const r=LESSON_PLANS[keyOf(id,day,x.p)]||{},i=sylOf(x.cls,x.sub),k=keyOf(id,day,x.p);
-      const ch=r.ch!=null?r.ch:(i?Math.min(i.done,i.total-1):0);
-      const chSel=i?`<select data-chg="duCh" data-k="${k}" aria-label="Chapter">${i.chapters.map((t,n)=>`<option value="${n}"${n===ch?" selected":""}>${n+1}. ${esc(t)}${n<i.done?" ✓":""}</option>`).join("")}</select>`:"";
-      const st=r.status;
-      return `<div class="card du-row${updated(r)?" ok":""}" id="du-${x.p}">
-        <div class="du-head"><span class="du-p">${x.p}</span><div class="grow"><b>${esc(SUBN(x.sub))} · ${cl(x.cls)}</b><small>${esc(PTIME[x.p]||"")}${x.cover?" · covering":""}</small></div>${updated(r)?pill(DONE[st][0],DONE[st][1]):pill("Not updated","mute")}</div>
-        ${i?`<div class="field"><label>Chapter</label>${chSel}</div>`:""}
-        <div class="field"><label for="du-t-${x.p}">${i?"Topic taken today":"What was done"}</label><input id="du-t-${x.p}" data-chg="duTopic" data-k="${k}" value="${esc(r.topic||"")}" placeholder="${i?"e.g. Exercise 3.2, sums 1 to 6":"e.g. Football practice"}" maxlength="160"></div>
-        <div class="du-st">${Object.entries(DONE).map(([v,[l]])=>`<button type="button" class="segbtn${st===v?" on":""}" data-act="duSet" data-k="${k}" data-v="${v}" aria-pressed="${st===v}">${l}</button>`).join("")}
-          ${i?`<label class="du-fin"><input type="checkbox" data-chg="duFin" data-k="${k}"${r.finish?" checked":""}> Chapter finished</label>`:""}</div>
-      </div>`;});
-    S.ui.duCtx={id,day,list};
-    return page(daySel+`<p class="du-sum"><b>${done} of ${list.length}</b> periods updated${day===TODAY.day?" today":" on "+isoNice(DAY_DATE[day])}. Choose the chapter, write the topic, and tap how it went. It is saved at once.</p>
-      <div class="du-list">${rows.join("")}</div>`);
-  }};
 function rec(k){const {id,day,list}=S.ui.duCtx||{};const p=k.split("|")[2],x=(list||[]).find(y=>y.p===p);if(!x)return null;
   let r=LESSON_PLANS[k];if(!r){const i=sylOf(x.cls,x.sub);r=LESSON_PLANS[k]={by:id,date:DAY_DATE[day],day,p,cls:x.cls,sub:x.sub,ch:i?Math.min(i.done,i.total-1):0,chName:i?i.chapters[Math.min(i.done,i.total-1)]||"":"",topic:"",status:"",finish:false,note:""};}
   r.cls=x.cls;r.sub=x.sub;r.at=TODAY.short+" "+now();r.upd=true;return r;}
-function moveSyllabus(r){const i=sylOf(r.cls,r.sub);if(!i)return;const k=r.cls+"|"+r.sub,y=SYLLABUS[k]||(SYLLABUS[k]={done:0,total:i.total});
-  if(r.finish&&r.status!=="not"&&r.ch+1>i.done){y.dates=(y.dates||[]).slice(0,i.total);for(let n=i.done;n<=r.ch;n++)y.dates[n]=y.dates[n]||isoNice(r.date).replace(/^\w+,?\s*/,"");y.done=r.ch+1;y.total=i.total;}}
-ACT.duCh=(d,el)=>{const r=rec(d.k);if(!r)return;const i=sylOf(r.cls,r.sub);r.ch=+el.value;r.chName=i?i.chapters[r.ch]||"":"";moveSyllabus(r);save();};
-ACT.duTopic=(d,el)=>{const r=rec(d.k);if(!r)return;r.topic=String(el.value||"").trim().slice(0,160);if(!r.status)r.status="taught";save();};
-ACT.duSet=d=>{const r=rec(d.k);if(!r)return;r.status=d.v;if(d.v==="not")r.finish=false;moveSyllabus(r);
-  audit(`Day update: ${r.cls} ${r.sub} period ${r.p} · ${DONE[d.v][0]}${r.chName?" · "+r.chName:""}`,"Staff only");save();};
-ACT.duFin=(d,el)=>{const r=rec(d.k);if(!r)return;r.finish=el.checked;if(!r.status)r.status="taught";moveSyllabus(r);if(el.checked)toast("Syllabus moved on: "+(r.chName||"chapter")+" finished");save();};
 
 /* ================= principal and director: lessons taken ================= */
-PAGES.plessons={name:"Lessons taken",icon:"book",mod:"teaching",title:"Lessons taken",sub:"What each teacher taught in every period, from their day update.",
-  view(){
-    const days=DAYS.slice(0,DAYS.indexOf(TODAY.day)+1),day=days.includes(S.ui.plD)?S.ui.plD:TODAY.day,iso=DAY_DATE[day];
-    const by=tab("plBy","class"),cf=tab("plC","all");
-    const all=[];CLASSES.forEach(c=>PIDS.forEach(p=>{const g=GRID[c][day]&&GRID[c][day][p];if(!g||!g.sub||g.sub==="Break")return;
-      const t=(day===TODAY.day&&typeof SUBS!=="undefined"&&SUBS[c+"|"+p])||g.t;if(!t)return;
-      const r=LESSON_PLANS[t+"|"+iso+"|"+p];all.push({c,p,sub:g.sub,t,r:updated(r)?r:null});}));
-    const rows=all.filter(x=>cf==="all"||x.c===cf);
-    const upd=rows.filter(x=>x.r),miss=rows.filter(x=>!x.r);
-    const teachersMiss=[...new Set(miss.map(x=>x.t))];
-    const daySel=`<div class="seg ad-seg du-days">${days.slice(-6).map(d=>`<button class="segbtn${d===day?" on":""}" data-ui="plD:${d}" aria-pressed="${d===day}">${d===TODAY.day?"Today":d} <small>${isoNice(DAY_DATE[d]).replace(/^\w+,?\s*/,"")}</small></button>`).join("")}</div>`;
-    const filt=`<div class="row">${selectUI("plC","Class",[["all","All classes"],...CLASSES.map(x=>[x,cl(x)])],"all")}${selectUI("plBy","Show by",[["class","Class"],["teacher","Teacher"]],"class")}</div>`;
-    const line=x=>x.r?`<b>${esc(x.r.chName?(x.r.ch+1)+". "+x.r.chName:"")}</b>${x.r.topic?`<div class="sub">${esc(x.r.topic)}</div>`:""}`:`<span class="sub">No update yet</span>`;
-    const st=x=>x.r?pill(DONE[x.r.status][0],DONE[x.r.status][1])+(x.r.finish?" "+pill("Chapter finished","info"):""):pill("Not updated","mute");
-    const groups=by==="teacher"?[...new Set(rows.map(x=>x.t))].sort((a,b)=>tname(a).localeCompare(tname(b))).map(t=>[tname(t),rows.filter(x=>x.t===t)]):[...new Set(rows.map(x=>x.c))].map(c=>[cl(c),rows.filter(x=>x.c===c)]);
-    const shown=groups.slice(0,+(S.ui.plLim||12));
-    return page(daySel+filt+`<div class="grid g3">${stat("Periods",rows.length,isoNice(iso))}${stat("Updated",upd.length,rows.length?Math.round(upd.length/rows.length*100)+"% of periods":"",{tone:upd.length===rows.length?"green":""})}${stat("Not updated",miss.length,teachersMiss.length+" teacher"+(teachersMiss.length===1?"":"s"),{tone:miss.length?"amber":"green"})}</div>
-      ${shown.map(([h,l])=>block(esc(h),mob(`<div class="ec-mlist">${l.map(x=>`<div class="ec-mrow"><div><b>${x.p} · ${esc(SUBN(x.sub))}${by==="teacher"?" · "+cl(x.c):" · "+esc(tname(x.t))}</b><span>${x.r?esc((x.r.chName?(x.r.ch+1)+". "+x.r.chName:"")+(x.r.topic?" — "+x.r.topic:"")):"No update yet"}</span></div>${st(x)}</div>`).join("")}</div>`)+
-        desk(table(["Period",by==="teacher"?"Class":"Teacher","Subject","Lesson taken","Status"],l.map(x=>`<tr><td class="num">${x.p}</td><td>${by==="teacher"?cl(x.c):esc(tname(x.t))}</td><td>${esc(SUBN(x.sub))}</td><td class="wrap">${line(x)}</td><td>${st(x)}</td></tr>`),760)))).join("")}
-      ${groups.length>shown.length?`<button class="btn" data-act="plMore">Show more</button>`:""}
-      ${note("Where this comes from","Each teacher fills Day update after their periods: the chapter, the topic, and whether it was taught. A finished chapter also moves the Syllabus tracker on.","blue")}`);
-  }};
-ACT.plMore=()=>{S.ui.plLim=(+(S.ui.plLim||12))+12;render(true);};
 
 /* ================= attendance: FN register fills the AN register ================= */
 {const sub=ACT.submitReg;ACT.submitReg=function(d){

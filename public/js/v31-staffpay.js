@@ -82,7 +82,6 @@ function guessType(desig,dept,subs){
   return "";
 }
 const TYPE_OPTS=()=>[["","Choose…"],["teacher","Faculty (teacher)"],...Object.entries(OFFICE_ROLES).filter(([k])=>!["admin"].includes(k)).map(([k,v])=>["office:"+k,"Office · "+v.t]),...Object.entries(KIND_T).map(([k,v])=>["worker:"+k,"Support · "+v])];
-const typeLabel=t=>(TYPE_OPTS().find(x=>x[0]===t)||["","—"])[1];
 const yes=v=>{const t=nrm(v);if(!t)return null;if(/^(no|n|nil|na|0|false)$/.test(t))return false;return true;};
 function payFrom(r){
   let con=n0(r.con);
@@ -393,18 +392,6 @@ ACT.spPrint=d=>{const ym=d.ym,R=runOf(ym),rows=R&&R.status!=="draft"?R.rows:buil
   openModal(()=>modalFrame(esc(SCHOOL.name)+" · staff pay list",`<p class="sub">Salary for the month of ${monName(ym)} · ${daysIn(ym)} days · ${rows.length} staff</p><div class="sp-print">${payTable(rows)}</div>`,{actions:`<button class="btn primary" data-act="print">Print or save as PDF</button>`}),{wide:true});};
 
 /* ---------- accountant ---------- */
-PAGES.accsal={name:"Salary",icon:"money",mod:"core",title:"Salary",sub:"Pay lists sent by the admin. Add advances and deductions, then release the salary slips to the staff.",
-  view(){
-    const list=Object.keys(PAYRUNS).sort().reverse(),wait=list.filter(k=>PAYRUNS[k].status==="sent");
-    const ym=tab("payYm",wait[0]||list[0]||LAST_YM);S.ui.payYm=ym;const R=runOf(ym);
-    const acc=["accounts","principal"].includes(rk()),edit=acc&&R&&R.status==="sent";
-    const pick=`<div class="ad-bar">${selectUI("payYm","Month",(list.length?list:[ym]).map(m=>[m,monName(m)+(PAYRUNS[m]?" · "+STATUS[PAYRUNS[m].status][0]:"")]),ym)}
-      <div class="row ad-btns">${R?`<button class="btn" data-act="spCsv" data-ym="${ym}">Excel (CSV)</button><button class="btn" data-act="spPrint" data-ym="${ym}">Print pay list</button>`:""}${R&&R.status==="released"?`<button class="btn" data-act="spSlipsAll" data-ym="${ym}">Print all slips</button>`:""}</div></div>`;
-    if(!R||R.status==="draft")return page(pick+note(R?"Being prepared":"Nothing here yet",R?"The admin is still preparing "+monName(ym)+". It appears here when it is sent.":"When the admin sends a month's salary, it appears here.","blue"));
-    return page(pick+runHead(ym,R)+(edit?`<div class="row"><button class="btn primary" data-act="spRelease" data-ym="${ym}">Release salary slips</button><button class="btn" data-act="spBack" data-ym="${ym}">Send back to the admin</button></div>
-      ${note("Advances and deductions","O. Adv is the advance still due from last month (filled in for you). N. Adv is a new advance given this month, Less Adv what is recovered from this salary. Ded 1, Ded 2 and Other are any other deductions. Totals update as you type.","blue")}`:"")
-      +payTable(R.rows,{edit}));
-  }};
 ACT.spEdit=(d,el)=>{const R=runOf(S.ui.payYm);if(!R||R.status!=="sent")return;const r=R.rows.find(x=>x.id===d.id);if(!r)return;
   r[d.k]=n0(el.value);if(d.k==="lessAdv"&&r.lessAdv>(+r.oAdv||0)+(+r.nAdv||0)){r.lessAdv=(+r.oAdv||0)+(+r.nAdv||0);toast("Recovered advance can't be more than the advance due");}
   Object.assign(r,payRow(r));render(true);};
@@ -412,8 +399,6 @@ ACT.spRelease=d=>{const R=runOf(d.ym);if(!R)return;const neg=R.rows.filter(r=>r.
   if(neg.length){toast(neg[0].n+"'s net pay is below zero. Reduce the deductions first");return;}
   openModal(()=>modalFrame("Release the "+monName(d.ym)+" salary?",`<p>${R.rows.length} staff · net pay <b>${inr(totals(R.rows).net)}</b>. Each person can then download their salary slip, and staff with an email are told.</p><p class="sub">After release the pay list can't be changed.</p>`,{actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="spReleaseYes" data-ym="${d.ym}">Release</button>`}));};
 ACT.spReleaseYes=d=>{const R=runOf(d.ym);R.status="released";R.relAt=stampNow();R.relBy=S.user.n;closeModal();audit("Released the "+monName(d.ym)+" salary","Locked");toast("Salary released · slips ready");save();};
-ACT.spBack=d=>{openModal(()=>modalFrame("Send back to the admin",`<form data-form="spBackGo" class="formgrid"><input type="hidden" name="ym" value="${d.ym}"><div class="field full"><label for="sb-n">What needs fixing</label><textarea id="sb-n" name="note" rows="3" required></textarea></div><div class="field full"><button class="btn primary">Send back</button></div></form>`));};
-FORM.spBackGo=d=>{const R=runOf(d.ym);if(!R)return;if(!String(d.note||"").trim()){toast("Say what needs fixing");return;}R.status="draft";R.note=String(d.note).trim();closeModal();audit("Sent the "+monName(d.ym)+" salary back to the admin","Locked");toast("Sent back");save();};
 
 /* ---------- salary slip ---------- */
 function words(n){n=Math.round(Math.abs(n));if(!n)return "Zero";
