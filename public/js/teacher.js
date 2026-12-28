@@ -64,7 +64,7 @@ PAGES.tattend={name:"Take attendance (FN / AN)",icon:"check",mod:"teaching",titl
       <div class="marks">${list.map(s=>{const o=other.marked&&other.marks[s.id];return `<div class="mrow"><span class="av">${ini(s.name)}</span><div class="nm"><b>${esc(s.name)}</b><small>Roll ${s.roll} · term ${s.att}%${s.route?" · bus "+s.route:""}${o?" · "+(ses==="FN"?"AN":"FN")+": "+({P:"present",A:"absent",L:"late"})[o]:""}</small></div>
         ${s.att<75?pill("Below 75%","bad"):""}${o&&((o==="A")!==(reg[s.id]==="A"))?pill("Half-day","warn"):""}
         <div class="seg" role="group" aria-label="Attendance for ${esc(s.name)}">${[["P","Present"],["A","Absent"],["L","Late"]].map(([k,t])=>`<button class="${k.toLowerCase()}" data-act="mark" data-cls="${c}" data-ses="${ses}" data-sid="${s.id}" data-v="${k}" aria-pressed="${reg[s.id]===k}">${t}</button>`).join("")}</div></div>`;}).join("")}</div>
-      ${block("What happens when you submit",flow([["Register submitted","FN or AN"],["Record saved","attendance updated"],["Parent told","SMS or app message"],["Bus informed","seat marked empty"],["Report updated","half-days counted"]],done?5:0,"blue"))}`;
+      `;
   }};
 /* who may mark a register: the class teacher, or the period-I cover teacher when the class teacher is away today */
 function attClasses(){
