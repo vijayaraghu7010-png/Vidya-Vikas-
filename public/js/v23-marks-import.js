@@ -51,7 +51,8 @@ function subjHit(h,sub){const ht=norm(h).split(" ").filter(Boolean).map(x=>ALIAS
   return st.some(y=>ht.some(x=>x.length>=3&&(x===y||y.startsWith(x)||x.startsWith(y)||(x.length>=4&&y.slice(0,4)===x.slice(0,4)))));}
 const norm=s=>String(s??"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const HR=/\b(name|student|roll|r no|rno|id|adm|admission|mark|marks|score|total|obtained|s no|sl no|sno)\b/;
-const ABS=/^(ab|abs|absent|a|-|—|na|n a)$/i;
+const NA=/^([-—–]+|na|n ?\/? ?a)$/i; /* a dash / N.A. = this subject is not in the student's group (e.g. 12th streams) — skip it, do NOT mark absent */
+const ABS=/^(ab|abs|absent|a)$/i;
 function nameMatch(cell,st){
   const a=norm(cell),b=norm(st.name);if(!a)return false;if(a===b)return true;
   const ta=a.split(" "),tb=b.split(" ");if(ta.length<2&&tb.length>1&&ta[0].length<3)return false;
@@ -59,9 +60,13 @@ function nameMatch(cell,st){
   const [s,l]=ta.length<=tb.length?[ta,tb]:[tb,ta];
   return s.length>=Math.min(2,l.length)&&s.every(x=>l.some(y=>tokOk(x,y)))&&s.some(x=>x.length>1);
 }
-function findByName(cell,list){const m=list.filter(st=>nameMatch(cell,st));return m.length===1?m[0]:null;}
+function findByName(cell,list){const m=list.filter(st=>nameMatch(cell,st));
+  if(m.length===1)return m[0];
+  if(m.length>1){const n=norm(cell),ex=m.filter(st=>norm(st.name)===n);if(ex.length===1)return ex[0];} /* fuzzy ambiguity (e.g. single-letter initials) → a unique exact name wins */
+  return null;}
 function parseMark(cell,max){
   const t=String(cell??"").trim();if(!t)return {empty:true};
+  if(NA.test(t))return {na:true};
   if(ABS.test(t))return {absent:true};
   const m=t.replace(/,/g,".").match(/^-?\d+(\.\d+)?/);if(!m)return {bad:true};
   const v=parseFloat(m[0]);if(v<0||v>max)return {over:true,raw:v};
@@ -74,7 +79,7 @@ function analyse(grid,list,E,sub,colPick){
   const head=hi>=0?rows[hi]:[],data=hi>=0?rows.slice(hi+1):rows;
   const ids=new Map(list.map(s=>[s.id.toLowerCase(),s]));
   const stat=[...Array(width)].map((_,c)=>{let id=0,nm=0,num=0,fill=0,seq=0,prev=null;
-    for(const r of data){const v=(r[c]??"").trim();if(!v)continue;fill++;
+    for(const r of data){const v=(r[c]??"").trim();if(!v||NA.test(v))continue;fill++;
       if(ids.has(v.toLowerCase()))id++;else if(/[a-z]{2}/i.test(v)&&findByName(v,list))nm++;
       const pm=parseMark(v,1e9);if(pm.v!=null||pm.absent)num++;
       const n=parseInt(v,10);if(prev!=null&&n===prev+1)seq++;prev=isNaN(n)?null:n;}
@@ -90,7 +95,7 @@ function analyse(grid,list,E,sub,colPick){
     if(/\b(roll|r no|rno|s no|sno|sl|id|adm|admission|phone|year|class|section|max|out of)\b/.test(x.h))sc-=100;
     if(x.c===rollCol)sc-=60;
     return {c:x.c,sc,label:(head[x.c]||"Column "+String.fromCharCode(65+(x.c%26)))};}).sort((a,b)=>b.sc-a.sc);
-  const markCol=colPick!=null&&cands.some(x=>x.c===+colPick)?+colPick:(cands[0]?cands[0].c:-1);
+  const markCol=colPick!=null&&+colPick>=0?+colPick:(cands[0]?cands[0].c:-1);
   const got=new Map(),stray=[];
   for(const r of data){
     if(markCol<0)break;
@@ -133,13 +138,16 @@ async function openFile(file,k,ex){
 function importModal(){
   const [c,s]=IMP.k.split("|"),E=EXAMS.find(e=>e.id===IMP.ex),list=STUDENTS.filter(x=>x.cls===c&&takes(x,s));
   const sh=IMP.sheets[IMP.sheet],A=analyse(sh.grid,list,E,s,IMP.col);
-  const fill=[...A.got.values()].filter(g=>g.v!=null).length,miss=list.filter(st=>!A.got.has(st.id)).length;
+  const hasCol=A.markCol>=0; /* a real marks column was found */
+  const absN=hasCol?list.filter(st=>!A.got.has(st.id)).length:0; /* not listed in the sheet = absent */
+  const fill=[...A.got.values()].filter(g=>g.v!=null||g.absent).length+absN,miss=absN;
   const issues=[...A.got.values()].filter(g=>g.over||g.bad||g.dup).length;
   const rows=list.map(st=>{const g=A.got.get(st.id),cur=MARKS[st.id][IMP.ex][s];
-    let val="—",tag=pill("Not in file","warn"),how="";
+    let val=hasCol?"AB":"—",tag=hasCol?pill("Not in sheet → AB","mute"):pill("Not in file","warn"),how="";
     if(g){how=g.how;
-      if(g.v!=null){val=`<b>${g.v}</b>`;tag=g.rounded!=null?pill(g.rounded+" rounded to "+g.v,"info"):cur!=null&&cur!==g.v?pill("Replaces "+cur,"info"):pill("Ready","ok");}
-      else if(g.absent){val="AB";tag=pill(cur!=null?"Absent in file · "+cur+" kept":"Absent in file","mute");}
+      if(g.na){val="—";tag=pill("Not their subject","mute");}
+      else if(g.v!=null){val=`<b>${g.v}</b>`;tag=g.rounded!=null?pill(g.rounded+" rounded to "+g.v,"info"):cur!=null&&cur!==g.v?pill("Replaces "+cur,"info"):pill("Ready","ok");}
+      else if(g.absent){val="AB";tag=pill(cur!=null&&cur!=="AB"?"Absent → AB (was "+cur+")":"Absent → AB","mute");}
       else if(g.over){val=`<b>${esc(String(g.raw))}</b>`;tag=pill("Above "+E.max+" · skipped","bad");}
       else if(g.empty){tag=pill("Blank in file","mute");}
       else tag=pill("Not a number · skipped","bad");
@@ -149,7 +157,7 @@ function importModal(){
       ${IMP.sheets.length>1?`<div class="field"><label for="impSheet">Sheet</label><select id="impSheet" data-chg="impSheet">${IMP.sheets.map((x,i)=>`<option value="${i}"${i===IMP.sheet?" selected":""}>${esc(x.name)}</option>`).join("")}</select></div>`:""}
       <div class="field"><label for="impCol">Marks column</label><select id="impCol" data-chg="impCol">${A.cands.length?A.cands.map(x=>`<option value="${x.c}"${x.c===A.markCol?" selected":""}>${esc(x.label)}</option>`).join(""):`<option>No number column found</option>`}</select></div>
     </div>
-    <div class="grid g3">${stat("Marks found",fill+" / "+list.length,cl(c)+" · "+esc(s))}${stat("Not in the file",miss,miss?"fill these by hand":"every student found")}${stat("Need a look",issues,issues?"skipped, see below":"none")}</div>
+    <div class="grid g3">${stat("Marks found",fill+" / "+list.length,cl(c)+" · "+esc(s))}${stat("Absent → AB",miss,miss?"not in the sheet":"every student listed")}${stat("Need a look",issues,issues?"skipped, see below":"none")}</div>
     ${table(["#Roll","Student","#Mark","Check","Matched by"],rows,560)}
     ${A.stray.length?note("Rows in the file that match no student in "+cl(c),`<ul class="mimp-stray">${A.stray.slice(0,12).map(t=>`<li>${esc(t)}</li>`).join("")}${A.stray.length>12?`<li>and ${A.stray.length-12} more</li>`:""}</ul>`,"amber"):""}`;
   return modalFrame("Check marks from "+esc(IMP.name),body,{sub:`${esc(E.name)} · out of ${E.max}. Nothing changes until you press Fill.`,
@@ -161,8 +169,12 @@ ACT.impSheet=(d,el)=>{IMP.sheet=+el.value;IMP.col=null;render(true);};
 ACT.impCol=(d,el)=>{IMP.col=+el.value;render(true);};
 ACT.impApply=()=>{
   const [c,s]=IMP.k.split("|"),E=EXAMS.find(e=>e.id===IMP.ex),list=STUDENTS.filter(x=>x.cls===c&&takes(x,s));
-  const A=analyse(IMP.sheets[IMP.sheet].grid,list,E,s,IMP.col);let n=0;
-  for(const [id,g] of A.got)if(g.v!=null){MARKS[id][IMP.ex][s]=g.v;n++;}
+  const A=analyse(IMP.sheets[IMP.sheet].grid,list,E,s,IMP.col),hasCol=A.markCol>=0;let n=0;
+  for(const st of list){const g=A.got.get(st.id);
+    if(g&&g.v!=null){MARKS[st.id][IMP.ex][s]=g.v;n++;}
+    else if(g&&g.absent){MARKS[st.id][IMP.ex][s]="AB";n++;}
+    else if(!g&&hasCol){MARKS[st.id][IMP.ex][s]="AB";n++;} /* not listed in the sheet = absent */
+  }
   audit(`Filled ${n} ${IMP.ex} marks for ${c} ${s} from ${IMP.name}`);
   closeModal();toast(n+" marks filled. Check them, then press Save marks");
   if(typeof queueFlush==="function")queueFlush();
@@ -178,5 +190,5 @@ ACT.marksTemplate=async d=>{
 document.addEventListener("dragover",e=>{const z=e.target.closest&&e.target.closest(".mimp");if(z){e.preventDefault();z.classList.add("drag");}});
 document.addEventListener("dragleave",e=>{const z=e.target.closest&&e.target.closest(".mimp");if(z)z.classList.remove("drag");});
 document.addEventListener("drop",e=>{const z=e.target.closest&&e.target.closest(".mimp");if(!z)return;e.preventDefault();z.classList.remove("drag");openFile(e.dataTransfer.files[0],z.dataset.k,z.dataset.ex);});
-window.__marksImport={analyse,readSheets,IMP,loadXLSX,loadPDF};
+window.__marksImport={analyse,readSheets,IMP,loadXLSX,loadPDF,subjHit};
 })();

@@ -47,7 +47,7 @@ function dashTeachersAway(){
 
 /* ---------- morning assembly ---------- */
 function dashAssembly(){
-  const c=ASSEMBLY.cls,ct=STAFF.find(x=>x.ct===c),roles=assemblyList(c);
+  const c=ASSEMBLY_ROTA[TODAY.day]||ASSEMBLY.cls,ct=STAFF.find(x=>x.ct===c),roles=assemblyList(c);
   const away=ct&&STAFF_TODAY[ct.id]&&STAFF_TODAY[ct.id].state!=="Late";
   return block("Today's prayer assembly",card(`
     <span class="sub">Conducted by</span><div style="font-family:var(--display);font-size:22px;font-weight:600">${cl(c)}</div>
@@ -61,38 +61,38 @@ function dashAssembly(){
 
 /* ---------- events ---------- */
 function dashEvents(){
-  const today=+TODAY.short.split(" ")[0];
-  const up=CAL.filter(e=>e.d>=today).sort((a,b)=>a.d-b.d).slice(0,7);
+  const up=calNext(7);
   return block("Upcoming events",card(`<div class="list">${up.map(e=>{const ev=EVENTS.find(x=>e.title.toLowerCase().includes(x.title.split(" ")[0].toLowerCase())&&e.type==="Event");
     const cons=ev?Object.values(CONSENT[ev.id]).filter(Boolean).length:null;
-    return `<div class="t-${CAL_TYPES[e.type]}"><span class="dot"></span><div class="grow"><b>${esc(e.title)}</b><small>${e.d===today?"Today":e.d+" Dec"} · ${e.type}${cons!=null?" · "+cons+" consents in":""}</small></div><button class="btn sm" data-ui="cald:${e.d}">Calendar</button></div>`;}).join("")}</div>`));
+    return `<div class="t-${CAL_TYPES[e.type]}"><span class="dot"></span><div class="grow"><b>${esc(e.title)}</b><small>${calISO(e)===todayISO?"Today":isoShort(calISO(e))} · ${e.type}${cons!=null?" · "+cons+" consents in":""}</small></div><button class="btn sm" data-ui="cald:${calISO(e)}">Calendar</button></div>`;}).join("")}</div>`));
 }
 
 /* ---------- scheduling calendar ---------- */
 function dashCalendar(){
-  const Y=2026,M=11,today=+TODAY.short.split(" ")[0],sel=+(S.ui.cald||today);
+  const at=/^\d{4}-\d{2}-\d{2}$/.test(S.ui.cald||"")?S.ui.cald:todayISO,Y=+at.slice(0,4),M=+at.slice(5,7)-1,sel=+at.slice(8),MN=MONTHS[M],D=d=>at.slice(0,8)+String(d).padStart(2,"0");
+  const go=n=>{const x=new Date(Y,M+n,1,12);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-01";};
   const first=new Date(Y,M,1).getDay(),days=new Date(Y,M+1,0).getDate();
   const cells=[];for(let i=0;i<(first+6)%7;i++)cells.push(`<span class="d off"></span>`);
-  for(let d=1;d<=days;d++){const items=CAL.filter(e=>e.d===d),sun=new Date(Y,M,d).getDay()===0;
-    cells.push(`<button class="d${d===today?" today":""}${d===sel?" sel":""}${sun?" sun":""}" data-ui="cald:${d}" aria-label="${d} December: ${items.length} items"><span class="n">${d}</span>${items.slice(0,2).map(e=>`<span class="ev t-${CAL_TYPES[e.type]}" title="${esc(e.title)}">${esc(e.title)}</span>`).join("")}${items.length>2?`<span class="more">+${items.length-2} more</span>`:""}</button>`);}
-  const dayItems=CAL.map((e,i)=>[e,i]).filter(([e])=>e.d===sel);
+  for(let d=1;d<=days;d++){const items=CAL.filter(e=>calISO(e)===D(d)),sun=new Date(Y,M,d).getDay()===0;
+    cells.push(`<button class="d${D(d)===todayISO?" today":""}${d===sel?" sel":""}${sun?" sun":""}" data-ui="cald:${D(d)}" aria-label="${d} ${MN}: ${items.length} items"><span class="n">${d}</span>${items.slice(0,2).map(e=>`<span class="ev t-${CAL_TYPES[e.type]}" title="${esc(e.title)}">${esc(e.title)}</span>`).join("")}${items.length>2?`<span class="more">+${items.length-2} more</span>`:""}</button>`);}
+  const dayItems=CAL.map((e,i)=>[e,i]).filter(([e])=>calISO(e)===at);
   const dow=new Date(Y,M,sel).toLocaleDateString("en-IN",{weekday:"long"});
-  return block("December 2026 · school calendar",`<div class="grid split">
+  return block(MN+" "+Y+" · school calendar",`<div class="row" style="margin-bottom:10px"><button class="btn sm" data-ui="cald:${go(-1)}">‹ Earlier month</button><button class="btn sm" data-ui="cald:${todayISO}">Today</button><button class="btn sm" data-ui="cald:${go(1)}">Later month ›</button></div><div class="grid split">
     ${card(`<div class="cal">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(x=>`<span class="hd">${x}</span>`).join("")}${cells.join("")}</div>
       <div class="key" style="margin-top:12px">${Object.entries(CAL_TYPES).map(([k,t])=>`<span class="t-${t}"><i style="background:var(--c)"></i>${k}</span>`).join("")}</div>`)}
-    ${card(`<b style="font-family:var(--display);font-size:18px">${dow} ${sel} December</b>
+    ${card(`<b style="font-family:var(--display);font-size:18px">${dow} ${sel} ${MN}</b>
       <div class="list" style="margin-top:8px">${dayItems.length?dayItems.map(([e,i])=>`<div class="t-${CAL_TYPES[e.type]}"><span class="dot"></span><div class="grow">${esc(e.title)}<small>${e.type}${e.time?" · "+e.time:""}${e.by?" · added by "+esc(e.by):""}</small></div><button class="btn sm danger" data-act="calDel" data-i="${i}">Remove</button></div>`).join(""):`<p class="sub">Nothing scheduled.${new Date(Y,M,sel).getDay()===0?" Sunday.":""}</p>`}</div>
-      <form data-form="calAdd" class="formgrid" style="margin-top:12px"><input type="hidden" name="d" value="${sel}">
-        <div class="field full"><label for="cl1">Schedule on ${sel} Dec</label><input id="cl1" name="title" required placeholder="e.g. Board exam briefing for Class 10"></div>
+      <form data-form="calAdd" class="formgrid" style="margin-top:12px"><input type="hidden" name="d" value="${at}">
+        <div class="field full"><label for="cl1">Schedule on ${sel} ${MN}</label><input id="cl1" name="title" required placeholder="e.g. Board exam briefing for Class 10"></div>
         <div class="field"><label for="cl2">Type</label><select id="cl2" name="type">${opts(Object.keys(CAL_TYPES),"Event")}</select></div>
         <div class="field"><label for="cl3">Time</label><input id="cl3" name="time" type="time"></div>
         <div class="field"><label class="checks"><input type="checkbox" name="notify" checked> Tell parents and staff</label></div>
         <div class="field"><button class="btn primary">Add to calendar</button></div></form>`,"sheet")}
   </div>`,"click a day to see or schedule");
 }
-FORM.calAdd=d=>{if(!d.title){toast("Give it a title");return;}const e={d:+d.d,title:d.title,type:d.type,time:d.time||"",by:S.user.n};CAL.push(e);
-  if(d.notify)NOTICES.unshift({id:"N-"+(90+NOTICES.length),title:d.title+" on "+d.d+" December",body:(d.time?"At "+d.time+". ":"")+"Added to the school calendar.",tag:d.type==="Exam"?"Exams":"Events",aud:"Everyone",ch:["App"],date:"Today",by:S.user.n,read:0,total:330});
-  audit("Scheduled "+d.title+" on "+d.d+" Dec","Open");toast("Added to "+d.d+" December"+(d.notify?" · notice sent":""));render(true);};
+FORM.calAdd=d=>{if(!d.title){toast("Give it a title");return;}const on=isoShort(d.d),e={d:+d.d.slice(8),date:d.d,title:d.title,type:d.type,time:d.time||"",by:S.user.n};CAL.push(e);
+  if(d.notify)NOTICES.unshift({id:"N-"+(90+NOTICES.length),title:d.title+" on "+on,body:(d.time?"At "+d.time+". ":"")+"Added to the school calendar.",tag:d.type==="Exam"?"Exams":"Events",aud:"Everyone",ch:["App"],date:"Today",by:S.user.n,read:0,total:330});
+  audit("Scheduled "+d.title+" on "+on,"Open");toast("Added to "+on+(d.notify?" · notice sent":""));render(true);};
 ACT.calDel=d=>{const e=CAL[d.i];CAL.splice(+d.i,1);audit("Removed "+e.title+" from calendar","Open");toast("Removed");render(true);};
 
 function dashCards(){

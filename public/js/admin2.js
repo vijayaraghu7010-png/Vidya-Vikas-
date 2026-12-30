@@ -36,7 +36,7 @@ PAGES.exams={name:"Exams",icon:"doc",mod:"exams",title:"Exams and report cards",
     if(t==="analysis"){
       const ex=tab("exa","HY"),E=EXAMS.find(e=>e.id===ex);
       const pass=c=>{const l=STUDENTS.filter(x=>x.cls===c);return pct(l.filter(x=>{const p=examPct(x,ex);return p!=null&&p>=33;}).length,l.length);};
-      const subAvg={};CLASSES.forEach(c=>SUBJECTS[c].forEach(s=>{const v=STUDENTS.filter(x=>x.cls===c&&takes(x,s)).map(x=>MARKS[x.id][ex][s]).filter(v=>v!=null);if(!v.length)return;(subAvg[s]=subAvg[s]||[]).push(...v.map(m=>m/E.max*100));}));
+      const subAvg={};CLASSES.forEach(c=>SUBJECTS[c].forEach(s=>{const v=STUDENTS.filter(x=>x.cls===c&&takes(x,s)).map(x=>MARKS[x.id][ex][s]).filter(v=>v!=null);if(!v.length)return;(subAvg[s]=subAvg[s]||[]).push(...v.map(m=>mNum(m)/E.max*100));}));
       const sa=Object.entries(subAvg).map(([s,v])=>[s,avgOf(v)]).sort((a,b)=>a[1]-b[1]);
       const help=STUDENTS.filter(x=>{const p=examPct(x,ex);return p!=null&&p<45;}).sort((a,b)=>examPct(a,ex)-examPct(b,ex));
       body=`<div class="row">${selectUI("exa","Exam",EXAMS.filter(e=>e.id!=="ANN").map(e=>[e.id,e.name]),"HY")}</div>
@@ -139,7 +139,7 @@ ACT.remindFam=d=>{const k=famOf(d.fid)[0];REMINDERS.sent++;message(k.father,"Fee
 ACT.remindAll=d=>{const n=parseInt(d.n,10);REMINDERS.sent+=n;message(n+" families","Fee reminder: please pay the balance","WhatsApp + SMS + app","feedue");audit("Sent "+n+" fee reminders");toast(n+" reminders sent");render(true);};
 FORM.concession=d=>{const amt=parseInt(d.amount,10);if(!amt||!d.reason){toast("Enter an amount and a reason");return;}newApproval("concession",`Fee concession ${inr(amt)} on Term 3 tuition`,["accounts","principal"],"2 working days",{sid:d.sid,amount:amt,reason:d.reason});toast("Sent for approval");render(true);};
 FORM.expense=d=>{const a=parseInt(d.amount,10);if(!d.head||!a){toast("Enter a head and an amount");return;}EXPENSES.unshift({date:"Today",head:d.head,vendor:d.vendor||"—",amount:a,mode:"Bank transfer"});audit("Added expense "+d.head);toast("Expense added");render(true);};
-ACT.exportAccounts=()=>csvDownload("school-accounts-today.csv",["Type","Date","Reference","Party","Mode","Amount"],[...PAYMENTS.filter(p=>p.date==="Today").map(p=>["Receipt","3 Dec 2026",p.rc,sname(p.sid),p.mode,p.amount]),...EXPENSES.filter(e=>e.date==="Today").map(e=>["Expense","3 Dec 2026",e.head,e.vendor,e.mode,-e.amount])]);
+ACT.exportAccounts=()=>csvDownload("school-accounts-today.csv",["Type","Date","Reference","Party","Mode","Amount"],[...PAYMENTS.filter(p=>p.date==="Today").map(p=>["Receipt",isoLong(todayISO),p.rc,sname(p.sid),p.mode,p.amount]),...EXPENSES.filter(e=>e.date==="Today").map(e=>["Expense",isoLong(todayISO),e.head,e.vendor,e.mode,-e.amount])]);
 
 /* ---------------- parents and messages ---------------- */
 PAGES.messages={name:"Messages",icon:"bell",mod:"parents",title:"Parents and messages",sub:"The right message to the right parents.",

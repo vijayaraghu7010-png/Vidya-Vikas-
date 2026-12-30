@@ -55,7 +55,7 @@ const PER=PERIODS.filter(p=>p[0]!=="Break");
 const tm=t=>{const [h,m]=t.split(":").map(Number);return (h%12||12)+":"+String(m).padStart(2,"0");};
 const nowP=()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes();for(let i=0;i<PERIODS.length;i++){const s=PERIODS[i][1].split(":").map(Number),st=s[0]*60+s[1],nx=PERIODS[i+1]?PERIODS[i+1][1].split(":").map(Number):[s[0],s[1]+45],en=nx[0]*60+nx[1];if(m>=st&&m<en)return PERIODS[i][0];}return "";};
 forP("timetable",function(){
-  const mode=S.ui.ttM==="t"?"t":"c",day=DAYS.includes(S.ui.ttD)?S.ui.ttD:TODAY.day,live=day===TODAY.day?nowP():"";
+  const mode=S.ui.ttM==="t"?"t":"c",day=DAYS.includes(S.ui.ttD)?S.ui.ttD:pickDay(),live=day===TODAY.day?nowP():"";
   const bdOf=x=>(typeof boardOf==="function"&&boardOf(x)==="CBSE")?"CBSE":"State board",bd=["CBSE","State board"].includes(S.ui.ttB)?S.ui.ttB:"";
   const cls=CLASSES.filter(x=>!bd||bdOf(x)===bd).sort(byNum),c=cls.includes(S.ui.ttC)?S.ui.ttC:cls[0];
   const tBd=id=>CLASSES.some(k=>bdOf(k)===bd&&DAYS.some(d=>Object.values((GRID[k]||{})[d]||{}).some(x=>x&&x.t===id)));

@@ -457,5 +457,5 @@ if(typeof badge==="function"){const ob=badge;badge=function(id){if(id==="hreq"&&
 const OFF=["acsec","promo","tassess","library","glog","gate","settings","messages","reports"];
 if(MENUS.principal)MENUS.principal=MENUS.principal.map(([g,ids])=>[g,ids.filter(id=>!OFF.includes(id))]).filter(([,ids])=>ids.length);
 /* an old link or the search box leads to the home page instead */
-OFF.forEach(id=>{const P=PAGES[id];if(!P)return;const v=P.view;P.view=function(){if(S.role==="principal"){S.page="dash";return PAGES.dash.view.apply(PAGES.dash,arguments);}return v.apply(this,arguments);};});
+OFF.forEach(id=>{const P=PAGES[id];if(!P)return;const v=P.view;P.view=function(){if(S.role==="principal"&&!(id==="tassess"&&S.user&&S.user.ct)){/* a principal who holds a class keeps its assessment record */S.page="dash";return PAGES.dash.view.apply(PAGES.dash,arguments);}return v.apply(this,arguments);};});
 })();

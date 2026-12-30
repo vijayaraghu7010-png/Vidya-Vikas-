@@ -11,7 +11,13 @@ const range=n=>[...Array(n).keys()];
 const round1=n=>Math.round(n*10)/10;
 
 const SCHOOL={name:"Vidyaa Vikas Educational Institution",short:"Vidyaa Vikas",board:"Matriculation and CBSE",year:"2026-27",phone:"+91 80 4000 1234",web:"www.vidyaavikasmatriculation.org",logo:"img/logo.webp?v=2"};
-const TODAY={day:"Thu",long:"Thursday 3 December 2026",short:"3 Dec",term:"Term 2",dayNo:48,days:88,month:"December"};
+/* the school day: the real date in India, worked out when the page opens (sync.js opens the page again when the date changes) */
+const realISO=()=>{const p={};new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).forEach(x=>{p[x.type]=x.value;});return p.year+"-"+p.month+"-"+p.day;};
+const TODAY=(iso=>{const [y,m,d]=iso.split("-").map(Number),w=new Date(y,m-1,d,12).getDay(),
+    M=["January","February","March","April","May","June","July","August","September","October","November","December"][m-1],
+    W=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][w];
+  /* terms: June–September, October–December, January–May. On a Sunday day is "Sun", which has no periods in the timetable. */
+  return {iso,y,m,d,day:W.slice(0,3),long:W+" "+d+" "+M+" "+y,short:d+" "+M.slice(0,3),month:M,term:m>=6&&m<=9?"Term 1":m>=10?"Term 2":"Term 3"};})(realISO());
 
 /* ---------------- classes and subjects ---------------- */
 /* every class from UKG to 12 has an A and a B section; one section follows CBSE, the other the State Board.
@@ -231,6 +237,7 @@ CLASSES.forEach(c=>{GRID[c]={};DAYS.forEach(d=>{GRID[c][d]={};});});
 function teacherSlots(tid){
   const out={};
   DAYS.forEach(d=>{out[d]={};PIDS.forEach(p=>{for(const c of CLASSES){const x=GRID[c][d][p];if(x.t===tid){out[d][p]={sub:x.sub,cls:c};break;}}});});
+  if(!out[TODAY.day])out[TODAY.day]={};
   return out;
 }
 
@@ -249,24 +256,7 @@ CLASSES.forEach((c,ci)=>{
   const by=STAFF.find(t=>t.ct===c);
   TODAY_REG[c]={marked:true,at:"08:"+String(5+ci).padStart(2,"0"),by:by?by.n:"Class teacher",marks};
 });
-const ATT_HISTORY=[["19 Nov",94.1],["20 Nov",95.2],["21 Nov",94.9],["24 Nov",93.8],["25 Nov",96.1],["26 Nov",96.3],["27 Nov",95.8],["28 Nov",95.1],["1 Dec",96.0],["2 Dec",95.6]];
-function attendanceHistory(st){
-  const r=rng(st.id+"hist"),out=[];
-  for(let d=1;d<=30;d++){
-    if(d%7===6){out.push({d,v:"h"});continue;}
-    if(d>3){out.push({d,v:"f"});continue;}   // future days this month
-    const x=r();out.push({d,v:x<(st.att/100-.04)?"p":x<.96?"a":"l"});
-  }
-  return out;
-}
-function novemberHistory(st){
-  const r=rng(st.id+"nov"),out=[];
-  for(let d=1;d<=30;d++){
-    if(d%7===2){out.push({d,v:"h"});continue;}
-    const x=r();out.push({d,v:x<(st.att/100-.04)?"p":x<.96?"a":"l"});
-  }
-  return out;
-}
+const ATT_HISTORY=[]; /* [["28 Dec",96.1],...] the last school days, worked out from ATT_LOG (data2.js) */
 
 /* ---------------- homework, diary, syllabus ---------------- */
 const HW_TEXT={English:["Write a letter to the editor (150 words)","Read chapter 6 and list new words","Grammar worksheet: reported speech"],Hindi:["कविता का सार लिखिए","पाठ 5 के प्रश्न-उत्तर","Essay: मेरा विद्यालय"],Mathematics:["Exercise 6.3, questions 1-12","Fractions worksheet","Practice: linear equations, set B"],Science:["Lab record: reflection of light","Draw and label the human heart","Revise chapter 8 for the quiz"],"Social Science":["Map work: major rivers of India","Timeline of the freedom movement","Project: local government"],EVS:["Collect five different leaves","Draw your family tree","Water cycle chart"],"Computer Sc.":["Type a short paragraph in a word processor","Python: loops practice 1-5","Draw a flowchart for making tea"],Physics:["Numericals on current electricity","Ray diagrams 1-6"],Chemistry:["Balance the 10 equations","Periodic table quiz prep"],Numbers:["Count and colour 1 to 20","Trace numbers 11 to 20"],"Art & Craft":["Paper boat craft","Colour the festival page"]};
@@ -332,11 +322,13 @@ const GROUP_SUBS={
   PS:["Tamil","English","Physics","Chemistry","Botany","Zoology"],COM:["Tamil","English","Commerce","Accountancy","Economics","Computer Applications"],
   PCM:["English","Physics","Chemistry","Mathematics","Computer Sc."],PCB:["English","Physics","Chemistry","Biology","Psychology"],
   PCMB:["English","Physics","Chemistry","Mathematics","Biology"],COMM:["English","Accountancy","Business Studies","Economics","Mathematics"],
-  HUM:["English","History","Political Science","Geography","Economics"]};
+  HUM:["English","History","Political Science","Geography","Economics"],
+  /* 12th CBSE streams used by this school (named BIO-CS and COMM-with-CS): */
+  BIOCS:["English","Physics","Chemistry","Biology","Computer Sc."],COMMCS:["English","Accountancy","Business Studies","Economics","Computer Sc."]};
 const SUB_ORDER=["Tamil","English","Physics","Chemistry","Mathematics","Biology","Botany","Zoology","Computer Sc.","Computer Applications","Commerce","Accountancy","Business Studies","Economics","History","Political Science","Geography","Psychology"];
 const GROUPS={
   Matric:[["BM","Bio-Maths"],["CSM","Computer Science-Maths"],["PS","Pure Science"],["COM","Commerce"]].map(([k,n])=>[k,n,GROUP_SUBS[k].join(", ")]),
-  CBSE:[["PCM","Science · PCM"],["PCB","Science · PCB"],["PCMB","Science · PCMB"],["COMM","Commerce"],["HUM","Humanities"]].map(([k,n])=>[k,n,GROUP_SUBS[k].join(", ")])};
+  CBSE:[["PCMB","BIO-MAT"],["PCM","MAT-CS"],["BIOCS","BIO-CS"],["COMM","COMM (Maths)"],["COMMCS","COMM (CS)"]].map(([k,n])=>[k,n,GROUP_SUBS[k].join(", ")])};
 const GROUP_LANG={Matric:"Part I Tamil and Part II English",CBSE:"English core"};
 const groupsFor=c=>SENIOR(c)?GROUPS[boardOf(c)==="CBSE"?"CBSE":"Matric"]:[];
 /* the group of a student: {code,name,subs} or null */
@@ -659,7 +651,7 @@ const PROTECTIONS=[
 const ASSEMBLY_ROLES=["Anchor (compere)","Morning prayer","Pledge","Thought for the day","News headlines","Word of the day","Birthday wishes","Song / bhajan","National anthem lead"];
 const ASSEMBLY_ROTA={Mon:"6-A",Tue:"7-A",Wed:"8-A",Thu:"9-A",Fri:"10-A",Sat:"5-B"};
 const ASSEMBLY={time:"07:50 – 08:05",place:"Main ground",theme:"Kindness in small things",done:false,
-  cls:ASSEMBLY_ROTA[TODAY.day],overrides:{}};
+  cls:ASSEMBLY_ROTA[TODAY.day]||"",overrides:{}};
 function assemblyList(cls){
   const list=STUDENTS.filter(s=>s.cls===cls);
   return ASSEMBLY_ROLES.map((r,i)=>[r,(ASSEMBLY.overrides[cls]&&ASSEMBLY.overrides[cls][i])||(list[i%list.length]||{}).id]);

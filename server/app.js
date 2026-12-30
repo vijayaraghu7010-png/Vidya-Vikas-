@@ -117,7 +117,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   /* anything removed from a record is kept here for SYS.binDays days (30 by default), so the admin can put it back */
   const BINADD=kv.script(`local last=0 for i=1,#ARGV,2 do last=redis.call('INCR',KEYS[1]) redis.call('HSET',KEYS[2],last,'{"id":'..last..','..string.sub(ARGV[i],2)) redis.call('HSET',KEYS[3],last,ARGV[i+1]) end return last`,
     (C,K,A)=>{let last=0;for(let i=0;i<A.length;i+=2){last=C.INCR(K[0]);C.HSET(K[1],String(last),'{"id":'+last+","+A[i].slice(1));C.HSET(K[2],String(last),A[i+1]);}return last;});
-  const NO_BIN=new Set(["SEQ","READ_BY","CERT_SEQ","AUDIT","MSG_LOG","EMAILS","SATT","TODAY_REG","TODAY_REG_AN","STAFF_TODAY","SUBS","SYS","CONSENT","HOMEWORK_DONE"]);
+  const NO_BIN=new Set(["SEQ","READ_BY","CERT_SEQ","AUDIT","MSG_LOG","EMAILS","SATT","TODAY_REG","TODAY_REG_AN","ATT_LOG","STAFF_TODAY","SUBS","SYS","CONSENT","HOMEWORK_DONE"]);
   const labelOf=(x,k)=>{if(x&&typeof x==="object"&&!Array.isArray(x)){const nm=x.name||x.n||x.title||x.subject||x.sub||x.note||x.text||"";const id=x.id||x.rc||x.acc||"";return String([id,nm].filter(Boolean).join(" · ")||k||"item").slice(0,160);}return String(k!=null?k+": ":"")+String(JSON.stringify(x)).slice(0,120);};
   function toBin(sess,name,a,b,out){
     if(NO_BIN.has(name)||a==null)return;
@@ -150,7 +150,9 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     const def=DEFAULT_PW[kind]||"";
     return pw.length===def.length&&crypto.timingSafeEqual(Buffer.from(pw),Buffer.from(def));
   }
-  async function setPw(uid,pw){const salt=crypto.randomBytes(16).toString("hex"),h=await hashPw(pw,salt),at=new Date().toISOString();await D.setPw(uid,salt,h,at);}
+  async function setPw(uid,pw,personal){const salt=crypto.randomBytes(16).toString("hex"),h=await hashPw(pw,salt),at=new Date().toISOString();await D.setPw(uid,salt,h,at,!!personal);}
+  /* a password the user chose themselves is "personal"; one set by admin/import/onboarding/reset is temporary and must be changed on next login */
+  const mustChangePw=key=>{const row=D.PW.get(key);return !row||row.personal!==true;};
   const IDLE=24*3600e3; /* longest allowed; the real limit comes from System settings */
   const famSess=s=>s.role==="student";
   const idleOf=s=>Math.min(IDLE,Math.max(5,+(famSess(s)?SYSV().famMins:SYSV().staffMins)||60)*60e3);
@@ -160,7 +162,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   function resolveLogin(tab,user){
     const u=String(user||"").trim().toUpperCase();
     if(tab==="director")return u==="DIRECTOR"?{role:"director",uid:"director",kind:"director"}:null;
-    if(tab==="principal"){const p=MEM.OFFICE.find(o=>o.okey==="principal");return (u==="PRINCIPAL"||u===p.id)?{role:"principal",uid:p.id,kind:"principal"}:null;}
+    if(tab==="principal"){const p=MEM.OFFICE.find(o=>o.okey==="principal");if(!p)return null;const m=(u==="PRINCIPAL")?p:MEM.OFFICE.find(o=>o.okey==="principal"&&o.id===u);return m?{role:"principal",uid:m.id,kind:"principal"}:null;}
     if(tab==="teacher"){const t=MEM.TEACHERS.find(x=>x.id===u);return t?{role:"teacher",uid:t.id,kind:"teacher"}:null;}
     if(tab==="admin"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey==="admin");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
     /* v67: the exam cell login is closed; exam work is a faculty duty now */
@@ -286,14 +288,14 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     else if(sess.role==="teacher")user=MEM.TEACHERS.find(t=>t.id===sess.uid);
     else user=MEM.STUDENTS.find(s=>s.id===sess.uid);
     const an=aliasMaps().byKey[lockKeyOf(sess)];
-    return {role:sess.role,uid:sess.uid,okey:sess.okey||null,parent:!!sess.parent,name:user?(user.n||user.name):sess.uid,loginName:(an&&an.name)||null};
+    return {role:sess.role,uid:sess.uid,okey:sess.okey||null,parent:!!sess.parent,name:user?(user.n||user.name):sess.uid,loginName:(an&&an.name)||null,mustPw:mustChangePw(lockKeyOf(sess))};
   }
 
   /* ---------------- history: who did what, and when (written by the server only) ---------------- */
   const OFFICE_TITLE={front:"Reception",accounts:"Accountant",exam:"Exam coordinator",hr:"HR",librarian:"Librarian",transport:"Transport head",gate:"Gate security",nurse:"Nurse",stores:"Stores",warden:"Hostel warden",admin:"Admin"};
   function roleOf(sess){if(!sess)return "";if(sess.role==="director")return "Director";if(sess.role==="principal")return "Principal";if(sess.role==="office")return OFFICE_TITLE[sess.okey]||"Office";if(sess.role==="teacher")return "Faculty";return sess.parent?"Parent":"Student";}
   const AREA={TEACHERS:"Staff",OFFICE:"Staff",STUDENTS:"Students",BOARDS:"Boards",GRID:"Timetable",ASSIGN:"Subject allotment",SUBS:"Substitution",SUBS_AUTO:"Substitution",STAFF_TODAY:"Staff attendance",
-    TODAY_REG:"Attendance FN",TODAY_REG_AN:"Attendance AN",HOMEWORK:"Homework",DIARY:"Class diary",SYLLABUS:"Syllabus",EXAMS:"Exams",MARKS:"Marks",LOCK:"Marks lock",REMARKS:"Report card remarks",PUBLISHED:"Results",
+    TODAY_REG:"Attendance FN",TODAY_REG_AN:"Attendance AN",ATT_LOG:"Attendance of past days",HOMEWORK:"Homework",DIARY:"Class diary",SYLLABUS:"Syllabus",EXAMS:"Exams",MARKS:"Marks",LOCK:"Marks lock",REMARKS:"Report card remarks",PUBLISHED:"Results",
     CONCESSIONS:"Fee concessions",PAYMENTS:"Fee payments",PREV_DUES:"Arrears",REMINDERS:"Fee reminders",AUTOPAY:"Autopay",EXPENSES:"Expenses",FUNNEL:"Admissions",SEATS:"Admissions",ENQUIRIES:"Enquiries",APPLICATIONS:"Applications",
     CERTS:"Certificates",WINS:"Victory posts",ACHIEVE:"Sports achievements",FEEDBACK:"Student feedback",ASSESS:"Student records",SECTIONS:"Classes and sections",PROMO:"Year-end promotion",PTM_ATT:"Parent meeting attendance",ALUMNI:"Alumni",OD_FORMS:"On-duty forms",TC_REQ:"Transfer certificates",NOTICES:"Circulars",AUTO_RULES:"Auto messages",EVENTS:"Events",CONSENT:"Consent forms",PTM:"Parent meetings",PTM_MEET:"Parent meetings",CHATS:"Parent chat",
     ROUTES:"Transport",BOARDED:"Bus boarding",VISITORS:"Gate visitors",EARLY:"Early leave",HANDOVERS:"Child pickup",HEALTH:"Health",INCIDENTS:"Incidents",COUNSEL:"Counselling",LEAVE_BAL:"Leave",LEAVE_HISTORY:"Leave",
@@ -386,6 +388,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   }
   function grCsv(rows){const q=v=>{const s=String(v==null?"":v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
     return "\ufeff"+[GR_COLS.map(c=>c[1]).join(","),...rows.map(r=>GR_COLS.map(([k])=>q(k==="kind"?KIND_T[r.kind]||r.kind:r[k])).join(","))].join("\r\n");}
+  const DAY=require("./day.js")({D,hist,log});
   /* ---------------- housekeeping (hourly, any copy, one at a time): gate register, bin, backups, old logins, voice notes, SMS ---------------- */
   async function housekeep(){
     const out={};
@@ -415,7 +418,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   async function jobs(force){
     const did={};
     if((force||every("hk",10*60e3))&&(force||await due("hk",3600)))did.housekeeping=await housekeep();
-    if(force||every("attsum",3*60e3))did.attsum=await locked(()=>push.attendanceSummary(false));
+    if(force||every("attsum",3*60e3))did.attsum=await locked(async()=>{await DAY.roll();return push.attendanceSummary(false);});
     if((MEM.EMAILS||[]).some(e=>e.status==="Ready to send")&&mailReady()&&(force||every("mail",30e3))&&(force||await due("mail",30))){await flushOutbox();did.mail=true;}
     if(SMS.ready()&&(force||every("sms",15e3))&&(force||await due("sms",15))){await locked(async()=>{await D.pull(true);await SMS.daily();await D.flush();});await SMS.pump();did.sms=true;}
     if(SMS.ready()&&(force||every("smstrack",120e3))&&(force||await due("smstrack",120)))await SMS.track();
@@ -460,7 +463,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       const lockKey=u?(u.kind==="family"?u.uid+(parent?":parent":":student"):u.uid):"";
       if(ok&&SYSV().maint&&!maintOk(u)){json(res,503,{error:SYSV().maintMsg||"The ERP is closed for maintenance for a short while. Please try again later."});return;}
       if(ok&&u.kind==="family"&&(parent?SYSV().parentLogin===false:SYSV().studentLogin===false)){json(res,403,{error:(parent?"Parent":"Student")+" logins are switched off by the school for now."});return;}
-      if(ok&&LOCKS().has(lockKey)){hist(null,"blocked","Login","Login refused: account is locked ("+lockKey+")",null,ip,String(b.user||"?").slice(0,40));json(res,403,{error:"This login is locked. Ask the school office."});return;}
+      if(ok&&LOCKS().has(lockKey)){hist(null,"blocked","Login","Login refused: account is locked ("+lockKey+")",null,ip,String(b.user||"?").slice(0,40));json(res,403,{error:"This login is locked. Ask the admin."});return;}
       if(!ok){await failed(failKey);hist(null,"failed","Login","Wrong ID or password for "+String(b.user||"").slice(0,40)+" ("+String(b.tab||"")+" tab)",null,ip,String(b.user||"?").slice(0,40));json(res,401,{error:"wrong"});return;}
       await clearFails(failKey);
       const token=crypto.randomBytes(32).toString("hex"),t=Date.now();
@@ -504,7 +507,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       const uid=lockKeyOf(sess),kind=sess.role==="student"?(sess.parent?"parent":"student"):sess.role;
       if(!(await checkPw(uid,kind,String(b.current||"")))){json(res,400,{error:"Your current password is not right."});return;}
       if(nw.length<8){json(res,400,{error:"Use at least 8 characters for the new password."});return;}
-      await setPw(uid,nw);hist(sess,"login","Password","Changed own password",null,ip);json(res,200,{ok:true});return;
+      await setPw(uid,nw,true);hist(sess,"login","Password","Changed own password",null,ip);json(res,200,{ok:true});return;
     }
     if(route==="POST /api/username"){
       const b=await body(req,1024),raw=String(b.name||"").trim();
@@ -608,6 +611,37 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
         if(!a){json(res,404,{error:"No such login."});return;}
         await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){o={};}if(!o[a.key])return cur;delete o[a.key];return JSON.stringify(o);});
         hist(sess,"security","Security","Cleared the custom username of "+a.name+" ("+a.key+")",null,ip);json(res,200,{ok:true});return;
+      }
+      /* the admin changes their own employee ID. It is also the login ID, so the password, photo, username,
+         phone notifications, open logins and every record that names the old ID move to the new one. */
+      if(route==="POST /api/admin/my-id"){
+        const b=await body(req,1024),id=String(b.id||"").trim().toUpperCase(),old=sess.uid;
+        if(!/^[A-Z0-9][A-Z0-9-]{2,19}$/.test(id)){json(res,400,{error:"Use 3\u201320 letters, numbers or hyphens for the employee ID, e.g. EMP-200."});return;}
+        if(id===old){json(res,200,{ok:true,id});return;}
+        await D.pull(true);
+        const names=aliasMaps().byKey;
+        if(id==="DIRECTOR"||id==="PRINCIPAL"||[...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[]),...MEM.STUDENTS].some(x=>String(x.id).toUpperCase()===id)||D.PW.has(id)
+          ||Object.keys(names).some(k=>names[k]&&String(names[k].name).toUpperCase()===id)){json(res,409,{error:id+" is already used. Choose another ID."});return;}
+        const move=v=>{if(v===old)return id;if(Array.isArray(v))return v.map(move);
+          if(v&&typeof v==="object")return Object.fromEntries(Object.entries(v).map(([k,x])=>[k===old?id:k,move(x)]));return v;};
+        const q=JSON.stringify(old),ch=Object.keys(MEM).filter(n=>(JSON.stringify(MEM[n])||"").includes(q));
+        const pw=D.PW.get(old);
+        /* the password goes first, so the login works the moment the record has its new ID */
+        if(pw){await kv.pipe([["HSET",P+"pw",id,JSON.stringify(pw)],["INCR",P+"pwrev"]]);D.PW.set(id,pw);}
+        try{ch.forEach(n=>{MEM[n]=move(MEM[n]);});await save(ch);}
+        catch(e){D.PW.delete(id);
+          try{await D.reload(ch);await kv.pipe([["HDEL",P+"pw",id],["INCR",P+"pwrev"]]);}catch(e2){console.error("my-id undo:",e2);}
+          throw e;}
+        const mine=(await D.sessAll()).filter(r=>r.uid===old&&r.role==="office");
+        for(const {token,...s} of mine){const n={...s,uid:id};D.sessTouch(token,n);await D.sessPut(token,n);}
+        await kv.one(["INCR",P+"sessrev"]);
+        const av=await kv.one(["HGET",P+"avatars",old]);
+        if(av)await kv.pipe([["HSET",P+"avatars",id,av],["HDEL",P+"avatars",old]]);
+        await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){return cur;}if(!o[old])return cur;o[id]={...o[old],loginId:id};delete o[old];return JSON.stringify(o);});
+        await D.metaUpdate("push_subs",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){return cur;}let hit=false;Object.values(o).forEach(x=>{if(x&&x.uid===old){x.uid=id;hit=true;}});return hit?JSON.stringify(o):cur;});
+        if(pw){await kv.pipe([["HDEL",P+"pw",old],["INCR",P+"pwrev"]]);D.PW.delete(old);}
+        hist({...sess,uid:id},"security","Profile","Changed own employee ID from "+old+" to "+id,null,ip);
+        json(res,200,{ok:true,id});return;
       }
       /* new staff: make a login password for each and email it with their username */
       if(route==="POST /api/admin/welcome"){
@@ -923,6 +957,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       }
       await locked(async()=>{
         await D.pull(req.method==="POST");
+        await DAY.roll();
         await api(req,res,url);
       },req.method+" "+url.pathname);
       if(req._after)await req._after();

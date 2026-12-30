@@ -129,7 +129,7 @@ FORM.lpSave=d=>{
   const pl={by:id,date:DAY_DATE[day],day,p,cls:x.cls,sub:x.sub,ch,chName:i.chapters[ch]||"",topic:d.topic||"",obj:d.obj||"",method:d.method||"",how:d.how||"",aids:d.aids||"",hw:d.hw||"",
     status,finish:false,note:d.note||old.note||"",hwPosted:!!old.hwPosted,syl:!!old.syl,at:"Today "+now()};
   if(d.post&&pl.hw&&!old.hwPosted){
-    const due=isoShort(DAY_DATE[nextDay(day)]);
+    const due=(d=>{d.setDate(d.getDate()+(day==="Sat"?2:1));return d.getDate()+" "+MONTHS[d.getMonth()];})(toDate(DAY_DATE[day]));
     HOMEWORK.unshift({id:"HW"+(HW_SEQ++),cls:x.cls,sub:x.sub,text:pl.hw,due,by:id,posted:"Today",done:{}});
     if(typeof rule==="function"&&rule("homework"))message("Parents and students of "+cl(x.cls),`${x.sub} homework: ${pl.hw} (due ${due})`,"App","homework");
     pl.hwPosted=true;
@@ -146,12 +146,12 @@ const sv=PAGES.syllabus.view;
 PAGES.syllabus.view=function(){
   if(tab("syt","track")!=="plans")return sv.call(this).replace(/(<button type="button" role="tab" data-ui="syt:staff"[^>]*>Staff boards<\/button>)/,'$1<button type="button" role="tab" data-ui="syt:plans" aria-selected="false">Teaching plans</button>');
   const tabs=subtabs("syt",[["track","Progress"],["lists","Chapter lists"],["staff","Staff boards"],["plans","Teaching plans"]]);
-  const day=tab("lpd",TODAY.day);
+  const day=tab("lpd",pickDay());
   const rows=TEACHERS.filter(t=>t.kind!=="office").map(t=>{const per=daySchedule(t.id,day).periods.filter(x=>x.kind==="class");
     const pls=per.map(x=>planOf(t.id,day,x.p)).filter(Boolean);
     return {t,per,pls,taught:pls.filter(x=>x.status==="taught").length,partly:pls.filter(x=>x.status==="partly").length,not:pls.filter(x=>x.status==="not").length};}).filter(r=>r.per.length);
   const tot=sum(rows.map(r=>r.per.length)),pl=sum(rows.map(r=>r.pls.length)),tg=sum(rows.map(r=>r.taught));
-  return tabs+`<div class="row">${selectUI("lpd","Day",DAYS.map(d=>[d,d+" "+isoShort(DAY_DATE[d])+(d===TODAY.day?" (today)":"")]),TODAY.day)}</div>
+  return tabs+`<div class="row">${selectUI("lpd","Day",DAYS.map(d=>[d,d+" "+isoShort(DAY_DATE[d])+(d===TODAY.day?" (today)":"")]),pickDay())}</div>
     <div class="grid g3">${stat("Periods planned",pl+" / "+tot,pct(pl,tot)+"% of class periods",{bar:pct(pl,tot)})}${stat("Taught as planned",tg,isPastOrToday(day)?"marked by teachers":"day not reached yet")}${stat("Teachers without plans",rows.filter(r=>!r.pls.length).length,"for "+day,{tone:rows.some(r=>!r.pls.length)?"amber":"green"})}</div>
     ${table(["Teacher","#Periods","#Planned","#Taught","#Partly","#Not taught","Chapters planned"],rows.map(r=>`<tr><td><b>${esc(r.t.n)}</b> <span class="sub">${r.t.id}</span></td><td class="num">${r.per.length}</td><td class="num">${r.pls.length}</td><td class="num">${r.taught}</td><td class="num">${r.partly}</td><td class="num">${r.not}</td>
       <td class="wrap">${r.pls.length?r.pls.map(x=>`<span class="sub">${x.p}</span> ${esc(x.cls)} ${esc(x.sub)}: Ch ${x.ch+1} ${esc(x.chName)}${x.topic?" · "+esc(x.topic):""}`).join("<br>"):`<span class="sub">No plan yet</span>`}</td></tr>`),900)}`;

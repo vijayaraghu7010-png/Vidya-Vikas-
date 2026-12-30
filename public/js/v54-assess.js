@@ -24,20 +24,22 @@ const pctDone=s=>Math.round(doneOf(s)*100/NEED.length);
 /* ---------- attendance by month (June to April) ---------- */
 const MONTHS=[[2026,5],[2026,6],[2026,7],[2026,8],[2026,9],[2026,10],[2026,11],[2027,0],[2027,1],[2027,2],[2027,3]];
 const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+/* the registers the school really took: past days from ATT_LOG, today from today's registers. A day without a register is left out. */
 function monthDays(st,y,m){
-  if(y===2026&&m===10&&typeof novemberHistory==="function")return novemberHistory(st);
-  if(y===2026&&m===11&&typeof attendanceHistory==="function")return attendanceHistory(st);
-  if(new Date(y,m,1)>new Date(2026,11,31))return null;
-  const r=rng(st.id+"m"+y+"-"+m),n=new Date(y,m+1,0).getDate(),out=[];
-  for(let d=1;d<=n;d++){const wd=new Date(y,m,d).getDay(),second=wd===6&&d>7&&d<=14;
-    if(wd===0||second){out.push({d,v:"h"});continue;}
-    const x=r();out.push({d,v:x<(st.att/100-.04)?"p":x<.96?"a":"l"});}
+  const ym=y+"-"+String(m+1).padStart(2,"0");if(ym>todayISO.slice(0,7))return null;
+  const n=new Date(y,m+1,0).getDate(),out=[];
+  for(let d=1;d<=n;d++){const iso=ym+"-"+String(d).padStart(2,"0");
+    if(iso>todayISO){out.push({d,v:"f"});continue;}
+    const r=iso===todayISO?todayRec(st):attDay(st.id,iso);
+    if(r)out.push({d,...r});else if(new Date(y,m,d).getDay()===0)out.push({d,v:"h"});}
   return out;
 }
+function todayRec(st){const m=R=>{const r=R[st.cls];return r&&r.marked?(r.marks||{})[st.id]:null;},f=m(TODAY_REG),a=m(TODAY_REG_AN);if(!f&&!a)return null;
+  if(f&&a&&(f==="A")!==(a==="A"))return {v:"p",half:true};const x=f||a;return {v:x==="A"?"a":x==="L"?"l":"p"};}
 window.vvMonthDays=monthDays;
 function attRows(st){
   return MONTHS.map(([y,m])=>{const h=monthDays(st,y,m);if(!h)return {lab:MN[m]+" "+String(y).slice(2),none:true};
-    const days=h.filter(x=>x.v!=="h"&&x.v!=="f"),p=days.filter(x=>x.v==="p").length,l=days.filter(x=>x.v==="l").length,a=days.filter(x=>x.v==="a").length;
+    const days=h.filter(x=>x.v!=="h"&&x.v!=="f");if(!days.length)return {lab:MN[m]+" "+String(y).slice(2),none:true};const p=days.filter(x=>x.v==="p").length,l=days.filter(x=>x.v==="l").length,a=days.filter(x=>x.v==="a").length;
     return {lab:MN[m]+" "+String(y).slice(2),wd:days.length,pr:p+l,ab:a,late:l,pc:days.length?Math.round((p+l)*1000/days.length)/10:0};});
 }
 
@@ -168,7 +170,7 @@ window.asxImgErr=img=>{const n=+(img.dataset.r||0);if(n<2){img.dataset.r=n+1;set
 const fmtAt=iso=>{const d=new Date(iso);return isNaN(d)?String(iso):d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});};
 
 /* ---------- the page ---------- */
-function classOf(){if(isCT())return S.user.ct;const c=S.ui.asxCls;return CLASSES.includes(c)?c:CLASSES[0];}
+function classOf(){if(isCT())return S.user.ct;const c=S.ui.asxCls;return CLASSES.includes(c)?c:(S.user&&S.user.ct)||CLASSES[0];}
 PAGES.tassess={name:"Assessment record",icon:"doc",mod:"core",
   title:()=>"Student assessment record",
   sub:()=>isCT()?"Class "+S.user.ct+" · one record per student. Most of it fills itself from admission, attendance and marks.":"One record per student. Most of it fills itself from admission, attendance and marks.",

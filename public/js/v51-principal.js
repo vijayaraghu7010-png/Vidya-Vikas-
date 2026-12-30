@@ -177,6 +177,7 @@ function dayNow(){const d=new Date(),m=d.getHours()*60+d.getMinutes(),mm=x=>{con
   const P=PERIODS.map(([n,t],i)=>({n,s:mm(t),e:i+1<PERIODS.length?mm(PERIODS[i+1][1]):mm(t)+45}));
   const st=P[0].s,en=P[P.length-1].e,pc=Math.max(0,Math.min(100,(m-st)/(en-st)*100));
   const fmt=x=>String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0");
+  if(TODAY.day==="Sun")return {pc:0,now:"No school today",next:"It is Sunday",P};
   if(m<st)return {pc:0,now:"School starts at "+fmt(st),next:"Period I first",P};
   if(m>=en)return {pc:100,now:"School day is over",next:"Classes ended at "+fmt(en),P};
   const c=P.find(x=>m>=x.s&&m<x.e)||P[0],i=P.indexOf(c),nx=P[i+1];
@@ -199,7 +200,7 @@ PAGES.dash.view=function(){
   const N=dayNow();
   clearInterval(window.__pcTick);window.__pcTick=setInterval(()=>{const el=document.querySelector(".pc-now");if(!el||S.page!=="dash"){clearInterval(window.__pcTick);return;}
     const x=dayNow();el.querySelector(".pc-now-a").textContent=x.now;el.querySelector(".pc-now-b").textContent=x.next;el.querySelector(".pc-day i").style.width=x.pc+"%";},30000);
-  const today=+TODAY.short.split(" ")[0],events=arr(CAL).filter(e=>e.d>=today).sort((x,y)=>x.d-y.d).slice(0,4);
+  const events=calNext(4);
   const tasks=arr(G("DIR_TASKS")).filter(x=>x.status!=="done");
   const more=tab("pcx","");
   const showW=tab("pcw","")==="all"?W:W.slice(0,6);
@@ -279,8 +280,8 @@ PAGES.dash.view=function(){
     </section>
     <section class="pc-card" aria-labelledby="pc-uh">
       <header><h3 id="pc-uh">Coming up</h3><button class="btn sm" data-ui="pcx:${more==="cal"?"":"cal"}">${more==="cal"?"Hide calendar":"Calendar"}</button></header>
-      ${events.map(e=>`<div class="pc-line"><span class="pc-date"><b>${e.d}</b>${esc(TODAY.month.slice(0,3))}</span><span class="grow"><b>${esc(e.title)}</b><small>${e.d===today?"Today":esc(e.type||"")}${e.time?" · "+esc(e.time):""}</small></span></div>`).join("")||`<div class="sub">Nothing scheduled.</div>`}
-      ${typeof ASSEMBLY!=="undefined"?`<div class="pc-line pc-asm"><span class="grow">Assembly: <b>${cl(ASSEMBLY.cls)}</b> · ${esc(ASSEMBLY.time)}</span><button class="btn sm" data-ui="pcx:${more==="asm"?"":"asm"}">${more==="asm"?"Hide":"Details"}</button></div>`:""}
+      ${events.map(e=>`<div class="pc-line"><span class="pc-date"><b>${e.d}</b>${esc(isoShort(calISO(e)).split(" ")[1])}</span><span class="grow"><b>${esc(e.title)}</b><small>${calISO(e)===todayISO?"Today":esc(e.type||"")}${e.time?" · "+esc(e.time):""}</small></span></div>`).join("")||`<div class="sub">Nothing scheduled.</div>`}
+      ${typeof ASSEMBLY!=="undefined"?`<div class="pc-line pc-asm"><span class="grow">Assembly: <b>${cl(ASSEMBLY_ROTA[TODAY.day]||ASSEMBLY.cls)}</b> · ${esc(ASSEMBLY.time)}</span><button class="btn sm" data-ui="pcx:${more==="asm"?"":"asm"}">${more==="asm"?"Hide":"Details"}</button></div>`:""}
     </section>
   </div>
   ${more==="att"&&typeof dashAttendance==="function"?dashAttendance():more==="cal"&&typeof dashCalendar==="function"?dashCalendar():more==="asm"&&typeof dashAssembly==="function"?dashAssembly():""}

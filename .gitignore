@@ -29,3 +29,13 @@ docs/
 
 # full textbook text for the paper writer (built from the school's PDFs; not for the public repo)
 server/books/
+
+# local HTTPS dev certificate and private key (never in git)
+certs/
+
+# local-only login notes and scratch files (may hold passwords; never in git)
+login.json
+tlogin.json
+selfapprove.json
+parent.txt
+teacher.txt

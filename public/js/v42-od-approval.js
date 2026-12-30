@@ -135,7 +135,7 @@ window.vvPrintSel=sel=>{const n=document.querySelector(sel);if(n)window.vvPrintH
 /* ---------- On duty (OD) in the class attendance ----------
    A student on an approved on-duty form is marked "O" (On duty) for those days: counted as present, never as absent. */
 (function(){
-const today=()=>DAY_DATE[TODAY.day];
+const today=()=>todayISO;
 const odFor=sid=>OD_FORMS.find(f=>(f.status||"approved")==="approved"&&(f.sids||[]).includes(sid)&&f.from<=today()&&(f.to||f.from)>=today());
 window.vvOdFor=odFor;
 /* the class teacher's register: OD students are set to "O" and can't be changed */

@@ -94,7 +94,7 @@ function todayMark(s){
 function monthOf(s,y,m){
   const n=new Date(y,m+1,0).getDate(),now=NOW(),isNow=y===now.getFullYear()&&m===now.getMonth(),today=now.getDate();
   const h=(typeof window.vvMonthDays==="function"&&window.vvMonthDays(s,y,m))||[];
-  const at=Object.fromEntries(h.map(x=>[x.d,x.v]));
+  const at=Object.fromEntries(h.map(x=>[x.d,x.half?"½":x.v]));
   const out=[];
   for(let d=1;d<=n;d++){
     if(isNow&&d>today){out.push({d,v:""});continue;}
@@ -102,7 +102,7 @@ function monthOf(s,y,m){
     if(gen==="h"){out.push({d,v:"H"});continue;}
     if(isNow&&d===today){const t=todayMark(s);out.push({d,v:t||"–"});continue;}
     if(gen==="f"||gen==null){out.push({d,v:wd===0?"H":""});continue;}
-    out.push({d,v:gen==="p"?"P":gen==="a"?"A":"L"});
+    out.push({d,v:gen==="½"?"½":gen==="p"?"P":gen==="a"?"A":"L"});
   }
   return out;
 }

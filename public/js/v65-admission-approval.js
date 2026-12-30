@@ -139,7 +139,7 @@ const SEEN=new Set();
 const banner=()=>{const P=pend(),n=P.length,rmN=P.filter(isRm).length,adN=n-rmN;return n?`<div class="ar-banner"><div><b>${[adN?adN+" new admission"+(adN>1?"s":""):"",rmN?rmN+" student removal or move"+(rmN>1?"s":""):""].filter(Boolean).join(" and ")} waiting for you</b><span>${adN?"Admissions come with the admission sheet and documents. ":""}${rmN?"Removals are asked by the class in-charge with the reason.":""}</span></div><button class="btn primary" data-act="arOpen">Review now</button></div>`:"";};
 ["admissions","approvals","students"].forEach(id=>{const P=PAGES[id];if(!P)return;const v=P.view;P.view=function(){const h=v.apply(this,arguments);return isP()?banner()+h:h;};});
 /* ---------- 3 · class in-charge: remove a student (the principal confirms) and admit a new child (the principal approves) ---------- */
-const CTc=()=>S.role==="teacher"&&typeof me==="function"&&me()&&me().ct;
+const CTc=()=>["teacher","principal"].includes(S.role)&&typeof me==="function"&&me()&&me().ct;
 const isRm=r=>r.kind==="remove"||r.kind==="move";const isMv=r=>r.kind==="move";
 const WHYMV=["Section change asked by the parents","Change of group (subjects)","Change of board (CBSE / State board)","Moved to another class","Other"];
 const WHY=["Left the school","Transfer certificate (TC) taken","Moved to another town","Long absence, not coming back","Other"];
@@ -182,7 +182,10 @@ FORM.rmSend=d=>{if(!CTc())return;const c=me().ct,s=STUDENTS.find(x=>x.id===d.sid
   audit("Asked the principal to remove "+s.name+" ("+s.id+") from "+c+": "+d.reason,"Staff only");
   closeModal();toast("Sent to the principal · "+s.name+" stays in "+c+" until confirmed");save();};
 /* the class in-charge's own admission form also goes to the principal */
-if(FORM.ctAdmit){FORM.ctAdmit=function(d){if(!CTc())return;const c=me().ct;d.cls=c;const bad=A().checkStu&&A().checkStu(d);if(bad){toast(bad);return;}
+if(FORM.ctAdmit){const direct=FORM.ctAdmit;FORM.ctAdmit=function(d){if(!CTc())return;
+  /* a principal is the one who approves, so their own new student is added at once */
+  if(S.role==="principal")return direct.apply(this,arguments);
+  const c=me().ct;d.cls=c;const bad=A().checkStu&&A().checkStu(d);if(bad){toast(bad);return;}
   const fields={};Object.entries(d).forEach(([k,v])=>{if(typeof v==="string"||typeof v==="number"||typeof v==="boolean")fields[k]=v;});
   ADM_REQ.unshift({id:"AR-"+Date.now().toString(36).toUpperCase(),kind:"admit",status:"pending",by:S.user.id,byName:S.user.n||"",at:nowTxt(),d:fields,docs:{}});
   audit("Sent the admission of "+String(d.name).trim()+" ("+c+") to the principal for approval","Staff only");

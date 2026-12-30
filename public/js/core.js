@@ -19,14 +19,17 @@ const tname=id=>{const s=stf(id);return s?s.n:"—";};
 const now=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const avgOf=a=>a.length?round1(sum(a)/a.length):0;
+/* a mark may be the string "AB" (absent, from an imported sheet); it counts as 0 in any total or average, but still shows as "AB" */
+const mNum=v=>typeof v==="number"?v:0;
 
 /* ---------- marks helpers ---------- */
 function examPct(st,exam){
-  const ex=EXAMS.find(e=>e.id===exam),m=MARKS[st.id][exam];
-  const v=subsOf(st).map(s=>m[s]).filter(x=>x!=null);
+  const ex=EXAMS.find(e=>e.id===exam),mm=MARKS[st.id],m=mm&&mm[exam];
+  if(!ex||!m)return null;
+  const v=subsOf(st).map(s=>m[s]).filter(x=>x!=null).map(mNum);
   return v.length?round1(sum(v)/(v.length*ex.max)*100):null;
 }
-function term1(st,sub){return (MARKS[st.id].UT1[sub]||0)+(MARKS[st.id].HY[sub]||0);} // out of 100
+function term1(st,sub){const m=MARKS[st.id];if(!m)return 0;return mNum((m.UT1||{})[sub])+mNum((m.HY||{})[sub]);} // out of 100 (legacy UT1+HY scheme; 0 when those exams are absent/AB)
 function term1Pct(st){return avgOf(subsOf(st).map(s=>term1(st,s)));}
 function skillsOf(st){const r=rng(st.id+"sk");return SKILLS.map(k=>[k,Math.round(55+r()*40)]);}
 function classRank(st){if(S.role==="student"&&SYNC.extra.ranks&&SYNC.extra.ranks[st.id])return SYNC.extra.ranks[st.id];return STUDENTS.filter(x=>x.cls===st.cls).sort((a,b)=>term1Pct(b)-term1Pct(a)).findIndex(x=>x.id===st.id)+1;}
@@ -262,8 +265,7 @@ function gate(){
         <div class="err" id="loginErr" role="alert" hidden></div>
         <button class="btn primary" type="submit" id="loginBtn">Log in</button>
       </form>
-      <div class="creds"><b>Demo logins</b>${demo}</div>
-      <p class="sub gate-foot">Passwords are checked by the school server. Demo data: names and numbers are made up.</p>
+      <p class="sub gate-foot">Passwords are checked by the school server.</p>
     </div>
   </div></div></div>`;
 }
@@ -340,7 +342,7 @@ function render(keep){
   const ov=$(".modal,.drawer"),otop=keep&&ov?ov.scrollTop:0;
   const act=document.activeElement,fid=act&&act.id&&act.matches("input,textarea")?act.id:null,pos=fid?act.selectionStart:null;
   const nv=$(".rail .nav"),rl=$(".rail"),navTop=nv?nv.scrollTop:0,railTop=rl?rl.scrollTop:0;
-  $("#root").innerHTML=S.role?shell():gate();
+  $("#root").innerHTML=S.role?(S.mustPw?pwGate():shell()):gate();
   if(isDirector())document.querySelectorAll("#root .pad [data-act],#overlay [data-act]").forEach(el=>{if(!READ_ACTS.has(el.dataset.act))el.remove();});
   const nv2=$(".rail .nav"),rl2=$(".rail");if(nv2)nv2.scrollTop=navTop;if(rl2)rl2.scrollTop=railTop;
   $("#overlay").innerHTML=overlayHTML();
@@ -352,7 +354,7 @@ function render(keep){
 }
 function go(id){S.page=id;S.overlay=null;S.navOpen=false;render();const w=$("#work");if(w)w.scrollTop=0;}
 function signIn(res,quiet){
-  Object.assign(S,{role:res.role,user:res.user,parent:!!res.parent,loginName:res.loginName||null,ui:{},overlay:null,okey:res.role==="office"?res.user.okey:null,board:"both"});
+  Object.assign(S,{role:res.role,user:res.user,parent:!!res.parent,loginName:res.loginName||null,mustPw:!!res.mustPw,ui:{},overlay:null,okey:res.role==="office"?res.user.okey:null,board:"both"});
   if(res.role==="student")S.child=res.user.id;
   S.page=menu()[0][1][0];
   if(!quiet)audit("Logged in","Staff only");
@@ -360,6 +362,32 @@ function signIn(res,quiet){
   if(!quiet)toast("Welcome, "+(S.parent?res.user.father:res.user.n||res.user.name));
 }
 function loginError(m){const el=$("#loginErr");if(el){el.textContent=m;el.hidden=!m;}}
+
+/* ---------- force a new password on first login (shared/demo passwords are temporary) ---------- */
+function pwGate(){
+  const who=S.parent?(S.user.father||S.user.name||""):(S.user.n||S.user.name||"");
+  return `<div class="gate"><div class="gate-side" style="width:100%"><div class="gate-in">
+    <div class="gate-brand"><div class="mark">${logoImg("lg")}<div><b>${esc(SCHOOL.name)}</b><span class="gate-yr">School ERP · ${SCHOOL.year}</span></div></div></div>
+    <div class="gate-card">
+      <div class="hdr"><div><h2>Set your own password</h2><p class="sub">Welcome${who?", "+esc(who):""}. You logged in with a temporary password. For your security, please set your own password before you continue.</p></div></div>
+      <form data-form="pwForce" class="login" autocomplete="off" novalidate>
+        <div class="field"><label for="pf-c">Current (temporary) password</label><input id="pf-c" name="current" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="pf-n">New password</label><input id="pf-n" name="next" type="password" autocomplete="new-password" minlength="8" required><small class="sub">At least 8 characters</small></div>
+        <div class="field"><label for="pf-r">New password again</label><input id="pf-r" name="again" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div class="err" id="loginErr" role="alert" hidden></div>
+        <button class="btn primary" type="submit">Save and continue</button>
+      </form>
+      <p class="sub gate-foot"><a href="#" data-act="logout">Log out instead</a></p>
+    </div>
+  </div></div></div>`;
+}
+FORM.pwForce=async d=>{const n=String(d.next||"");
+  if(n.length<8){loginError("Use at least 8 characters for the new password.");return;}
+  if(n!==String(d.again||"")){loginError("The two new passwords are not the same.");return;}
+  if(n===String(d.current||"")){loginError("Choose a password different from the temporary one.");return;}
+  try{await apiCall("POST","/api/password",{current:String(d.current||""),next:n});S.mustPw=false;render();toast("Password set. Welcome!");}
+  catch(e){loginError(e.message||"Couldn't set the password.");}};
+DIR_FORMS.add("pwForce");
 
 /* =========================== events =========================== */
 ACT.theme=()=>{setTheme(isDark()?"light":"dark");render(true);};
@@ -474,26 +502,35 @@ function staffContact(u){
   return u;
 }
 const normPhone=v=>{const d=String(v||"").replace(/\D/g,"").replace(/^(91|0)(?=\d{10}$)/,"");return d.length===10&&/^[6-9]/.test(d)?"+91 "+d.slice(0,5)+" "+d.slice(5):null;};
+/* the admin keeps the staff records, so the admin's own profile is fully editable; other staff ask HR */
+const fullProfile=()=>S.role==="office"&&!!S.user&&S.user.okey==="admin";
 function profileForm(){
-  const u=S.user,kid=S.role==="student";
+  const u=S.user,kid=S.role==="student",all=fullProfile();
   const f=(id,label,name,val,type="text",extra="")=>`<div class="field${extra.includes("full")?" full":""}"><label for="${id}">${label}</label><input id="${id}" name="${name}" type="${type}" value="${esc(val||"")}"${type==="tel"?' inputmode="tel" autocomplete="tel"':""}${type==="email"?' autocomplete="email"':""}${extra.includes("req")?" required":""}></div>`;
   const ro=(label,val)=>`<div class="field"><label>${label}</label><input value="${esc(val||"—")}" readonly tabindex="-1"></div>`;
   let body;
   if(kid&&S.parent){body=`${f("pf1","Father's name","father",u.father,"text","req")}${f("pf2","Mother's name","mother",u.mother,"text","req")}
     ${f("pf3","Phone (used for SMS and app login alerts)","phone",u.phone,"tel","req")}${f("pf4","Other phone","phone2",u.phone2,"tel")}
     ${f("pf5","Email","email",u.email,"email")}${f("pf6","Home address","addr",u.addr,"text","full")}`;}
-  else{staffContact(u);body=`${ro("Name",u.n)}${ro("Employee ID",u.id)}
+  else{staffContact(u);body=`${all?f("pf1","Name","n",u.n,"text","req")+f("pf2","Employee ID","empId",u.id,"text","req"):ro("Name",u.n)+ro("Employee ID",u.id)}
     ${f("pf3","Phone","phone",u.phone,"tel","req")}${f("pf5","Email","email",u.email,"email","req")}
     ${f("pf6","Home address","addr",u.addr,"text","full")}
-    ${f("pf7","Emergency contact name","emName",u.emName)}${f("pf8","Emergency contact phone","emPhone",u.emPhone,"tel")}`;}
+    ${f("pf7","Emergency contact name","emName",u.emName)}${f("pf8","Emergency contact phone","emPhone",u.emPhone,"tel")}
+    ${all?f("pf9","Qualification","qual",u.qual)+f("pf10","Experience (years)","exp",u.exp,"number")+f("pf11","Joined (month year)","joined",u.joined)+f("pf12","Police check (month year)","police",u.police):""}`;}
   return modalFrame("Edit profile",`<form data-form="profSave" id="profForm" class="formgrid" novalidate>${body}
-    <p class="sub full" style="grid-column:1/-1">${kid?"These details are shared with the class teacher and the front office.":"Name, role, subjects and qualifications are kept by HR. Ask the HR office to change them."}</p>
+    <p class="sub full" style="grid-column:1/-1">${kid?"These details are shared with the class teacher and the front office.":all?(S.loginName?"You log in as "+esc(S.loginName)+". Changing the employee ID does not change your username or password.":"Your employee ID is also your login ID. If you change it, log in with the new one from then on. Your password stays the same."):"Name, role, subjects and qualifications are kept by HR. Ask the HR office to change them."}</p>
     <div class="field full" style="grid-column:1/-1"><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn primary">Save changes</button></div></div></form>`,
-    {sub:kid?"Contact details for your family account":"Your contact details"});
+    {sub:kid?"Contact details for your family account":all?"Your details":"Your contact details"});
 }
 ACT.profEdit=()=>openModal(profileForm);
-FORM.profSave=d=>{
-  const u=S.user,kid=S.role==="student",bad=m=>{toast(m);return;};
+FORM.profSave=async d=>{
+  const u=S.user,kid=S.role==="student",all=fullProfile(),bad=m=>{toast(m);return;};
+  const empId=all?String(d.empId||"").trim().toUpperCase():"";
+  if(all){
+    if(!String(d.n||"").trim())return bad("Enter your name");
+    if(empId!==u.id&&!/^[A-Z0-9][A-Z0-9-]{2,19}$/.test(empId))return bad("Use 3–20 letters, numbers or hyphens for the employee ID, e.g. EMP-200");
+    if(String(d.exp||"").trim()&&!(+d.exp>=0&&+d.exp<=60))return bad("Enter the experience in years, 0 to 60");
+  }
   const ph=normPhone(d.phone);if(!ph)return bad("Enter a 10-digit mobile number, e.g. 98450 12345");
   let ph2="";if(d.phone2&&d.phone2.trim()){ph2=normPhone(d.phone2);if(!ph2)return bad("The other phone number doesn't look right");}
   let em="";if(d.emPhone&&d.emPhone.trim()){em=normPhone(d.emPhone);if(!em)return bad("The emergency phone number doesn't look right");}
@@ -503,7 +540,14 @@ FORM.profSave=d=>{
     const upd={father:d.father.trim(),mother:d.mother.trim(),phone:ph,phone2:ph2,email:(d.email||"").trim(),addr:(d.addr||"").trim()};
     famOf(u.fam).forEach(c=>Object.assign(c,upd));Object.assign(u,upd);}
   else Object.assign(u,{phone:ph,email:d.email.trim(),addr:(d.addr||"").trim(),emName:(d.emName||"").trim(),emPhone:em});
-  audit("Updated own profile",kid?"Family":"Staff only");S.overlay=null;render(true);toast("Profile saved");
+  if(all){const t=k=>String(d[k]||"").trim();Object.assign(u,{n:t("n"),qual:t("qual"),joined:t("joined"),police:t("police")});if(t("exp"))u.exp=+t("exp");else delete u.exp;}
+  audit("Updated own profile",kid?"Family":"Staff only");
+  if(all&&empId!==u.id){ /* the ID is also the login: the server moves everything, then the page opens again */
+    if(!(await saveNow(20000)))return bad("No connection to the school server. The employee ID was not changed.");
+    try{await apiCall("POST","/api/admin/my-id",{id:empId});}catch(e){return bad("Employee ID not changed: "+e.message);}
+    stopPolling();location.reload();return;
+  }
+  S.overlay=null;render(true);toast("Profile saved");
 };
 
 /* ---------- profile photo ---------- */

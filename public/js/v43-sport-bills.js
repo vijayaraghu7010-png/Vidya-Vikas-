@@ -7,7 +7,7 @@
 const page=h=>`<div class="ec-page pt-page">${h}</div>`;
 const save=()=>{render(true);if(typeof queueFlush==="function")queueFlush();};
 const nrm=x=>String(x||"").toLowerCase().trim();
-const isoToday=()=>DAY_DATE[TODAY.day];
+const isoToday=()=>todayISO;
 const seq=(list,pre)=>pre+(Math.max(0,...list.map(x=>+String(x.id).split("-").pop()||0))+1);
 const ICON={Football:"⚽",Cricket:"🏏",Volleyball:"🏐",Basketball:"🏀",Kabaddi:"🤼","Kho-Kho":"🏃",Athletics:"🏃",Badminton:"🏸","Table tennis":"🏓",Throwball:"🏐",Hockey:"🏑",Handball:"🤾",Chess:"♟",Yoga:"🧘",Swimming:"🏊",Carrom:"🎯",General:"🧰",Other:"🏅"};
 const ic=s=>ICON[s]||"🏅";

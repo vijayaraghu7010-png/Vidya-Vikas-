@@ -18,7 +18,7 @@ PAGES.gate={name:"Gate and pickup",icon:"gate",mod:"safety",title:"Gate, visitor
           <div class="field"><button class="btn primary">Check</button></div></form>
           ${r?(r.ok?`<div class="note t-green" style="margin-top:14px"><b>Match · ${esc(r.p.name)} (${r.p.rel})</b>May collect ${esc(r.s.name)}, ${cl(r.s.cls)}. Check the face against the photo on file.<div class="row" style="margin-top:8px"><span class="av lg">${ini(r.p.name)}</span><button class="btn sm primary" data-act="handover" data-sid="${r.s.id}" data-who="${esc(r.p.name)}">Hand over and log</button></div></div>`
             :`<div class="note t-red" style="margin-top:14px"><b>No match</b>${esc(r.msg)} Do not release the child. Call the front office.</div>`):""}
-          <p class="sub" style="margin-top:10px">Demo: open a student profile (Parents tab) to see who is approved. Codes are sent only to the pickup person; for the demo, ${esc(sById("ST24040").pickup[0].name)} uses code <code>${sById("ST24040").pickup[0].code}</code> for ST24040.</p>`,"sheet"))}
+          <p class="sub" style="margin-top:10px">${(()=>{const d=STUDENTS.find(s=>s.pickup&&s.pickup.length&&s.pickup[0]&&s.pickup[0].code);return d?`Demo: open a student profile (Parents tab) to see who is approved. Codes are sent only to the pickup person; for the demo, ${esc(d.pickup[0].name)} uses code <code>${esc(String(d.pickup[0].code))}</code> for ${esc(d.id)}.`:`Open a student profile (Parents tab) to see who is approved to collect that child. Pickup codes are sent only to the approved person.`;})()}</p>`,"sheet"))}
         ${block("Handovers today",HANDOVERS.length?table(["Time","Child","Collected by","Guard"],HANDOVERS.map(h=>`<tr><td class="mono">${h.t}</td><td>${esc(sname(h.sid))}</td><td>${esc(h.who)}</td><td>${esc(h.guard)}</td></tr>`),400):card(`<p class="sub">No handovers yet today.</p>`,"sheet"))}</div>
         ${block("Early leave requests",table(["Child","Leaves at","Reason","Collected by","Progress",""],EARLY.map(e=>{const s=sById(e.sid);
           return `<tr><td><b>${esc(s.name)}</b><div class="sub">${s.cls}</div></td><td>${e.time}</td><td>${esc(e.reason)}</td><td>${e.who}</td><td style="min-width:250px">${e.step<0?pill("Rejected","bad"):flow(EARLY_STEPS.map(x=>[x[0],""]),e.step,"red",true)}</td>
@@ -48,7 +48,7 @@ FORM.visitor=d=>{if(!d.name||!d.purpose){toast("Enter the name and purpose");ret
 ACT.visitorOut=d=>{VISITORS.find(v=>v.badge===d.b).out=now();toast("Signed out");render(true);};
 
 /* ---------------- transport ---------------- */
-function expiryPill(date){const d=new Date(date),today=new Date("2026-12-03"),days=Math.round((d-today)/864e5);return days<0?pill("Expired "+date,"bad"):days<=45?pill(date+" · "+days+" days","warn"):`<span class="sub">${date}</span>`;}
+function expiryPill(date){const d=new Date(date),today=new Date(todayISO),days=Math.round((d-today)/864e5);return days<0?pill("Expired "+date,"bad"):days<=45?pill(date+" · "+days+" days","warn"):`<span class="sub">${date}</span>`;}
 PAGES.transport={name:"Transport",icon:"bus",mod:"safety",title:"Bus routes and GPS",sub:"Assign students to routes and stops. Parents see the bus on a map.",
   view(){
     const t=tab("trtab","live");
@@ -100,7 +100,7 @@ PAGES.staff={name:"Staff",icon:"staff",mod:"staff",title:"Staff, leave and payro
     const t=tab("sftab","records");
     let body="";
     if(t==="records"){
-      const exp=d=>{const x=new Date("1 "+d),days=Math.round((x-new Date("2026-12-03"))/864e5);return days<0?pill("Expired "+d,"bad"):days<120?pill("Till "+d,"warn"):`<b>Till ${d}</b>`;};
+      const exp=d=>{const x=new Date("1 "+d),days=Math.round((x-new Date(todayISO))/864e5);return days<0?pill("Expired "+d,"bad"):days<120?pill("Till "+d,"warn"):`<b>Till ${d}</b>`;};
       body=`<div class="grid g4">${stat("Teaching staff",TEACHERS.length)}${stat("Office and support",OFFICE.length)}${stat("Student–teacher ratio",Math.round(STUDENTS.length/TEACHERS.length)+" : 1","board norm 30 : 1")}</div>
         <div class="people">${TEACHERS.map(x=>`<div class="person"><div class="top"><div class="av lg">${ini(x.n)}</div><div style="min-width:0"><b>${esc(x.n)}</b><div class="sub">${x.subs.join(", ")}${x.ct?" · class teacher "+x.ct:""}</div></div></div>
           <div class="kv"><span>Employee ID</span><b class="mono">${x.id}</b></div><div class="kv"><span>Qualification</span><b>${x.qual}</b></div>
@@ -118,8 +118,8 @@ PAGES.staff={name:"Staff",icon:"staff",mod:"staff",title:"Staff, leave and payro
       if(!can("salary"))body=lockedBox("Salary details are locked","Open only to the principal, HR and accounts.");
       else if(!S.ui.payview)body=lockedBox("Payroll register","Salary details are locked. Opening them writes your name to the audit log.","openPay");
       else{const P=STAFF.map(s=>[s,payOf(s)]);
-        body=`<div class="grid g4">${stat("Staff on payroll",STAFF.length)}${stat("Gross for December",lakh(sum(P.map(x=>x[1].gross))))}${stat("Deductions",lakh(sum(P.map(x=>x[1].gross-x[1].net))),"PF, ESI, PT, TDS")}${stat("Net pay",lakh(sum(P.map(x=>x[1].net))))}</div>
-        <div class="row"><button class="btn primary" data-act="runPayroll">Run December payroll</button><button class="btn" data-act="exportPayroll">Download register (CSV)</button></div>
+        body=`<div class="grid g4">${stat("Staff on payroll",STAFF.length)}${stat("Gross for ${TODAY.month}",lakh(sum(P.map(x=>x[1].gross))))}${stat("Deductions",lakh(sum(P.map(x=>x[1].gross-x[1].net))),"PF, ESI, PT, TDS")}${stat("Net pay",lakh(sum(P.map(x=>x[1].net))))}</div>
+        <div class="row"><button class="btn primary" data-act="runPayroll">Run ${TODAY.month} payroll</button><button class="btn" data-act="exportPayroll">Download register (CSV)</button></div>
         ${table(["Staff","#Basic","#HRA","#DA","#Gross","#PF","#ESI","#PT","#TDS","#Net",""],P.map(([s,p])=>`<tr><td><b>${esc(s.n)}</b></td><td class="num">${inr(p.basic)}</td><td class="num">${inr(p.hra)}</td><td class="num">${inr(p.da)}</td><td class="num">${inr(p.gross)}</td><td class="num">${inr(p.pf)}</td><td class="num">${p.esi?inr(p.esi):"—"}</td><td class="num">${inr(p.pt)}</td><td class="num">${p.tds?inr(p.tds):"—"}</td><td class="num"><b>${inr(p.net)}</b></td><td><button class="btn sm" data-act="payslip" data-id="${s.id}">Payslip</button></td></tr>`),1100)}
         ${note("How payroll is worked out","HRA 20% and DA 12% of basic. PF 12% of basic up to ₹1,800. ESI 0.75% when gross is ₹21,000 or less. Professional tax ₹200. TDS is a simple estimate for the demo.","orange")}`;}
     }
@@ -135,9 +135,9 @@ PAGES.staff={name:"Staff",icon:"staff",mod:"staff",title:"Staff, leave and payro
     return `${subtabs("sftab",[["records","Staff records"],["leave","Attendance and leave"],["duty","Duty roster"],["training","Training hours"]])}${body}`;
   }};
 ACT.openPay=()=>{S.ui.payview=true;audit("Opened payroll register","Locked");toast("Opened. Your view is recorded");render(true);};
-ACT.runPayroll=()=>{audit("Ran December payroll","Locked");toast("December payroll calculated · payslips ready for "+STAFF.length+" staff");};
-ACT.exportPayroll=()=>csvDownload("payroll-december-2026.csv",["Employee","Name","Basic","HRA","DA","Gross","PF","ESI","PT","TDS","Net"],STAFF.map(s=>{const p=payOf(s);return[s.id,s.n,p.basic,p.hra,p.da,p.gross,p.pf,p.esi,p.pt,p.tds,p.net];}));
-function payslipHTML(s){const p=payOf(s);return `<div class="cert" style="font-family:var(--body)"><div class="meta"><span>Payslip · December 2026</span><span>${s.id}</span></div><div class="doc-hd">${logoImg()}<div><b>${esc(SCHOOL.name)}</b><small>${SCHOOL.web} · ${SCHOOL.phone}</small></div></div>
+ACT.runPayroll=()=>{audit("Ran "+TODAY.month+" payroll","Locked");toast(TODAY.month+" payroll calculated · payslips ready for "+STAFF.length+" staff");};
+ACT.exportPayroll=()=>csvDownload("payroll-"+TODAY.month.toLowerCase()+"-"+TODAY.y+".csv",["Employee","Name","Basic","HRA","DA","Gross","PF","ESI","PT","TDS","Net"],STAFF.map(s=>{const p=payOf(s);return[s.id,s.n,p.basic,p.hra,p.da,p.gross,p.pf,p.esi,p.pt,p.tds,p.net];}));
+function payslipHTML(s){const p=payOf(s);return `<div class="cert" style="font-family:var(--body)"><div class="meta"><span>Payslip · ${TODAY.month} ${TODAY.y}</span><span>${s.id}</span></div><div class="doc-hd">${logoImg()}<div><b>${esc(SCHOOL.name)}</b><small>${SCHOOL.web} · ${SCHOOL.phone}</small></div></div>
   <div class="rows"><div><span>Name</span><b>${esc(s.n)}</b></div><div><span>Basic</span><b>${inr(p.basic)}</b></div><div><span>HRA</span><b>${inr(p.hra)}</b></div><div><span>DA</span><b>${inr(p.da)}</b></div><div><span>Gross</span><b>${inr(p.gross)}</b></div>
   <div><span>Provident fund</span><b>${inr(-p.pf)}</b></div><div><span>ESI</span><b>${inr(-p.esi)}</b></div><div><span>Professional tax</span><b>${inr(-p.pt)}</b></div><div><span>TDS</span><b>${inr(-p.tds)}</b></div><div><span>Net pay</span><b>${inr(p.net)}</b></div></div></div>`;}
 ACT.payslip=d=>openModal(()=>modalFrame("Payslip",payslipHTML(stf(d.id)),{actions:`<button class="btn primary" data-act="print">Print or save as PDF</button>`}));
@@ -218,7 +218,7 @@ PAGES.reports={name:"Reports",icon:"chart",mod:"core",title:"Reports",sub:"Ready
 function reportData(k){
   if(k==="att-daily")return[["Class","Marked","Present","Absent","Late"],CLASSES.map(c=>{const v=Object.values(TODAY_REG[c].marks);return[c,TODAY_REG[c].marked?"Yes":"No",v.filter(x=>x!=="A").length,v.filter(x=>x==="A").length,v.filter(x=>x==="L").length];})];
   if(k==="att-low")return[["Admission no","Name","Class","Attendance %"],STUDENTS.filter(s=>s.att<75).map(s=>[s.id,s.name,s.cls,s.att])];
-  if(k==="exam-hy")return[["Admission no","Name","Class",...["Sub 1","Sub 2","Sub 3","Sub 4","Sub 5"],"Percent"],STUDENTS.map(s=>[s.id,s.name,s.cls,...subsOf(s).map(x=>x+": "+MARKS[s.id].HY[x]),examPct(s,"HY")])];
+  if(k==="exam-hy")return[["Admission no","Name","Class",...["Sub 1","Sub 2","Sub 3","Sub 4","Sub 5"],"Percent"],STUDENTS.map(s=>[s.id,s.name,s.cls,...subsOf(s).map(x=>x+": "+(((MARKS[s.id]||{}).HY||{})[x]??"—")),examPct(s,"HY")])];
   if(k==="exam-analysis")return[["Class","Students","Pass %","Average %"],CLASSES.map(c=>{const l=STUDENTS.filter(s=>s.cls===c);return[c,l.length,pct(l.filter(s=>examPct(s,"HY")>=33).length,l.length),avgOf(l.map(s=>examPct(s,"HY")))];})];
   if(k==="fee-mode")return[["Mode","Receipts","Amount"],MODES.map(m=>{const l=PAYMENTS.filter(p=>p.mode===m);return[m,l.length,sum(l.map(p=>p.amount))];})];
   if(k==="fee-dues")return[["Class","Students with dues","Overdue","Term 3 due"],CLASSES.map(c=>{const l=STUDENTS.filter(s=>s.cls===c);return[c,l.filter(s=>feeOf(s).bal>0).length,sum(l.map(s=>feeOf(s).overdue)),sum(l.map(s=>feeOf(s).upcoming))];})];

@@ -15,17 +15,17 @@ const visibleNotices=st=>NOTICES.filter(n=>["All parents","Everyone","Faculty an
 /* ---------- student table ---------- */
 function studentTable(list,showClass=true){
   const rows=list.map(s=>{return `<tr data-student="${s.id}" tabindex="0">
-    <td><div class="cell"><span class="av">${ini(s.name)}</span><div><b>${esc(s.name)}</b><div class="sub">${s.id}${s.rte?" · RTE":""}</div></div></div></td>
+    <td><div class="cell"><span class="av">${ini(s.name)}</span><div><b>${esc(s.name)}</b>${(s.admno||s.rte)?`<div class="sub">${esc(s.admno||"")}${s.rte?((s.admno?" · ":"")+"RTE"):""}</div>`:""}</div></div></td>
     ${showClass?`<td>${s.cls}</td>`:""}<td class="num">${s.roll}</td>
-    <td>${attPill(s.att)}</td><td class="num">${term1Pct(s)}%</td><td>${pill(grade(term1Pct(s)),term1Pct(s)>=71?"ok":term1Pct(s)>=41?"warn":"bad")}</td>
+    <td>${attPill(s.att)}</td><td class="num">${term1Pct(s)}%</td>
 <td class="sub">${s.route?s.route:"Own"}</td></tr>`;});
-  return table(["Student",...(showClass?["Class"]:[]),"#Roll","Attendance","#Term 1","Grade","Bus"],rows,showClass?780:720);
+  return table(["Student",...(showClass?["Class"]:[]),"#Roll","Attendance","#Term 1","Bus"],rows,showClass?780:720);
 }
 
 /* ---------- timetable ---------- */
 function timetableTable(grid,mode,cls){
   if(window.matchMedia&&window.matchMedia("(max-width:760px)").matches&&!S.overlay){
-    const day=tab("vtd",TODAY.day);
+    const day=tab("vtd",pickDay());
     return `<div class="daychips" role="group" aria-label="Day">${DAYS.map(d=>`<button data-ui="vtd:${d}" aria-pressed="${d===day}">${d}${d===TODAY.day?"<small>today</small>":""}</button>`).join("")}</div>
     <div class="ttlist">${PERIODS.map(([p,time])=>{
       if(p==="Break")return `<div class="ttbrk">Break · ${time} · 20 min</div>`;
@@ -56,12 +56,12 @@ function reportCard(st,{edit}={}){
   const u2=examPct(st,"UT2");if(u2!=null&&PUBLISHED.UT2)prog.push(["UT-2",u2]);
   const remark=REMARKS[st.id]||suggestRemark(st);
   return `<div class="rc">
-    <div class="rc-hd">${logoImg("rc-logo")}<div style="flex:1;min-width:0"><b>${esc(SCHOOL.name)}</b><b>Progress Report Card · Term 1 · ${SCHOOL.year} · ${boardOf(st.cls)==="CBSE"?"CBSE format":"Matriculation format"}</b><span class="sub">${esc(st.name)} · ${cl(st.cls)} · Admission no. ${st.id} · Roll ${st.roll}</span></div>${pill("Rank "+classRank(st)+" of "+STUDENTS.filter(x=>x.cls===st.cls).length,"info")}</div>
+    <div class="rc-hd">${logoImg("rc-logo")}<div style="flex:1;min-width:0"><b>${esc(SCHOOL.name)}</b><b>Progress Report Card · Term 1 · ${SCHOOL.year} · ${boardOf(st.cls)==="CBSE"?"CBSE format":"Matriculation format"}</b><span class="sub">${esc(st.name)} · ${cl(st.cls)} · Admission no. ${esc(st.admno||"—")} · Roll ${st.roll}</span></div>${pill("Rank "+classRank(st)+" of "+STUDENTS.filter(x=>x.cls===st.cls).length,"info")}</div>
     <div class="rc-body">
       <div class="block"><h2 style="color:var(--purple)">Scholastic</h2>
-        <div class="tablewrap"><table><thead><tr><th>Subject</th><th class="num">UT-1 /20</th><th class="num">Half-yr /80</th><th class="num">Total</th><th>Grade</th><th>Level</th></tr></thead><tbody>
-        ${subs.map(s=>{const t=term1(st,s);return `<tr><td><b>${s}</b></td><td class="num">${M.UT1&&M.UT1[s]!=null?M.UT1[s]:"—"}</td><td class="num">${M.HY&&M.HY[s]!=null?M.HY[s]:"—"}</td><td class="num"${t<33?' style="color:var(--red);font-weight:600"':""}>${t}</td><td>${grade(t)}</td><td class="sub">${level(t)}</td></tr>`;}).join("")}
-        <tr><td><b>Overall</b></td><td></td><td></td><td class="num"><b>${p}%</b></td><td><b>${grade(p)}</b></td><td class="sub">${level(p)}</td></tr>
+        <div class="tablewrap"><table><thead><tr><th>Subject</th><th class="num">UT-1 /20</th><th class="num">Half-yr /80</th><th class="num">Total</th><th>Level</th></tr></thead><tbody>
+        ${subs.map(s=>{const t=term1(st,s);return `<tr><td><b>${s}</b></td><td class="num">${M.UT1&&M.UT1[s]!=null?M.UT1[s]:"—"}</td><td class="num">${M.HY&&M.HY[s]!=null?M.HY[s]:"—"}</td><td class="num"${t<33?' style="color:var(--red);font-weight:600"':""}>${t}</td><td class="sub">${level(t)}</td></tr>`;}).join("")}
+        <tr><td><b>Overall</b></td><td></td><td></td><td class="num"><b>${p}%</b></td><td class="sub">${level(p)}</td></tr>
         </tbody></table></div>
         <p class="sub"><i>Attendance ${st.att}% · ${st.att<75?"below the 75% board rule":"meets the 75% board rule"}</i></p>
         ${edit?`<form data-form="remark" class="block"><input type="hidden" name="sid" value="${st.id}"><label class="flabel" for="rm-${st.id}">Class teacher remark (suggested, edit before saving)</label><textarea id="rm-${st.id}" name="text">${esc(remark)}</textarea><div class="row"><button class="btn sm primary">Save remark</button><button type="button" class="btn sm" data-act="resetRemark" data-sid="${st.id}">Use suggestion</button></div></form>`
@@ -90,22 +90,47 @@ function openStudent(id){
   S.ui.ptab="profile";
   openModal(()=>profileHTML(id),{drawer:true});
 }
+/* Group (stream) row in the profile. For Class 11/12 it is an editable dropdown for the
+   principal/HR and the student's own class in-charge; read-only for everyone else. */
+/* the principal, HR, or the class in-charge of the student's own class may set the group */
+function canSetGroup(s){return S.role==="principal"||S.role==="hr"||(typeof me==="function"&&me()&&me().ct===s.cls);}
+function groupRow(s){
+  const hasG=typeof groupOf==="function"&&groupOf(s);
+  if(typeof SENIOR!=="function"||!SENIOR(s.cls))return hasG?`<div><span>Group</span><b>${esc(groupOf(s).name)}</b></div>`:"";
+  if(!canSetGroup(s))return `<div><span>Group</span><b>${hasG?esc(groupOf(s).name):"—"}</b></div>`;
+  const list=(typeof groupsFor==="function"?groupsFor(s.cls):[]).map(x=>[x[0],x[1]]);
+  return `<div><span>Group</span><select data-chg="setStuGroup" data-sid="${s.id}" aria-label="Group of ${esc(s.name)}"><option value="">— None (all subjects) —</option>${opts(list,s.group||"")}</select></div>`;
+}
+ACT.setStuGroup=(d,el)=>{
+  const s=sById(d.sid);if(!s||!canSetGroup(s)){render(true);return;}
+  const v=el.value||null;s.group=v;
+  if(typeof refreshSeniorSubjects==="function")refreshSeniorSubjects();
+  audit("Group of "+s.id+": "+(v||"none"));
+  toast(v?("Group set · "+((groupOf(s)||{}).name||v)):"Group cleared · all subjects");
+  render(true);if(typeof queueFlush==="function")queueFlush();
+};
 function profileHTML(id){
   const s=sById(id),f=feeOf(s),fam=famOf(s.fam).filter(x=>x.id!==s.id);
   const t=tab("ptab","profile");
   let body="";
   if(t==="profile")body=`<div class="rows">
-    <div><span>Admission no.</span><b class="mono">${s.id}</b></div><div><span>Class and roll</span><b>${cl(s.cls)} · ${s.roll}</b></div>${typeof groupOf==="function"&&groupOf(s)?`<div><span>Group</span><b>${esc(groupOf(s).name)}</b></div>`:""}
-    <div><span>Date of birth</span><b>${s.dob}</b></div><div><span>Gender</span><b>${s.gender==="F"?"Girl":"Boy"}</b></div>
-    <div><span>House</span><b>${s.house}</b></div><div><span>Joined</span><b>${s.joined}</b></div>
-    <div><span>Aadhaar</span><b class="mono">${s.aadhaar}</b></div><div><span>RTE seat</span><b>${s.rte?"Yes · fee-exempt":"No"}</b></div>
-    <div><span>Photo consent</span><b>${s.photoConsent?"Given":"Not given"}</b></div>
-    <div><span>Brothers and sisters</span><b>${fam.length?fam.map(x=>`${esc(x.name)} (${x.cls})`).join(", "):"None linked"}</b></div></div>
-    <p class="sub">Aadhaar is collected only where a rule requires it, and is shown masked.</p>`;
+    <div><span>Admission number</span><b class="mono">—</b></div><div><span>Class and roll</span><b>${cl(s.cls)} · ${s.roll}</b></div>${groupRow(s)}
+    <div><span>Phone number</span><b class="mono">${esc(s.phone||"—")}</b></div>
+    <div><span>Date of birth</span><b>—</b></div><div><span>Gender</span><b>—</b></div>
+    <div><span>House</span><b>—</b></div>
+    <div><span>Aadhaar</span><b class="mono">—</b></div><div><span>RTE seat</span><b>—</b></div>
+    <div><span>Photo consent</span><b>—</b></div>
+    <div><span>Brothers and sisters</span><b>—</b></div></div>
+    <p class="sub">Aadhaar is collected only where a rule requires it, and is shown masked.</p>
+    ${((typeof me==="function"&&me()&&me().ct===s.cls)||S.role==="principal")?`<div class="row"><button class="btn primary" data-act="ctEditStu" data-sid="${s.id}">Edit details</button></div>`:""}`;
   if(t==="parents")body=`<div class="rows"><div><span>Father</span><b>${esc(s.father)} · <span class="mono">${s.phone}</span></b></div><div><span>Mother</span><b>${esc(s.mother)} · <span class="mono">${s.phone2}</span></b></div></div>
     ${block("Approved pickup persons",table(["Name","Relation","Phone","Pickup code"],s.pickup.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${p.rel}</td><td class="mono">${p.phone}</td><td>${pill("Code set","ok")}</td></tr>`),420),"only these people can collect the child")}`;
-  if(t==="academics"){const subs=subsOf(s);body=`<div class="grid g3">${stat("Attendance",s.att+"%",s.att<75?"below 75% rule":"term to date",{bar:s.att})}${stat("Term 1",term1Pct(s)+"%","grade "+grade(term1Pct(s)),{bar:term1Pct(s)})}${stat("Rank",classRank(s),"in "+s.cls)}</div>
-    ${table(["Subject","#UT-1","#Half-yr","#UT-2","#Term 1"],subs.map(x=>`<tr><td>${x}</td><td class="num">${MARKS[s.id].UT1[x]}/20</td><td class="num">${MARKS[s.id].HY[x]}/80</td><td class="num">${MARKS[s.id].UT2[x]==null?"—":MARKS[s.id].UT2[x]+"/20"}</td><td class="num"><b>${term1(s,x)}</b></td></tr>`),420)}
+  if(t==="academics"){const subs=subsOf(s);body=`<div class="grid g3">${stat("Attendance",s.att+"%",s.att<75?"below 75% rule":"term to date",{bar:s.att})}${stat("Term 1",term1Pct(s)+"%","term to date",{bar:term1Pct(s)})}${stat("Rank",classRank(s),"in "+s.cls)}</div>
+    ${(()=>{const M=MARKS[s.id]||{};
+      const exs=EXAMS.filter(e=>typeof examForCls!=="function"||examForCls(e,s.cls));
+      if(!exs.length)return `<p class="sub">No exams for this class yet.</p>`;
+      const cell=(e,x)=>{const v=(M[e.id]||{})[x];return v==null?"—":v==="AB"?"AB":v+"/"+e.max;};
+      return table(["Subject",...exs.map(e=>"#"+esc(e.name))],subs.map(x=>`<tr><td>${esc(x)}</td>${exs.map(e=>`<td class="num">${cell(e,x)}</td>`).join("")}</tr>`),Math.min(1000,220+exs.length*95));})()}
     <div class="row"><button class="btn sm" data-act="openReport" data-sid="${s.id}">Open report card</button></div>`;}
   if(t==="fees")body=`<div class="grid g3">${stat("Annual bill",inr(f.total))}${stat("Paid",inr(f.paid))}${stat("Balance",f.bal?inr(f.bal):"Nil",f.status)}</div>
     ${table(["Term","Item","#Amount"],f.bills.map(b=>`<tr><td>${b.term}</td><td>${b.item}</td><td class="num">${inr(b.amount)}</td></tr>`),360)}
@@ -147,7 +172,7 @@ ACT.certFor=d=>{const no=certNo(d.type);CERTS.unshift({no,type:d.type,sid:d.sid,
 ACT.startTC=d=>{if(TC_REQ.some(r=>r.sid===d.sid&&r.step<5)){toast("A TC request is already open for this student");return;}TC_REQ.unshift({id:"TCR-0"+(32+TC_REQ.length),sid:d.sid,reason:"Requested at the office",asked:"Today",step:1});audit("Started TC for "+d.sid);S.overlay=null;S.ui.certtab="tc";go("certificates");toast("TC request started · dues check is next");};
 function receiptHTML(p){
   const s=sById(p.sid);
-  return `<div class="cert" style="font-family:var(--body)"><div class="meta"><span>Receipt ${p.rc}</span><span>${p.date==="Today"?TODAY.long:p.date+" 2026"}</span></div>
+  return `<div class="cert" style="font-family:var(--body)"><div class="meta"><span>Receipt ${p.rc}</span><span>${p.date==="Today"?TODAY.long:isoLong(p.date)}</span></div>
     <div class="doc-hd">${logoImg()}<div><b>${esc(SCHOOL.name)}</b><small>${SCHOOL.web} · ${SCHOOL.phone}</small></div></div><h2 style="font-family:var(--display)">FEE RECEIPT</h2>
     <div class="rows"><div><span>Student</span><b>${esc(s.name)} · ${s.cls} · ${s.id}</b></div><div><span>Term</span><b>${termName(p.term)}</b></div>
     <div><span>Paid by</span><b>${p.mode}</b></div><div><span>Amount</span><b>${inr(p.amount)}</b></div></div>

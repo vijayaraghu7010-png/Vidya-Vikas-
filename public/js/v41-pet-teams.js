@@ -10,7 +10,7 @@ const PET=()=>S.role==="teacher"&&((S.user.subs||[]).includes("Physical Educatio
 const nrm=x=>String(x||"").toLowerCase().replace(/\s+/g," ").trim();
 const clsSort=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
 const seq=(list,pre)=>pre+(Math.max(0,...list.map(x=>+String(x.id).split("-").pop()||0))+1);
-const isoToday=()=>DAY_DATE[TODAY.day];
+const isoToday=()=>todayISO;
 const SPORTS=["Football","Cricket","Volleyball","Basketball","Kabaddi","Kho-Kho","Athletics","Badminton","Table tennis","Throwball","Hockey","Handball","Chess","Yoga","Swimming","Carrom","Other"];
 const ICON={Football:"⚽",Cricket:"🏏",Volleyball:"🏐",Basketball:"🏀",Kabaddi:"🤼","Kho-Kho":"🏃",Athletics:"🏃",Badminton:"🏸","Table tennis":"🏓",Throwball:"🏐",Hockey:"🏑",Handball:"🤾",Chess:"♟",Yoga:"🧘",Swimming:"🏊",Carrom:"🎯",General:"🧰",Other:"🏅"};
 const AGES=["Under 11","Under 14","Under 17","Under 19","Open"],GEN=[["boys","Boys"],["girls","Girls"],["mixed","Mixed"]];

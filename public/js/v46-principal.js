@@ -19,12 +19,13 @@ PAGES.dash.view=function(){
     [WORK_HANDOVERS.filter(w=>w.status==="pending").length,"Work handovers","approvals"],
     [OTHER_WORKS.filter(w=>w.status==="submitted").length,"Work reports","otherworks"]].filter(x=>x[0]&&PAGES[x[2]]);
   const total=sum(W.map(x=>x[0]));
-  const today=+TODAY.short.split(" ")[0],events=CAL.filter(e=>e.d>=today).sort((x,y)=>x.d-y.d).slice(0,4);
+  const events=calNext(4);
   /* where the school day is right now (real clock, the bell times from the timetable) */
   const dayNow=()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes(),mm=x=>{const [h,n]=x.split(":").map(Number);return h*60+n;};
     const P=PERIODS.map(([n,t],i)=>({n,s:mm(t),e:i+1<PERIODS.length?mm(PERIODS[i+1][1]):mm(t)+45}));
     const st=P[0].s,en=P[P.length-1].e,pc=Math.max(0,Math.min(100,(m-st)/(en-st)*100));
     const fmt=x=>String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0");
+    if(TODAY.day==="Sun")return {pc:0,now:"No school today",next:"It is Sunday",P,m};
     if(m<st)return {pc:0,now:"School starts at "+fmt(st),next:"Period I first",P,m};
     if(m>=en)return {pc:100,now:"School day is over",next:"Classes ended at "+fmt(en),P,m};
     const c=P.find(x=>m>=x.s&&m<x.e),i=P.indexOf(c),nx=P[i+1];
@@ -71,8 +72,8 @@ PAGES.dash.view=function(){
         ${away.length?away.map(([s,x])=>`<div class="pp-line"><span class="av">${ini(s.n)}</span><span class="grow"><b>${esc(s.n)}</b><small>${esc(x.state)} · ${esc(x.why||"")}</small></span>${x.state!=="Late"&&PAGES.substitution?`<button class="btn sm" data-go="substitution">Cover</button>`:`<span class="pp-tag">${esc(x.state)}</span>`}</div>`).join(""):`<div class="om-ok">✓ Everyone is in</div>`}
       </section>
       <section class="card pp-card"><h3>Coming up <button class="btn sm" data-ui="ppx:${more==="cal"?"":"cal"}">${more==="cal"?"Hide calendar":"Calendar"}</button></h3>
-        ${events.map(e=>`<div class="pp-ev"><span class="pp-date"><b>${e.d}</b>Dec</span><span class="grow"><b>${esc(e.title)}</b><small>${e.d===today?"Today":esc(e.type)}${e.time?" · "+esc(e.time):""}</small></span></div>`).join("")||`<div class="sub">Nothing scheduled.</div>`}
-        <div class="pp-asm"><span>Assembly: <b>${cl(ASSEMBLY.cls)}</b> · ${esc(ASSEMBLY.time)}</span><button class="btn sm" data-ui="ppx:${more==="asm"?"":"asm"}">${more==="asm"?"Hide":"Details"}</button></div>
+        ${events.map(e=>`<div class="pp-ev"><span class="pp-date"><b>${e.d}</b>${esc(isoShort(calISO(e)).split(" ")[1])}</span><span class="grow"><b>${esc(e.title)}</b><small>${calISO(e)===todayISO?"Today":esc(e.type)}${e.time?" · "+esc(e.time):""}</small></span></div>`).join("")||`<div class="sub">Nothing scheduled.</div>`}
+        <div class="pp-asm"><span>Assembly: <b>${cl(ASSEMBLY_ROTA[TODAY.day]||ASSEMBLY.cls)}</b> · ${esc(ASSEMBLY.time)}</span><button class="btn sm" data-ui="ppx:${more==="asm"?"":"asm"}">${more==="asm"?"Hide":"Details"}</button></div>
       </section>
     </div>
   </div>

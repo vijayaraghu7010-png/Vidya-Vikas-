@@ -9,7 +9,7 @@ const page=h=>`<div class="ec-page hs-page">${h}</div>`;
 const desk=h=>`<div class="ec-desk">${h}</div>`,mob=h=>`<div class="ec-mob">${h}</div>`;
 const save=()=>{render(true);if(typeof queueFlush==="function")queueFlush();};
 const W=()=>S.role==="office"&&S.okey==="warden";
-const TODAY_ISO=()=>DAY_DATE[TODAY.day];
+const TODAY_ISO=()=>todayISO;
 const nice=iso=>{const d=new Date(String(iso).slice(0,10)+"T00:00:00");return isNaN(d)?String(iso||""):d.toLocaleDateString("en-IN",{day:"numeric",month:"short"});};
 const nowT=()=>new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
 const boarders=()=>STUDENTS.filter(s=>s.hostel);
