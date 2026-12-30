@@ -285,7 +285,9 @@ function shell(){
     :{n:u.n,r:roleLabel()+(S.role==="teacher"?" · "+u.subs.join(", "):"")};
   const title=typeof page.title==="function"?page.title():page.title;
   const subt=typeof page.sub==="function"?page.sub():page.sub;
-  const quick=all.slice(0,4),inQuick=quick.includes(S.page);
+  /* on an Exam work screen the phone's bottom bar carries the exam screens (My day and the rest stay in More) */
+  const EXQ=["ecdash","ectt","echall","ecinvig"],exq=EXQ.includes(S.page)||["ecresults","eccirc","ecset","ecexams","ecboard"].includes(S.page)?EXQ.filter(id=>all.includes(id)):[];
+  const quick=exq.length===4?exq:all.slice(0,4),inQuick=quick.includes(S.page);
   return `<div class="app${S.navOpen?" navopen":""}">
     <aside class="rail">
       <div class="mark">${logoImg()}<div><b>${esc(SCHOOL.short)}</b><span>${esc(roleLabel())}</span></div></div>
@@ -466,7 +468,7 @@ function stackTables(){
     t.querySelectorAll("tbody tr").forEach(tr=>{let i=0;[...tr.children].forEach(td=>{if(!td.hasAttribute("data-label"))td.setAttribute("data-label",heads[i]||"");i+=+(td.getAttribute("colspan")||1);});});
   });
 }
-const SHORT_NAMES={tqpaper:"Papers",tday:"My day",shome:"My day",tattend:"Attendance",tmarks:"Marks",thomework:"Homework",tsyllabus:"Syllabus",ttimetable:"Timetable",tclass:"My class",tptm:"Meetings",tleave:"Leave",thelp:"Helpdesk",
+const SHORT_NAMES={ecdash:"Exam home",ectt:"Timetable",echall:"Halls",ecinvig:"Invigilators",tqpaper:"Papers",tday:"My day",shome:"My day",tattend:"Attendance",tmarks:"Marks",thomework:"Homework",tsyllabus:"Syllabus",ttimetable:"Timetable",tclass:"My class",tptm:"Meetings",tleave:"Leave",thelp:"Helpdesk",
   phw:"Homework",patt:"Attendance",presult:"Results",pfees:"Fees",pbus:"Bus",pnotices:"Notices",pptm:"Meeting",ppickup:"Pickup",pchat:"Chat",
   gate:"Gate",health:"Health",services:"Stores",substitution:"Cover",syllabus:"Syllabus",certificates:"Certificates",settings:"Settings"};
 function shortName(id){const n=PAGES[id].name;return SHORT_NAMES[id]||(n.length<=12?n:n.split(" ")[0]);}
