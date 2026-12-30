@@ -299,9 +299,10 @@ PAGES.echall={name:"Hall allocation",icon:"grid",mod:"exams",title:"Hall allocat
         <div class="row">${left?`<button class="btn primary" data-act="echAll">Seat all ${left} remaining session${left>1?"s":""}</button>`:""}${done?`<button class="btn" data-act="echRedoAll">Seat everything again</button>`:""}</div></div>`,"sheet")}
       ${block("Exam sessions",mob(ss.map(s=>{const A=HALL_ALLOC[allocKey(t,s)],left=leftCount(t,s),full=A&&!left,rows=sessRows(t,s);
         return `<div class="ec-mrow ec-msess"><div><b>${esc(s.date)} · ${sessLabel(s.session)}</b><span>${new Set(rows.map(r=>gOf(r.cls))).size} classes · ${sessNeed(t,s)} students</span>${full?pill("Seated · "+A.halls.length+" hall"+(A.halls.length>1?"s":""),"ok"):A?pill(left+" still to seat","warn"):pill("Not seated","warn")}</div><button class="btn sm${full?"":" primary"}" data-ui="echS:${s.date}|${s.session}">${full?"Open":"Seat"}</button>${A?`<button class="btn sm" data-act="ecPrintSeat" data-k="${s.date}|${s.session}">Print</button>`:""}</div>`;}).join(""))+desk(table(["Date","Session","Classes writing","#Students","Status",""],ss.map(s=>{const A=HALL_ALLOC[allocKey(t,s)],rows=sessRows(t,s),need=sessNeed(t,s);
-        return `<tr><td><b>${esc(s.date)}</b></td><td>${sessLabel(s.session)}</td><td class="wrap"><span class="sub">${[...new Set(rows.map(r=>gOf(r.cls)))].map(g=>{const subs=[...new Set(rows.filter(r=>gOf(r.cls)===g).map(r=>r.sub))];return "Class "+g+" "+subs.map(esc).join("/");}).join(" · ")}</span></td><td class="num">${need}</td>
-          <td>${A&&!leftCount(t,s)?pill("Seated · "+A.halls.length+" hall"+(A.halls.length>1?"s":""),"ok"):A?pill(leftCount(t,s)+" still to seat","warn"):pill("Not seated","warn")}</td>
-          <td class="nowrap"><button class="btn sm${A&&!leftCount(t,s)?"":" primary"}" data-ui="echS:${s.date}|${s.session}">${A&&!leftCount(t,s)?"Open":"Seat"}</button>${A?` <button class="btn sm" data-act="ecPrintSeat" data-k="${s.date}|${s.session}">Print</button>`:""}</td></tr>`;}),760)))}
+        const cw=[...new Set(rows.map(r=>gOf(r.cls)))].map(g=>{const subs=[...new Set(rows.filter(r=>gOf(r.cls)===g).map(r=>r.sub))];return "Class "+g+" "+subs.join("/");}).join(" · ");
+        return `<tr><td class="nowrap"><b>${esc(s.date||"No date")}</b></td><td class="nowrap">${sessLabel(s.session)}</td><td class="wrap"><span class="sub ec-clamp" title="${esc(cw)}">${esc(cw)}</span></td><td class="num">${need}</td>
+          <td class="nowrap">${A&&!leftCount(t,s)?pill("Seated · "+A.halls.length+" hall"+(A.halls.length>1?"s":""),"ok"):A?pill(leftCount(t,s)+" still to seat","warn"):pill("Not seated","warn")}</td>
+          <td class="nowrap"><button class="btn sm${A&&!leftCount(t,s)?"":" primary"}" data-ui="echS:${s.date}|${s.session}">${A&&!leftCount(t,s)?"Open":"Seat"}</button>${A?` <button class="btn sm" data-act="ecPrintSeat" data-k="${s.date}|${s.session}">Print</button>`:""}</td></tr>`;}),620)))}
       ${findView(t)}`;
   }};
 function findView(t){
@@ -935,7 +936,7 @@ PAGES.ecinvig={name:"Invigilators",icon:"staff",mod:"exams",title:"Invigilators"
         <div class="iv-bar"><b style="width:${most?Math.round(c/most*100):0}%"></b></div><span class="iv-c">${c}</span>
         <button type="button" class="linkbtn" data-act="ivAvail" data-id="${t.id}" data-t="${x.id}">${off?"Make available":"Away"}</button></div>`;}).join("");
     return `<div class="iv-top">${selectUI("ivT","Exam timetable",list.map(x=>[x.id,x.exam+" · "+x.from+" – "+x.to+(x.status==="published"?" · published":"")]),list[0].id)}
-        <div class="iv-acts"><button class="btn primary" data-act="ivShare" data-id="${t.id}">✨ Share out fairly</button>
+        <div class="iv-acts"><button class="btn primary iv-share" data-act="ivShare" data-id="${t.id}">✨ Share out fairly</button>
         <button class="btn" data-act="ivSend" data-id="${t.id}"${t.status==="published"?"":" disabled title=\"Publish the timetable first\""}>Send duty list</button>
         <button class="btn" data-act="ivPrint" data-id="${t.id}">Print chart</button></div></div>
       <div class="iv-sum"><span><b>${duties.length}</b> duties in ${ss.length} sessions</span><span><b>${Object.keys(cnt).length}</b> of ${TEACHERS.length} teachers on duty</span><span>${fewest}–${most} duties each</span>
