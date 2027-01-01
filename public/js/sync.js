@@ -68,7 +68,7 @@ async function loadState(){
 }
 function meToRes(me){
   const user=userRecord(me.role,me.uid);
-  return{role:me.role,user,parent:me.parent};
+  return{role:me.role,user,parent:me.parent,loginName:me.loginName||null,mustPw:!!me.mustPw};
 }
 async function resumeSession(){
   try{const r=await apiCall("GET","/api/me");if(!r.me){render();return;}const me=await loadState();signIn(meToRes(me||r.me),true);}
@@ -165,6 +165,16 @@ async function pollOnce(){
   }catch(e){if((e.status===0||e.status>=500)&&!SYNC.offline){SYNC.offline=true;render(true);}}
   finally{SYNC.polling=false;}
 }
+/* a page left open overnight still shows yesterday: open it again once the date has changed (never while someone types or something is unsaved) */
+function dayWatch(){
+  if(document.hidden||realISO()===todayISO)return;
+  const a=document.activeElement;if(a&&a.matches&&a.matches("input,textarea,select")&&a.type!=="checkbox")return;
+  if(SYNC.offline||SYNC.busy||navigator.onLine===false)return;
+  if(S.role&&(S.overlay||dirtyNames().length))return;
+  location.reload();
+}
+setInterval(dayWatch,30000);
+document.addEventListener("visibilitychange",()=>setTimeout(dayWatch,1500));
 /* v78: back online, or the app/tab is opened again: reconnect at once instead of waiting for the timer */
 function reconnectNow(){if(S.role&&!document.hidden){pollOnce();syncFlush();}}
 addEventListener("online",reconnectNow);

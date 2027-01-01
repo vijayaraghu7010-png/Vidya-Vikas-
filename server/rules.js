@@ -1,13 +1,13 @@
 "use strict";
-/* marks entry window: the same rule as entryOpen() in v27-examcell.js. The demo runs on 3 Dec 2026 (DEMO_NOW in data2.js). */
-const DEMO_NOW=new Date(2026,11,3,12),MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+/* marks entry window: the same rule as entryOpen() in v27-examcell.js, by the server's clock */
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function dueOf(E){const m=/^(\d{1,2}) ([A-Za-z]{3})/.exec(String(E.deadline||""));if(!m)return null;const mi=MON.indexOf(m[2]);if(mi<0)return null;
   const [h,mm]=String(E.dtime||"17:00").split(":").map(Number);return new Date(mi>=5?2026:2027,mi,+m[1],h||0,mm||0);}
 /* seating plan signature: the same as seatSig() in v27-examcell.js. Families see seats only while it matches the one the principal approved. */
 function seatSig(HA,id){const s=JSON.stringify(Object.keys(HA||{}).filter(k=>k.startsWith(id+"|")).sort().map(k=>[k,((HA[k]||{}).halls||[]).map(h=>[h.hall,h.invig||"",(h.seats||[]).map(x=>[x.sid,x.seat])])]));
   let h=5381;for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return h.toString(36)+"."+s.length;}
 const seatOk=(t,HA)=>!!(t&&t.seatSig&&t.seatSig===seatSig(HA,t.id));
-function entryOpen(E){const open=E.entry?E.entry==="open":E.state==="Marks entry";if(!open)return false;const d=dueOf(E);return !(d&&E.autoLock!==false&&DEMO_NOW>d);}
+function entryOpen(E){const open=E.entry?E.entry==="open":E.state==="Marks entry";if(!open)return false;const d=dueOf(E);return !(d&&E.autoLock!==false&&new Date()>d);}
 /* =====================================================================
    Rules on the server:
    redact()     what each login is allowed to receive
@@ -68,6 +68,7 @@ function redact(name,v,sess,MEM){
       case "MARKS":{const pub=MEM.PUBLISHED||{},o={};Object.keys(v).forEach(id=>{if(!kid(id))return;o[id]={};Object.keys(v[id]||{}).forEach(ex=>{o[id][ex]=pub[ex]?v[id][ex]:{};});});return o;}
       case "HALL_ALLOC":{const o={};Object.entries(v||{}).forEach(([k,a])=>{if(!seatOk((MEM.EXAM_TT||[]).find(t=>t.id===a.ett),v))return;const halls=(a.halls||[]).map(h=>({hall:h.hall,seats:(h.seats||[]).filter(x=>kid(x.sid))})).filter(h=>h.seats.length);if(halls.length)o[k]={ett:a.ett,date:a.date,session:a.session,halls};});return o;}
       case "TODAY_REG":case "TODAY_REG_AN":{const o={};Object.entries(v).forEach(([c,reg])=>{o[c]={...reg,marks:{}};Object.keys(reg.marks||{}).forEach(id=>{if(kid(id))o[c].marks[id]=reg.marks[id];});});return o;}
+      case "ATT_LOG":{const m={};Object.entries(v.m||{}).forEach(([ym,R])=>{m[ym]={};Object.keys(R).forEach(id=>{if(kid(id))m[ym][id]=R[id];});});return {day:v.day,m};}
       case "PAYMENTS":return v.filter(p=>p.fam===f.fam);
       case "CONCESSIONS":case "PREV_DUES":case "REMARKS":case "CHATS":case "BOARDED":{const o={};Object.keys(v).forEach(id=>{if(kid(id))o[id]=v[id];});return o;}
       case "CONSENT":{const o={};Object.entries(v).forEach(([e,m])=>{o[e]={};Object.keys(m).forEach(id=>{if(kid(id))o[e][id]=m[id];});});return o;}
@@ -232,6 +233,12 @@ function changed(b,a,k="id"){
 
 /* the admin login keeps the records: students, staff details and boards. Decisions (marks, fees, approvals, duties, pay) stay with their owners. */
 /* the librarian and nurse/counsellor portals are removed: nobody gets those roles or logs in with them */
+/* a board total that was just entered or changed: a whole number, never above its maximum */
+const boardTotals=(before,after)=>{const was=(before&&before.board)||{};
+  for(const [id,b] of Object.entries((after&&after.board)||{})){if(!b||b.total==null||JSON.stringify(b)===JSON.stringify(was[id]))continue;
+    const max=b.max==null?600:b.max;
+    if(!(Number.isInteger(max)&&max>0&&max<=1000&&Number.isInteger(b.total)&&b.total>=0&&b.total<=max))return "A board total can't be more than "+(+max||600)+".";}
+  return null;};
 const OFFICE_KEYS=["front","accounts","exam","hr","transport","gate","stores","warden"];
 /* AN attendance opening time from System settings: "13:00" by default, "" = any time */
 const anFrom=MEM=>{const v=(MEM.SYS||{}).anFrom;const s=v==null?"13:00":String(v);const m=/^(\d{1,2}):(\d{2})$/.exec(s);return m?(+m[1])*60+(+m[2]):0;};
@@ -239,16 +246,27 @@ const minsNow=()=>{const d=new Date();return d.getHours()*60+d.getMinutes();};
 const hm=m=>{const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return (h%12||12)+":"+mm+(h<12?" am":" pm");};
 function sectionsCheck(before,after,MEM){
       if(!after||!Array.isArray(after.added)||typeof after.rules!=="object")return "The sections record is not right.";
-      const base=new Set(Object.keys(MEM.BOARDS||{}).filter(c=>!(before.added||[]).some(x=>x.id===c))),ids=new Set();
+      /* the built-in sections are A and B; an added one that was removed leaves its board behind and may be made again */
+      const base=new Set(Object.keys(MEM.BOARDS||{}).filter(c=>/-[AB]$/.test(c)&&!(before.added||[]).some(x=>x.id===c))),ids=new Set();
       for(const x of after.added){if(!/^(UKG|[1-9]|1[0-2])-[A-H]$/.test(String(x.id)))return "A section is named like 11-C.";
         if(base.has(x.id)||ids.has(x.id))return "Section "+x.id+" is already there.";ids.add(x.id);
         if(!["Matric","CBSE"].includes(x.board))return "Choose the board for section "+x.id+".";}
       for(const x of before.added||[])if(!ids.has(x.id)&&(MEM.STUDENTS||[]).some(st=>st.cls===x.id))return "Section "+x.id+" still has students. Move them first.";
+      /* built-in sections the admin removed: hidden, and only while they have no students */
+      if(after.off!=null){if(!Array.isArray(after.off)||new Set(after.off).size!==after.off.length||after.off.some(c=>!base.has(c)))return "The removed classes are not right.";
+        const was=new Set((before&&before.off)||[]);for(const c of after.off)if(!was.has(c)&&(MEM.STUDENTS||[]).some(st=>st.cls===c))return "Section "+c+" still has students. Move them first.";}
       if(JSON.stringify(after.rules).length>20000)return "The placement rules are too long.";
       if(after.set!=null){if(typeof after.set!=="object"||Array.isArray(after.set))return "The section settings are not right.";
         for(const [c,x] of Object.entries(after.set)){if(!x||typeof x!=="object")return "The settings of "+c+" are not right.";
           if(x.min!=null&&!(Number.isInteger(x.min)&&x.min>=0&&x.min<=2000))return "Marks from must be a whole number.";
           if(x.group!=null&&!/^[A-Z]{2,4}$/.test(String(x.group)))return "The group of "+c+" is not right.";}}
+      /* the names and rooms the admin gives the classes: only shown, the code stays in the records */
+      const known=new Set([...Object.keys(MEM.BOARDS||{}),...ids]),low=new Map([...known].map(c=>[c.toLowerCase(),c])),used=new Set();
+      for(const [k,len] of [["names",24],["rooms",20]]){const o=after[k];if(o==null)continue;
+        if(typeof o!=="object"||Array.isArray(o))return "The class "+k+" are not right.";
+        for(const [c,v] of Object.entries(o)){if(!/^(UKG|[1-9]|1[0-2])-[A-H]$/.test(c)||typeof v!=="string"||v.length>len||/[<>|"]/.test(v))return "The "+(k==="names"?"name":"room")+" of "+c+" is not right.";
+          if(k!=="names")continue;const l=v.toLowerCase();if(!v.trim())return "The name of "+c+" is empty.";
+          if((low.has(l)&&low.get(l)!==c)||used.has(l))return v+" is already used by another class.";used.add(l);}}
       return null;
 }
 /* v59: one class in-charge per class, and only for a class that exists */
@@ -299,6 +317,7 @@ function adminGuard(name,{ops,before,after,MEM,next}){
       return null;}
     /* v82: the admin decides who moves up (the promotion itself is checked as the principal's, see server.js) */
     case "PROMO":{if(!after||typeof after!=="object")return "The promotion record is not right.";
+      {const bad=boardTotals(before,after);if(bad)return bad;}
       if(JSON.stringify(before.done||[])!==JSON.stringify(after.done||[]))return "Promote from the Student promotion page.";
       if(JSON.stringify(after.dec||{}).length>200000||JSON.stringify(after.board||{}).length>200000)return "The promotion record is too big.";return null;}
     case "MARKS":return ops.every(o=>o.p.length===1&&before[o.p[0]]===undefined)?null:"Marks are entered by the teachers. The admin only makes the empty sheet for a new student.";
@@ -477,7 +496,7 @@ function guard(name,ctx){
       /* a class teacher corrects the personal details of their own class from the record sheet; class, seat, bus and fees stay with the office */
       if(tokens.has("ci")){const ciWhy=(()=>{
         const me=MEM.TEACHERS.find(t=>t.id===uid)||{};
-        const OK=new Set(["name","first","gender","dob","blood","aadhaar","prevSchool","father","mother","phone","phone2","email","addr","emis","community","caste","religion","lang","fQual","fJob","mQual","mJob","idm1","idm2"]);
+        const OK=new Set(["admno","name","first","gender","dob","blood","aadhaar","prevSchool","father","mother","phone","phone2","email","addr","emis","community","caste","religion","lang","fQual","fJob","mQual","mJob","idm1","idm2"]);
         for(const c of changed(before,after)){
           /* a class teacher may add a new student to their own class */
           if(!c.b&&c.a){if(!me.ct||c.a.cls!==me.ct)return "You can add students only to your own class.";
@@ -502,6 +521,11 @@ function guard(name,ctx){
             if(k==="inc"){if(c.a.inc!=null)return "Only the promotion sends a student to a new class.";continue;}
             if(k==="acc"){const x=c.a.acc;if(!x||typeof x!=="object"||x.by!==uid||c.b.inc==null||c.a.inc!=null)return "Accept the student from the waiting list.";continue;}
             if(k==="roll"){if(!Number.isInteger(c.a.roll)||c.a.roll<1||c.a.roll>200)return "The roll number is not right.";continue;}
+            /* the class in-charge sets a Class 11/12 student's group (stream) */
+            if(k==="group"){const gv=c.a.group;
+              if(gv!=null){if(!/^[A-Z]{2,6}$/.test(String(gv)))return "That group code is not right.";
+                if(!["11","12"].includes(String(c.a.cls).split("-")[0]))return "Groups are only for Class 11 and 12.";}
+              continue;}
             if(!OK.has(k))return "Reception changes the class, roll, house, bus and other office details.";
             if(c.a[k]!=null&&(typeof c.a[k]!=="string"||c.a[k].length>300))return "A detail is too long.";
           }
@@ -687,11 +711,14 @@ function guard(name,ctx){
       if(tokens.has("exam")&&!tokens.has("teacher"))return "A marks change accepted by Exam work is made after the principal approves it.";
       if((tokens.has("front")||tokens.has("hr"))&&ops.every(o=>o.p.length===1&&before[o.p[0]]===undefined))return null;
       if(tokens.has("hr")&&!tokens.has("teacher")&&!P)return "Marks are entered by the teachers. HR only makes the empty sheet for a new student.";
+      /* a class in-charge may enter marks for any subject of their own class (e.g. importing a whole marks sheet);
+         every other teacher is limited to the subjects assigned to them */
+      const myCt=(MEM.TEACHERS.find(t=>t.id===uid)||{}).ct;
       for(const o of ops){
         if(o.p.length<3)return "Marks can be changed one subject at a time.";
         const s=MEM.STUDENTS.find(x=>x.id===o.p[0]);if(!s)return "Unknown student.";
         const k=s.cls+"|"+o.p[2];
-        if(MEM.ASSIGN[k]!==uid)return "You can enter marks only for your own subjects.";
+        if(MEM.ASSIGN[k]!==uid&&myCt!==s.cls)return "You can enter marks only for your own subjects, or any subject of your own class.";
         if(MEM.LOCK[o.p[1]]&&MEM.LOCK[o.p[1]][k])return "These marks are locked. Ask the exam coordinator for a change.";
         const E=(MEM.EXAMS||[]).find(e=>e.id===o.p[1]);if(E&&!entryOpen(E))return "Marks entry for "+E.name+" is closed. Ask Exam work.";
       }
@@ -802,6 +829,7 @@ function guard(name,ctx){
       return null;
     }
     case "PROMO":{
+      {const bad=boardTotals(before,after);if(bad)return bad;}
       if(P)return null;
       /* Exam work enters the board results; the decisions and the promotion stay with the principal */
       if(!after||typeof after!=="object")return "The promotion record is not right.";
@@ -1036,9 +1064,20 @@ function guard(name,ctx){
     case "TEACHERS":{
       if(!P&&tokens.has("hr"))return hrStaffCheck(before,after);
       if(!P)return "Roles are given by the admin.";
-      if(roleChanged(before,after))return "Roles (class in-charge, duties, office role) are given by the admin. Ask the admin to change them.";
+      /* the principal assigns the class in-charge (ct) and the Exam work duty (ew, the exam in-charge);
+         all other duties and the office role stay with the admin */
+      for(const c of changed(before,after)){
+        if(!c.a||!c.b)continue;
+        if(JSON.stringify(c.a.okey??null)!==JSON.stringify(c.b.okey??null))
+          return "Office roles are given by the admin. Ask the admin to change them.";
+        const da=c.a.duties||{},db=c.b.duties||{},dk=new Set([...Object.keys(da),...Object.keys(db)]);
+        for(const k of dk){if(k==="ew")continue;
+          if(JSON.stringify(da[k]??null)!==JSON.stringify(db[k]??null))
+            return "Duties are given by the admin. The principal sets only the Exam work duty (exam in-charge).";}
+      }
       if(staffIds(before)!==staffIds(after))return "New staff join only after the director approves. Use Staff → Add new employee.";
       if(changed(before,after).some(c=>c.a.basic!==c.b.basic||!same(c.a.pay,c.b.pay)))return "Salary changes need the director's approval.";
+      const cc=ctCheck(after,MEM,next);if(cc)return cc;
       const cts=after.filter(t=>t.ct).map(t=>t.ct);
       if(new Set(cts).size!==cts.length)return "Each class can have only one class in-charge.";
       return null;

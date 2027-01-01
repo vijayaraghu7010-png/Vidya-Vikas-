@@ -21,8 +21,11 @@ function quiet(names,fn){
 }
 
 /* ---------- sections that were added: put them in every class list ---------- */
+/* the built-in A and B sections the admin removed (SECTIONS.off): hidden everywhere, their records are kept. One that has students is always shown. */
+const isOff=c=>(SECTIONS.off||[]).includes(c)&&!STUDENTS.some(s=>s.cls===c);
 function ensureClasses(){
   const added=(SECTIONS.added||[]);
+  BASE.forEach(c=>{if(!CLASSES.includes(c))CLASSES.push(c);});
   added.forEach(x=>{const c=x.id;if(CLASSES.includes(c))return;CLASSES.push(c);
     const sis=CLASSES.find(k=>k!==c&&gradeOfC(k)===gradeOfC(c)&&(BOARDS[k]||"Matric")===x.board)||CLASSES.find(k=>k!==c&&gradeOfC(k)===gradeOfC(c))||CLASSES[0];
     SUBJECTS[c]=[...(SUBJECTS[sis]||[])];if(typeof TTQ!=="undefined")TTQ[c]={...(TTQ[sis]||{})};
@@ -34,7 +37,7 @@ function ensureClasses(){
       if(typeof TODAY_REG_AN!=="undefined"&&!TODAY_REG_AN[c])TODAY_REG_AN[c]={marked:false,marks:{}};});
   });
   /* a section that was removed */
-  for(let i=CLASSES.length-1;i>=0;i--){const c=CLASSES[i];if(!BASE.includes(c)&&!added.some(x=>x.id===c))CLASSES.splice(i,1);}
+  for(let i=CLASSES.length-1;i>=0;i--){const c=CLASSES[i];if(BASE.includes(c)?isOff(c):!added.some(x=>x.id===c))CLASSES.splice(i,1);}
   const gi=c=>GRADES.indexOf(gradeOfC(c));CLASSES.sort((a,b)=>gi(a)-gi(b)||a.localeCompare(b));
 }
 /* every new exam has an empty sheet for every student (the server makes the same) */
@@ -249,12 +252,17 @@ ACT.ascAdd=d=>{if(!ADM())return;const g=d.g,used=new Set(CLASSES.filter(c=>grade
     <div class="field full"><button class="btn primary">Add the section and place students</button></div></form>`));};
 FORM.ascAddSave=d=>{if(!ADM())return;const c=d.g+"-"+d.l;if(CLASSES.includes(c)){toast(c+" is already there");return;}
   if(SENIOR(c)&&!GROUPS[d.b==="CBSE"?"CBSE":"Matric"].some(x=>x[0]===d.group)){toast("Choose the group for "+c);return;}
-  SECTIONS.added=SECTIONS.added||[];SECTIONS.added.push({id:c,board:d.b==="CBSE"?"CBSE":"Matric",by:S.user.id,at:new Date().toISOString()});
+  /* a built-in section that was removed comes back with its records */
+  if(BOARDS[c]&&BOARDS[c]!==(d.b==="CBSE"?"CBSE":"Matric"))BOARDS[c]=d.b==="CBSE"?"CBSE":"Matric";
+  if(BASE.includes(c))SECTIONS.off=(SECTIONS.off||[]).filter(x=>x!==c);
+  else{SECTIONS.added=SECTIONS.added||[];SECTIONS.added.push({id:c,board:d.b==="CBSE"?"CBSE":"Matric",by:S.user.id,at:new Date().toISOString()});}
   ensureClasses();const x=readSet(c,d);if(typeof x!=="string")SETS()[c]=x.group?{group:x.group,min:x.min}:{min:x.min};
   const n=typeof x==="string"?0:placeAuto(d.g,d.b==="CBSE"?"CBSE":"Matric");
   S.ui.asBd=d.b==="CBSE"?"CBSE":"Matric";closeModal();audit("Added section "+c+" ("+bName(d.b)+")"+(setText(c)?" · "+setText(c):"")+(n?" · "+n+" placed":""),"Staff only");
   toast("Section "+c+" added"+(n?" · "+n+" student"+(n===1?"":"s")+" placed automatically":""));deriveAll();save();};
 ACT.ascDel=d=>{if(!ADM())return;if(STUDENTS.some(s=>s.cls===d.c)){toast("Move the students out of "+d.c+" first");return;}
+  if(CLASSES.length<2){toast("Keep at least one class");return;}
+  if(BASE.includes(d.c))SECTIONS.off=[...new Set([...(SECTIONS.off||[]),d.c])];
   SECTIONS.added=(SECTIONS.added||[]).filter(x=>x.id!==d.c);delete SETS()[d.c];Object.keys(SECTIONS.rules||{}).forEach(k=>{const r=SECTIONS.rules[k];if(r.cuts)r.cuts=r.cuts.filter(x=>x.sec!==d.c);});
   ensureClasses();audit("Removed the empty section "+d.c,"Staff only");toast("Section "+d.c+" removed");deriveAll();save();};
 
@@ -353,7 +361,7 @@ if(MENUS.principal){const g=MENUS.principal.find(([,ids])=>ids.includes("student
 if(typeof SHORT_NAMES!=="undefined")Object.assign(SHORT_NAMES,{acsec:"Sections",ecexams:"Exams"});
 
 /* ---------- class in-charge: add a student to their own class ---------- */
-{const A=()=>window.vvAdm||{};const CT=()=>roleKey()==="teacher"&&typeof me==="function"&&me()&&me().ct;
+{const A=()=>window.vvAdm||{};const CT=()=>["teacher","principal"].includes(roleKey())&&typeof me==="function"&&me()&&me().ct;
   const ov=PAGES.tclass&&PAGES.tclass.view;
   if(ov)PAGES.tclass.view=function(){const h=ov.apply(this,arguments);if(!CT()||(S.ui.tctab&&S.ui.tctab!=="list"))return h;
     const c=me().ct;

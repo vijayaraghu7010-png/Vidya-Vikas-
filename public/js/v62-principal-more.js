@@ -19,7 +19,7 @@ const av=s=>`<span class="v62-av" aria-hidden="true">${esc(ini(s.name||"?"))}</s
 const OFF=["certificates","tptm"];
 if(MENUS.principal)MENUS.principal=MENUS.principal.map(([g,ids])=>[g,ids.filter(id=>!OFF.includes(id))]).filter(([,ids])=>ids.length);
 if(PAGES.certificates){const v=PAGES.certificates.view;PAGES.certificates.view=function(){if(isP()&&S.page==="certificates"){S.page="students";return PAGES.students.view.apply(PAGES.students,arguments);}return v.apply(this,arguments);};}
-if(PAGES.tptm){const v=PAGES.tptm.view;PAGES.tptm.view=function(){if(isP()&&S.page==="tptm"){S.page="pmeet";S.ui.pmT="up";return PAGES.pmeet.view.apply(PAGES.pmeet,arguments);}return v.apply(this,arguments);};}
+if(PAGES.tptm){const v=PAGES.tptm.view;PAGES.tptm.view=function(){if(isP()&&S.page==="tptm"&&!(S.user&&S.user.ct)){S.page="pmeet";S.ui.pmT="up";return PAGES.pmeet.view.apply(PAGES.pmeet,arguments);}return v.apply(this,arguments);};}
 
 /* ---------- Meetings: parent-meeting attendance removed from the principal portal (17 Dec 2026) ---------- */
 if(PAGES.pmeet){const v=PAGES.pmeet.view;PAGES.pmeet.view=function(){if(isP()&&S.ui.pmT==="ptm")S.ui.pmT="up";return v.apply(this,arguments);};}
@@ -94,7 +94,7 @@ window.vvStudentRanks=function(cls,bd){bd=bd||"all";
 
 /* ---------- Hostel: one clear screen ---------- */
 forP("hsum",function(){
-  const H=HSTL,d=DAY_DATE[TODAY.day],B=STUDENTS.filter(s=>s.hostel),stay=H.stay||{};
+  const H=HSTL,d=todayISO,B=STUDENTS.filter(s=>s.hostel),stay=H.stay||{};
   const beds=H.rooms.reduce((a,r)=>a+(+r.beds||0),0),used=B.filter(s=>stay[s.id]).length,noRoom=B.filter(s=>!stay[s.id]);
   const out=H.outpass.filter(o=>o.status==="out"),pend=H.outpass.filter(o=>o.status==="pending"),late=out.filter(o=>String(o.back)<d);
   const isOut=sid=>out.some(o=>o.sid===sid);

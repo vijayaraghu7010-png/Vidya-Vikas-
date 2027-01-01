@@ -53,7 +53,7 @@ PAGES.ecdash={name:"Dashboard",icon:"home",mod:"core",title:"Exam work",sub:()=>
     const noHall=pub.flatMap(t=>sessionsOf(t).filter(s=>daysFrom(s.date)>=0&&!HALL_ALLOC[allocKey(t,s)]).map(s=>({t,s})));
     const cur=EXAMS.find(e=>e.state==="Marks entry")||EXAMS[0];
     const all=EXCL().filter(c=>EXF(cur,c)).flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s)),locked=all.filter(k=>(LOCK[cur.id]||{})[k]).length;
-    const done=all.filter(k=>{const [c,s]=k.split("|");return stuOf(c).every(x=>!takes(x,s)||MARKS[x.id][cur.id][s]!=null);}).length;
+    const done=all.filter(k=>{const [c,s]=k.split("|");return stuOf(c).every(x=>!takes(x,s)||((MARKS[x.id]||{})[cur.id]||{})[s]!=null);}).length;
     const readyToPublish=EXAMS.filter(e=>!PUBLISHED[e.id]&&EXCL().filter(c=>EXF(e,c)).flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s)).every(k=>(LOCK[e.id]||{})[k]));
     const todo=[
       ...drafts.map(t=>[`${esc(t.exam)} timetable is ${STATUS[t.status][0].toLowerCase()}`,"ectt","Open"]),
@@ -520,9 +520,9 @@ PAGES.ecresults={name:"Result publish",icon:"chart",mod:"exams",title:"Result pu
     const ex=tab("ecrx",(EXAMS.find(e=>e.state==="Marks entry")||EXAMS[0]).id),E=EXAMS.find(e=>e.id===ex)||EXAMS[0];
     const cls=EXCL().filter(c=>EXF(E,c)),L=LOCK[E.id]||{};
     const rows=cls.map(c=>{const list=stuOf(c),subs=SUBJECTS[c];
-      const done=subs.filter(s=>list.every(x=>!takes(x,s)||MARKS[x.id][E.id][s]!=null)).length,lk=subs.filter(s=>L[c+"|"+s]).length;
+      const done=subs.filter(s=>list.every(x=>!takes(x,s)||((MARKS[x.id]||{})[E.id]||{})[s]!=null)).length,lk=subs.filter(s=>L[c+"|"+s]).length;
       const pp=done===subs.length?pct(list.filter(x=>(examPct(x,E.id)||0)>=33).length,list.length):null;
-      const pend=subs.filter(s=>!list.every(x=>!takes(x,s)||MARKS[x.id][E.id][s]!=null));
+      const pend=subs.filter(s=>!list.every(x=>!takes(x,s)||((MARKS[x.id]||{})[E.id]||{})[s]!=null));
       return {c,list,subs,done,lk,pp,avg:done===subs.length?avgOf(list.map(x=>examPct(x,E.id))):null,pend};});
     const tot=rows.reduce((a,r)=>a+r.subs.length,0),done=rows.reduce((a,r)=>a+r.done,0),lk=rows.reduce((a,r)=>a+r.lk,0),pub=!!PUBLISHED[E.id];
     const ready=lk===tot;
@@ -537,7 +537,7 @@ PAGES.ecresults={name:"Result publish",icon:"chart",mod:"exams",title:"Result pu
         <td class="num"${r.pp!=null&&r.pp<90?' style="color:var(--red)"':""}>${r.pp==null?"—":r.pp+"%"}</td><td class="num">${r.avg==null?"—":r.avg+"%"}</td>
         <td>${r.pend.length?`<button class="btn sm" data-act="ecChase" data-c="${r.c}" data-ex="${E.id}">Remind ${r.pend.length} teacher${r.pend.length>1?"s":""}</button>`:""}</td></tr>`),860))}`;
   }};
-ACT.ecChase=d=>{const E=EXAMS.find(e=>e.id===d.ex);const list=stuOf(d.c);const pend=SUBJECTS[d.c].filter(s=>!list.every(x=>!takes(x,s)||MARKS[x.id][d.ex][s]!=null));
+ACT.ecChase=d=>{const E=EXAMS.find(e=>e.id===d.ex);const list=stuOf(d.c);const pend=SUBJECTS[d.c].filter(s=>!list.every(x=>!takes(x,s)||((MARKS[x.id]||{})[d.ex]||{})[s]!=null));
   pend.forEach(s=>{const t=teacherFor(d.c,s);if(t)message(tname(t),`${cl(d.c)} ${s}: ${E.name} marks are pending. Please enter them.`,"App","marks");});
   audit(`Reminded teachers of ${d.c} about ${E.name} marks`,"Staff only");toast("Reminder sent for "+pend.join(", "));};
 ACT.ecPublish=d=>{
@@ -648,19 +648,19 @@ READ_ACTS.add("echSelB");READ_ACTS.add("echSelG");READ_ACTS.add("echSelH");READ_
 /* ================= exam settings: marks entry deadline and locking ================= */
 /* when marks entry for an exam closes: the deadline date and time, shared with the teacher page and the server */
 window.entryDue=E=>{const d=E&&toDate(E.deadline);if(!d)return null;const [h,m]=String(E.dtime||"17:00").split(":").map(Number);d.setHours(h||0,m||0,0,0);return d;};
-window.entryOpen=E=>{if(!E)return false;const open=E.entry?E.entry==="open":E.state==="Marks entry";if(!open)return false;const due=entryDue(E);return !(due&&E.autoLock!==false&&DEMO_NOW>due);};
+window.entryOpen=E=>{if(!E)return false;const open=E.entry?E.entry==="open":E.state==="Marks entry";if(!open)return false;const due=entryDue(E);return !(due&&E.autoLock!==false&&new Date()>due);};
 const allKeys=()=>CLASSES.flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s));
 const lockedN=ex=>allKeys().filter(k=>(LOCK[ex]||{})[k]).length;
 const enteredN=ex=>allKeys().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||(MARKS[x.id]||{})[ex]&&MARKS[x.id][ex][s]!=null);}).length;
 const syncState=E=>{const all=allKeys().length,lk=lockedN(E.id);E.state=lk===all?"Locked":entryOpen(E)?"Marks entry":E.entry==="closed"||E.deadline?"Entry closed":E.state;};
 const isoOf=s=>{const x=toDate(s);return x?`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`:"";};
 const entryPill=E=>{const all=allKeys().length,lk=lockedN(E.id);if(lk===all)return pill("All marks locked","lock");if(entryOpen(E))return pill("Open for marks entry","ok");
-  const due=entryDue(E),open=E.entry?E.entry==="open":E.state==="Marks entry";if(open&&due&&DEMO_NOW>due)return pill("Closed · deadline passed","warn");return E.entry==="closed"?pill("Closed","warn"):pill("Not open yet","mute");};
+  const due=entryDue(E),open=E.entry?E.entry==="open":E.state==="Marks entry";if(open&&due&&new Date()>due)return pill("Closed · deadline passed","warn");return E.entry==="closed"?pill("Closed","warn"):pill("Not open yet","mute");};
 PAGES.ecset={name:"Exam settings",icon:"gear",mod:"exams",title:"Exam settings",sub:"Set when teachers must finish entering marks, close or reopen marks entry, and lock marks so they can't be changed.",
   view(){
     const cur=EXAMS.find(e=>e.id===S.ui.ecsE)||EXAMS.find(e=>entryOpen(e))||EXAMS.find(e=>e.state==="Marks entry")||EXAMS[0];S.ui.ecsE=cur.id;
     const E=cur,all=allKeys().length,lk=lockedN(E.id),en=enteredN(E.id),due=entryDue(E),open=entryOpen(E);
-    const left=due?Math.round((due-DEMO_NOW)/36e5):null;
+    const left=due?Math.round((due-new Date())/36e5):null;
     const when=due?`${esc(E.deadline)} at ${esc(E.dtime||"17:00")}`+(left!=null?(left>0?` · ${left>=48?Math.round(left/24)+" days":left+" hours"} left`:" · passed"):""):"No deadline set";
     const tabs=`<div class="ec-extabs">${EXAMS.map(e=>`<button class="qpchip" data-ui="ecsE:${e.id}" aria-pressed="${e.id===E.id}">${esc(e.name)}</button>`).join("")}</div>`;
     const grades=[...new Set(CLASSES.map(gOf))];
@@ -692,13 +692,13 @@ FORM.ecsDeadline=d=>{if(!EC())return;const E=EX();if(!E||!d.date){toast("Choose 
   if(d.tell)message("All teachers",`${E.name}: marks entry closes ${fmtDue(E)}. Enter and save your marks before then.`,"App","exam");
   audit(`Set ${E.name} marks deadline to ${fmtDue(E)}${E.autoLock?" (closes automatically)":""}`,"Staff only");toast(`Deadline saved · ${fmtDue(E)}${d.tell?" · teachers told":""}`);render(true);};
 ACT.ecsOpen=()=>{if(!EC())return;const E=EX();if(!E)return;const due=entryDue(E);
-  if(due&&DEMO_NOW>due&&E.autoLock!==false){toast("The deadline has passed. Set a later deadline first");return;}
+  if(due&&new Date()>due&&E.autoLock!==false){toast("The deadline has passed. Set a later deadline first");return;}
   E.entry="open";syncState(E);message("All teachers",`${E.name}: marks entry is open${E.deadline?" until "+fmtDue(E):""}.`,"App","exam");audit(`Opened marks entry for ${E.name}`,"Staff only");toast("Marks entry is open");render(true);};
 ACT.ecsClose=()=>{if(!EC())return;const E=EX();if(!E)return;E.entry="closed";syncState(E);audit(`Closed marks entry for ${E.name}`,"Staff only");toast("Marks entry closed · teachers can no longer change marks");render(true);};
 const setLocks=(E,keys,on)=>{LOCK[E.id]=LOCK[E.id]||{};keys.forEach(k=>{if(on)LOCK[E.id][k]=true;else delete LOCK[E.id][k];});syncState(E);};
 ACT.ecsLockAll=()=>openModal(()=>modalFrame("Lock all marks?",`<p>Every class-subject of ${esc(EX().name)} is locked, including ones where some marks are still missing. Teachers then need your approval to change any mark.</p>`,{actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="ecsLockAllYes">Lock all</button>`}));
 ACT.ecsLockAllYes=()=>{if(!EC())return;const E=EX();setLocks(E,allKeys(),true);closeModal();audit(`Locked all marks of ${E.name}`,"Staff only");toast("All marks locked");render(true);};
-ACT.ecsLockDone=()=>{if(!EC())return;const E=EX();const keys=allKeys().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||MARKS[x.id][E.id]&&MARKS[x.id][E.id][s]!=null);});
+ACT.ecsLockDone=()=>{if(!EC())return;const E=EX();const keys=allKeys().filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||((MARKS[x.id]||{})[E.id])&&MARKS[x.id][E.id][s]!=null);});
   const n=keys.filter(k=>!(LOCK[E.id]||{})[k]).length;setLocks(E,keys,true);audit(`Locked ${n} complete class-subjects of ${E.name}`,"Staff only");toast(n?n+" complete class-subjects locked":"Every complete class-subject is already locked");render(true);};
 ACT.ecsUnlockAll=()=>openModal(()=>modalFrame("Unlock all marks?",`<p>Teachers can change ${esc(EX().name)} marks again while marks entry is open.${PUBLISHED[EX().id]?" <b>These results are already published</b>; parents will see any change.":""}</p>`,{actions:`<button class="btn" data-act="closeModal">Keep locked</button><button class="btn primary" data-act="ecsUnlockYes">Unlock all</button>`}));
 ACT.ecsUnlockYes=()=>{if(!EC())return;const E=EX();setLocks(E,allKeys(),false);closeModal();audit(`Unlocked all marks of ${E.name}`,"Staff only");toast("All marks unlocked");render(true);};
@@ -731,7 +731,7 @@ const seatFacts=t=>{const ks=Object.keys(HALL_ALLOC).filter(k=>k.startsWith(t.id
   const hs=new Set(ks.flatMap(k=>HALL_ALLOC[k].halls.map(h=>h.hall)));return `${ks.length} of ${sessionsOf(t).length} sessions · ${n} seats · ${hs.size} halls`;};
 const allKeysOf=E=>EXCL().filter(c=>!E||EXF(E,c)).flatMap(c=>SUBJECTS[c].map(s=>c+"|"+s));
 const lockKeys=(E,d)=>d.scope==="g"?allKeysOf(E).filter(k=>gOf(k.split("|")[0])===d.g)
-  :d.scope==="done"?allKeysOf(E).filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||MARKS[x.id][E.id]&&MARKS[x.id][E.id][s]!=null);}):allKeysOf(E);
+  :d.scope==="done"?allKeysOf(E).filter(k=>{const [c,s]=k.split("|");const l=stuOf(c);return l.length&&l.every(x=>!takes(x,s)||((MARKS[x.id]||{})[E.id])&&MARKS[x.id][E.id][s]!=null);}):allKeysOf(E);
 const exOf=id=>EXAMS.find(e=>e.id===id);
 
 /* what each request does once the principal approves it: check() says why it can't be done now */
@@ -757,7 +757,7 @@ const EC_DO={
     run:d=>{const E=exOf(d.ex);E.deadline=d.deadline;E.dtime=d.dtime;E.autoLock=d.auto;if(!E.entry)E.entry=E.state==="Marks entry"?"open":"closed";syncState(E);
       if(d.tell)message("All teachers",`${E.name}: marks entry closes ${E.deadline} at ${E.dtime}. Enter and save your marks before then.`,"App","exam");
       audit(`Set ${E.name} marks deadline to ${E.deadline} at ${E.dtime}`,"Staff only");}},
-  entry:{check:d=>{const E=exOf(d.ex);if(!E)return "Unknown exam";const due=entryDue(E);return d.open&&due&&DEMO_NOW>due&&E.autoLock!==false?"The deadline has passed. Set a later deadline first":null;},
+  entry:{check:d=>{const E=exOf(d.ex);if(!E)return "Unknown exam";const due=entryDue(E);return d.open&&due&&new Date()>due&&E.autoLock!==false?"The deadline has passed. Set a later deadline first":null;},
     run:d=>{const E=exOf(d.ex);E.entry=d.open?"open":"closed";syncState(E);if(d.open)message("All teachers",`${E.name}: marks entry is open${E.deadline?" until "+E.deadline+" at "+(E.dtime||"17:00"):""}.`,"App","exam");
       audit(`${d.open?"Opened":"Closed"} marks entry for ${E.name}`,"Staff only");}},
   lock:{check:d=>exOf(d.ex)?null:"Unknown exam",

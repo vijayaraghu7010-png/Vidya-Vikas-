@@ -5,18 +5,19 @@
    forwarding, observation, other works, circulars, class fee reminders,
    class circular, parent meetings with a minimum of 3, work handover.
    ===================================================================== */
-const DAY_DATE={Mon:"2026-11-30",Tue:"2026-12-01",Wed:"2026-12-02",Thu:"2026-12-03",Fri:"2026-12-04",Sat:"2026-12-05"};
+/* the dates of this school week; on a Sunday, of the week that starts tomorrow */
+const DAY_DATE=(i=>Object.fromEntries(DAYS.map((d,k)=>[d,isoPlus(i<0?k+1:k-i)])))(DAYS.indexOf(TODAY.day));
 const nextDay=d=>DAYS[(DAYS.indexOf(d)+1)%DAYS.length];
 
 /* ---------- day schedule ---------- */
 function daySchedule(id,day){
+  if(!DAYS.includes(day))return{periods:[],duties:[],meetings:[],works:[]}; /* Sunday */
   const own=teacherSlots(id)[day]||{},iso=DAY_DATE[day];
   const covers=day===TODAY.day?Object.entries(SUBS).filter(([,v])=>v===id).map(([k])=>{const [c,p]=k.split("|");return[p,c];}):[];
   const periods=PIDS.map(p=>{const o=own[p],cv=covers.find(x=>x[0]===p);
     return o?{p,kind:"class",cls:o.cls,sub:o.sub}:cv?{p,kind:"cover",cls:cv[1],sub:(GRID[cv[1]][day][p]||{}).sub}:{p,kind:"free"};});
   const duties=DUTIES.filter(u=>ROSTER[day+"|"+u]===id);
-  const dom=+iso.slice(8);
-  const meetings=[...CAL.filter(c=>c.d===dom&&["Meeting","PTM"].includes(c.type)).map(c=>c.title),
+  const meetings=[...CAL.filter(c=>calISO(c)===iso&&["Meeting","PTM"].includes(c.type)).map(c=>c.title),
     ...OBSERVATIONS.filter(o=>o.date===iso&&o.observer===id).map(o=>`Observe ${nameOf(o.faculty)} · ${o.cls} period ${o.period}`),
     ...OBSERVATIONS.filter(o=>o.date===iso&&o.faculty===id).map(o=>`You are observed · ${o.cls} period ${o.period}`),
     ...(day==="Sat"&&STAFF.find(x=>x.id===id&&x.ct)?["Parent-teacher meeting 09:00"]:[])];
@@ -37,7 +38,7 @@ PAGES.tsched={name:"Day schedule",icon:"grid",mod:"teaching",title:"Day schedule
     const handed=WORK_HANDOVERS.filter(w=>w.to===id&&w.status==="approved");
     let body;
     if(v==="week")body=table(["Day",...PIDS],DAYS.map(d=>{const s=daySchedule(id,d);return `<tr><td><b>${d}</b><div class="sub">${isoShort(DAY_DATE[d])}${s.duties.length?" · "+esc(s.duties.join(", ")):""}</div></td>${s.periods.map(x=>`<td class="${x.kind==="free"?"sub":""}">${x.kind==="free"?"Free":`${x.cls}<div class="sub">${esc(x.sub||"")}</div>`}</td>`).join("")}</tr>`;}),900);
-    else{const d=v==="today"?TODAY.day:nextDay(TODAY.day);body=`<h3 style="margin:6px 0 12px">${d} ${isoShort(DAY_DATE[d])}</h3>`+schedHTML(id,d);}
+    else{const sun=TODAY.day===(v==="today"?"Sun":"Sat"),d=v==="today"?TODAY.day:nextDay(TODAY.day);body=sun?card(`<b>Sunday</b><p class="sub">No classes ${v==="today"?"today":"tomorrow"}.</p>`):`<h3 style="margin:6px 0 12px">${d} ${isoShort(DAY_DATE[d])}</h3>`+schedHTML(id,d);}
     return `<div class="seg" role="group" aria-label="View">${[["today","Today"],["tomorrow","Tomorrow"],["week","Week"]].map(([k,t])=>`<button data-ui="tsv:${k}" aria-pressed="${v===k}">${t}</button>`).join("")}</div>
       ${handed.length?block("Work handed over to you",handed.map(w=>card(`<b>${cl(w.cls)} · ${esc(w.sub)}</b> <span class="sub">from ${esc(nameOf(w.from))} · approved ${esc(w.decided||"")}</span>${packHTML(w.pack)}`)).join("")):""}
       ${body}`;

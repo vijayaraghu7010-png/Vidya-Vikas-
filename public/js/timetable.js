@@ -146,7 +146,7 @@ function ttTeacherView(g,clash){
 
 /* ---------- whole school, one day ---------- */
 function ttSchoolView(g,clash){
-  const d=tab("tsd",TODAY.day);
+  const d=tab("tsd",pickDay());
   const freeCount=p=>TEACHERS.filter(t=>!CLASSES.some(c=>g[c][d][p].t===t.id)).length;
   return `<div class="row c"><div class="subtabs" role="tablist">${DAYS.map(x=>`<button role="tab" data-ui="tsd:${x}" aria-selected="${x===d}">${x}${x===TODAY.day?" · today":""}</button>`).join("")}</div></div>
     <div class="tablewrap"><table class="ttm"><thead><tr><th>Class</th>${PIDS.map(p=>`<th>${p}<div class="sub">${PTIME[p]}</div></th>`).join("")}</tr></thead><tbody>
@@ -264,7 +264,7 @@ function ttRow(g,c,d,p,clash,chSet,extraCls=""){
     ${bad?'<span class="warn">⚠</span>':""}<span class="chev" aria-hidden="true">›</span></button>`;
 }
 function ttMobileClass(g,clash,chSet,edit,c,sel){
-  const day=tab("tmd",TODAY.day);
+  const day=tab("tmd",pickDay());
   const list=PERIODS.map(([p,t])=>p==="Break"?`<div class="ttbrk">Break · ${t} · 20 min</div>`:ttRow(g,c,day,p,clash,chSet)).join("");
   const cnt=ttCount(g,c),Q=TTQ[c],short=SUBJECTS[c].filter(s=>(cnt[s]||0)!==(Q[s]||0));
   return `<div class="row c">${classPicker("tcl","10-A")}</div>

@@ -9,7 +9,7 @@ const fmt=d=>{if(!d)return "";const x=new Date(d+(d.length===10?"T00:00":""));re
 const tm=a=>{if(!a)return "";const x=new Date(a);return isNaN(x)?"":x.toLocaleDateString("en-IN",{day:"numeric",month:"short"})+", "+x.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});};
 const nid=()=>"PM"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 
-const myCls=()=>P()||DIR()?(S.ui.pmC&&CLASSES.includes(S.ui.pmC)?S.ui.pmC:CLASSES[0]):(S.user&&S.user.ct)||"";
+const myCls=()=>P()||DIR()?(S.ui.pmC&&CLASSES.includes(S.ui.pmC)?S.ui.pmC:(P()&&S.user&&S.user.ct)||CLASSES[0]):(S.user&&S.user.ct)||"";
 const canNew=()=>P();
 const canMark=c=>!DIR()&&(P()||(S.role==="teacher"&&S.user&&S.user.ct===c));
 const kids=c=>STUDENTS.filter(s=>s.cls===c).sort((a,b)=>(+a.roll||0)-(+b.roll||0)||a.name.localeCompare(b.name));

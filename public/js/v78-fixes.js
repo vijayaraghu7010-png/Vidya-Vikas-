@@ -32,15 +32,15 @@ function pastView(c,day){
   const d=new Date(day+"T00:00:00"),Y=d.getFullYear(),M=d.getMonth(),D=d.getDate();
   const list=STUDENTS.filter(s=>s.cls===c).sort((a,b)=>(a.roll||0)-(b.roll||0));
   const W={p:"Present",a:"Absent",l:"Late"};
-  let hol=list.length>0;const rows=list.map(s=>{const m=(typeof window.vvMonthDays==="function"&&window.vvMonthDays(s,Y,M))||[];const x=(m.find(q=>q.d===D)||{}).v;if(x!=="h")hol=false;return {s,v:x};});
+  let hol=list.length>0&&d.getDay()===0;const rows=list.map(s=>{const m=(typeof window.vvMonthDays==="function"&&window.vvMonthDays(s,Y,M))||[];const x=(m.find(q=>q.d===D)||{}).v;if(x!=="h")hol=false;return {s,v:x,half:(m.find(q=>q.d===D)||{}).half};});
   const label=`${D} ${MONTHS[M]} ${Y}`;
   if(!list.length)return note("No students",`${esc(cl(c))} has no students.`,"blue");
-  if(hol||d.getDay()===0)return note("School holiday",`${esc(label)} was a holiday for ${esc(cl(c))}. No register was taken.`,"blue");
+  if(hol)return note("School holiday",`${esc(label)} was a holiday for ${esc(cl(c))}. No register was taken.`,"blue");
   const n=k=>rows.filter(r=>r.v===k).length,p=n("p"),a=n("a"),l=n("l"),tot=p+a+l;
   if(!tot)return note("No register for this day",`No attendance was recorded for ${esc(cl(c))} on ${esc(label)}.`,"amber");
   return `<div class="at-past-sum"><div><b>${esc(cl(c))}</b><span>${esc(label)}</span></div>
       <div class="at-k"><b>${p}</b><span>Present</span></div><div class="at-k bad"><b>${a}</b><span>Absent</span></div><div class="at-k"><b>${l}</b><span>Late</span></div><div class="at-k"><b>${Math.round((p+l)*1000/tot)/10}%</b><span>Attendance</span></div></div>
-    ${table(["Roll","Student","Attendance"],rows.map(r=>`<tr><td class="num">${r.s.roll||""}</td><td><b>${esc(r.s.name)}</b></td><td class="at-v ${r.v||""}">${W[r.v]||"Not recorded"}</td></tr>`),520)}`;
+    ${table(["Roll","Student","Attendance"],rows.map(r=>`<tr><td class="num">${r.s.roll||""}</td><td><b>${esc(r.s.name)}</b></td><td class="at-v ${r.v||""}">${r.half?"Half day":W[r.v]||"Not recorded"}</td></tr>`),520)}`;
 }
 ACT.attPastSet=(d,el)=>{const v=String(el.value||"");if(v&&!/^\d{4}-\d{2}-\d{2}$/.test(v)){toast("Choose a date from the calendar");return;}
   if(v&&(v<el.min||v>el.max)){toast("Choose a day from "+el.min.split("-").reverse().join("-")+" to yesterday");el.value=S.ui.attPast||"";return;}

@@ -3547,7 +3547,7 @@ button.dv-li:hover{background:var(--page)}
 .pr-s{padding:12px 14px;border-radius:14px;background:var(--card,#F6F4EE);border:1px solid var(--line)}.pr-s b{display:block;font-size:24px;line-height:1.1}.pr-s span{font-size:12.5px;color:var(--muted)}
 .pr-s.pr-wait b{color:#9A6B12}.pr-s.pr-leave b,.pr-s.pr-repeat b{color:#8B2E2A}
 .pr .asc-chips button{position:relative}.pr-dot{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#C8902B}
-.pr-board{display:flex;gap:6px;align-items:center}.pr-board input{width:76px;min-height:38px;text-align:center}.pr-board select{min-height:38px}
+.pr-board{display:flex;gap:6px;align-items:center}.pr-board span{white-space:nowrap}.pr-board input{width:96px;flex:none;min-height:38px;text-align:center}.pr-board select{min-height:38px}
 .pr-grp{display:block;margin-top:6px;min-height:38px}.pr-bad,.pr-bad b{color:#8B2E2A}
 :root[data-theme="dark"] .pr-bad,:root[data-theme="dark"] .pr-bad b,:root[data-theme="dark"] .pr-s.pr-leave b,:root[data-theme="dark"] .pr-s.pr-repeat b{color:#F09A90}
 .pr-go{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0;padding:16px;border-radius:14px;background:var(--card,#F6F4EE);border:1px solid var(--line)}
@@ -5543,6 +5543,9 @@ label.segbtn:focus-within{outline:2px solid var(--accent);outline-offset:1px}
   .hdb-card dd .b{font-weight:600}
   .hdb-card dd .hdb-pct{display:inline-flex}
 }
+
+/* Classes: rename all */
+.acx-eb{margin-top:12px}.acx-eh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.acx-in{width:100%;min-width:110px;max-width:220px;min-height:38px}
 
 /* ---------- Exam work: phone and laptop polish (30 Dec) ---------- */
 /* timetable form: the board choice gets its own row so the three buttons never squeeze or spill */

@@ -77,7 +77,7 @@ module.exports=function makeSms({D,MEM,save}){
     const seen=new Set(),msgs=[];
     for(const s of kids){const to=norm(s.phone);if(!to)continue;const key=to;if(seen.has(key))continue;seen.add(key);
       const sibs=kids.filter(x=>norm(x.phone)===to).map(x=>x.first||String(x.name).split(" ")[0]).join(" & ");
-      let text=`Vidyaa Vikas homework ${cls} for ${sibs}: `+lines.join("; ");
+      let text=`Vidyaa Vikas homework ${((MEM.SECTIONS||{}).names||{})[cls]||cls} for ${sibs}: `+lines.join("; ");
       if(text.length>300)text=text.slice(0,297)+"…";
       msgs.push({to,name:s.name,text});}
     const n=await enqueue(msgs,"homework",cls+"|"+day);

@@ -67,7 +67,7 @@ window.vvOutpassDesk=function(){const L=open().sort((a,b)=>(a.status==="meet")-(
 /* ---------- decisions ---------- */
 const tell=(o,txt)=>{const s=sById(o.sid);if(s)message(s.father,txt,"App + SMS","hostel");const w=warden();if(w)message(w.n,(s?s.name+" ("+s.cls+"): ":"")+txt,"App","hostel");};
 ACT.opYes=d=>{if(!isP())return;const o=HSTL.outpass.find(x=>x.id===d.id),s=o&&sById(o.sid);if(!o||!["pending","meet"].includes(o.status))return;
-  o.status="approved";o.decidedBy=S.user.n;o.decidedAt=nice(DAY_DATE[TODAY.day])+" "+nowT();
+  o.status="approved";o.decidedBy=S.user.n;o.decidedAt=nice(todayISO)+" "+nowT();
   tell(o,`Outpass for ${s?s.first:"your child"} to ${o.to} (${nice(o.from)} – ${nice(o.back)}) is approved by the principal. Show the ID at the gate.`);
   audit(`Approved hostel outpass ${o.id} for ${s?s.name:o.sid}`,"Staff only");toast("Approved · parent and warden told");save();};
 ACT.opNo=d=>{if(!isP())return;const o=HSTL.outpass.find(x=>x.id===d.id),s=o&&sById(o.sid);if(!o)return;
@@ -76,13 +76,13 @@ ACT.opNo=d=>{if(!isP())return;const o=HSTL.outpass.find(x=>x.id===d.id),s=o&&sBy
     <div class="field full"><label for="op-r">Reason for the parent (optional)</label><textarea id="op-r" name="r" rows="3" maxlength="400" placeholder="e.g. Exams start next week"></textarea></div>
     <div class="field full asc-btns"><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn danger">Reject</button></div></form>`));};
 FORM.opNoSave=d=>{if(!isP())return;const o=HSTL.outpass.find(x=>x.id===d.id),s=o&&sById(o.sid);if(!o||!["pending","meet"].includes(o.status))return;
-  const r=String(d.r||"").trim();o.status="rejected";o.pnote=r;o.decidedBy=S.user.n;o.decidedAt=nice(DAY_DATE[TODAY.day])+" "+nowT();
+  const r=String(d.r||"").trim();o.status="rejected";o.pnote=r;o.decidedBy=S.user.n;o.decidedAt=nice(todayISO)+" "+nowT();
   tell(o,`Outpass for ${s?s.first:"your child"} to ${o.to} was not approved by the principal.${r?" Reason: "+r:""}`);
   audit(`Rejected hostel outpass ${o.id} for ${s?s.name:o.sid}`,"Staff only");closeModal();toast("Rejected · parent and warden told");save();};
 ACT.opMeet=d=>{if(!isP())return;const o=HSTL.outpass.find(x=>x.id===d.id),s=o&&sById(o.sid);if(!o)return;const m=o.meet||{};
   openModal(()=>modalFrame("Ask the parent to come and meet you",`<form data-form="opMeetSave" class="formgrid"><input type="hidden" name="id" value="${o.id}">
     <p class="full">${esc(s?s.name:"")} · ${esc(s?s.father:"")} · to ${esc(o.to)}</p>
-    <div class="field"><label for="op-md">Day</label><input id="op-md" type="date" name="day" value="${esc(m.day||DAY_DATE[TODAY.day]||"")}"></div>
+    <div class="field"><label for="op-md">Day</label><input id="op-md" type="date" name="day" value="${esc(m.day||todayISO||"")}"></div>
     <div class="field"><label for="op-mt">Time</label><input id="op-mt" type="time" name="time" value="${esc(m.time||"15:30")}"></div>
     <div class="field full"><label for="op-mn">Note for the parent (optional)</label><textarea id="op-mn" name="note" rows="2" maxlength="300" placeholder="e.g. Please bring the student along">${esc(m.note||"")}</textarea></div>
     <p class="sub full">The outpass stays open. After the meeting, approve or reject it here.</p>
@@ -90,7 +90,7 @@ ACT.opMeet=d=>{if(!isP())return;const o=HSTL.outpass.find(x=>x.id===d.id),s=o&&s
 FORM.opMeetSave=d=>{if(!isP())return;const o=HSTL.outpass.find(x=>x.id===d.id),s=o&&sById(o.sid);if(!o||!["pending","meet"].includes(o.status))return;
   const tm=d.time?(()=>{const [h,mi]=d.time.split(":").map(Number);return (h%12||12)+":"+String(mi).padStart(2,"0")+(h<12?" am":" pm");})():"";
   const when=[d.day?nice(d.day):"",tm].filter(Boolean).join(", ");
-  o.status="meet";o.meet={day:d.day||"",time:d.time||"",when,note:String(d.note||"").trim(),at:nice(DAY_DATE[TODAY.day])+" "+nowT(),by:S.user.n};
+  o.status="meet";o.meet={day:d.day||"",time:d.time||"",when,note:String(d.note||"").trim(),at:nice(todayISO)+" "+nowT(),by:S.user.n};
   tell(o,`About the outpass for ${s?s.first:"your child"} to ${o.to}: please come and meet the principal${when?" on "+when:""}.${o.meet.note?" "+o.meet.note:""}`);
   audit(`Asked to meet about hostel outpass ${o.id} for ${s?s.name:o.sid}`,"Staff only");closeModal();toast("Parent asked to come and meet you");save();};
 

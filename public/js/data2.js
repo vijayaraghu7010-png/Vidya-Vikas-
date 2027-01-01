@@ -159,11 +159,11 @@ const regOf=ses=>ses==="AN"?TODAY_REG_AN:TODAY_REG;
 const termName=id=>id==="PREV"?"Previous year (2025-26)":((TERMS.find(t=>t.id===id)||{}).name||id);
 const nid=p=>p+"-"+(++GEN_SEQ);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const DEMO_NOW=new Date(2026,11,3,12);
+const DEMO_NOW=new Date(TODAY.y,TODAY.m-1,TODAY.d,12); /* today at noon (the real date; the name is from the demo) */
 /* "10 Aug 2026", "2026-11-04" or "10 Dec" (this school year) -> Date */
 function toDate(s){
   if(!s)return null;s=String(s).trim();
-  if(s==="Today")return DEMO_NOW;
+  if(s==="Today")return new Date(DEMO_NOW);
   if(/^\d{4}-\d{2}-\d{2}/.test(s)){const [y,m,d]=s.slice(0,10).split("-").map(Number);return new Date(y,m-1,d,12);}
   const m=/^(\d{1,2}) ([A-Za-z]{3})[a-z]*(?: (\d{4}))?/.exec(s);
   if(!m)return null;const mi=MONTHS.indexOf(m[2].slice(0,1).toUpperCase()+m[2].slice(1,3).toLowerCase());if(mi<0)return null;
@@ -173,7 +173,24 @@ const daysFrom=(s,base=DEMO_NOW)=>{const d=toDate(s);return d?Math.round((d-base
 const isoShort=s=>{const d=toDate(s);return d?d.getDate()+" "+MONTHS[d.getMonth()]:s;};
 const isoLong=s=>{const d=toDate(s);return d?d.getDate()+" "+MONTHS[d.getMonth()]+" "+d.getFullYear():s;};
 const monthOf=s=>{const d=toDate(s);return d?MONTHS[d.getMonth()]+" "+d.getFullYear():"";};
-const todayISO="2026-12-03";
+const todayISO=TODAY.iso;
+const pickDay=()=>DAYS.includes(TODAY.day)?TODAY.day:DAYS[0]; /* the weekday a timetable opens on: today, or Monday on a Sunday */
+/* school calendar entries: a date, or (first version) only a day of December 2026 */
+const calISO=e=>e.date||"2026-12-"+String(e.d).padStart(2,"0");
+const calNext=n=>CAL.filter(e=>calISO(e)>=todayISO).sort((a,b)=>calISO(a).localeCompare(calISO(b))).slice(0,n);
+/* attendance of past days. The server files the day's registers here when a new day starts (server/day.js) and nobody else writes it.
+   m["2026-12"][student id] = 62 letters: 31 for the forenoon, 31 for the afternoon; P, A, L, O (on duty) or "." (no register) */
+const ATT_LOG={day:"",m:{}};
+function attDay(sid,iso){const r=(ATT_LOG.m[iso.slice(0,7)]||{})[sid];if(!r)return null;const d=+iso.slice(8)-1,f=r[d],a=r[31+d],F=f&&f!==".",A=a&&a!==".";
+  if(!F&&!A)return null;if(F&&A&&(f==="A")!==(a==="A"))return {v:"p",half:true};const x=F?f:a;return {v:x==="A"?"a":x==="L"?"l":"p"};}
+function fillAttHistory(){const out=[];
+  Object.keys(ATT_LOG.m||{}).sort().slice(-3).forEach(ym=>{const R=Object.values(ATT_LOG.m[ym]);
+    for(let i=0;i<31;i++){let t=0,p=0;R.forEach(r=>{const x=r[i]!=="."?r[i]:r[31+i];if(!x||x===".")return;t++;if(x!=="A")p++;});
+      if(t)out.push([(i+1)+" "+MONTHS[+ym.slice(5)-1],Math.round(p*1000/t)/10]);}});
+  ATT_HISTORY.length=0;ATT_HISTORY.push(...out.slice(-10));}
+const isoPlus=n=>{const d=new Date(DEMO_NOW);d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+/* the next n school days after today (no Sundays), as "30 Dec" */
+const nextSchoolDays=n=>{const out=[];for(let i=1;out.length<n;i++){const x=isoPlus(i);if(toDate(x).getDay())out.push(isoShort(x));}return out;};
 /* arrears: unpaid earlier terms of this year plus last year's balance */
 function prevDue(st){const p=PREV_DUES[st.id];if(!p)return 0;return Math.max(0,p.amount-PAYMENTS.filter(x=>x.sid===st.id&&x.term==="PREV").reduce((a,x)=>a+x.amount,0));}
 function arrearsOf(st){
@@ -186,6 +203,7 @@ const arrearsTotal=st=>arrearsOf(st).reduce((a,x)=>a+x.amount,0);
 
 /* ---------- derived lists, rebuilt after every load ---------- */
 function deriveAll(){
+  fillAttHistory();
   STAFF.length=0;STAFF.push(...TEACHERS,...OFFICE);
   TEACHERS.forEach(t=>{t.kind="teacher";if(!t.duties)t.duties={tt:false,et:false,obs:false};t.sec=CLASSES.filter(c=>SUBJECTS[c].some(s=>teacherFor(c,s)===t.id));});
   OFFICE.forEach(o=>{o.kind="office";});

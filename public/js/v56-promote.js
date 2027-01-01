@@ -35,7 +35,7 @@ function finder(list,key){
     <div class="fd-n"><b>${rows.length}</b> of ${list.length} student${list.length===1?"":"s"}${any?` <button type="button" class="btn sm" data-act="fdClear" data-k="${key}">Clear</button>`:""}</div></div>
     ${rows.length?table(["#Roll","Student",...(sen?["Group"]:[]),"#Previous marks","#This year","Parent","Phone"],rows.map(s=>{const y=yearPct(s),p=prev500(s);
       return `<tr data-student="${s.id}" tabindex="0" title="Open the full record"><td class="num">${s.roll}</td>
-      <td><div class="cell"><span class="av">${ini(s.name)}</span><div><b>${esc(s.name)}</b><div class="sub mono">${s.id}${s.emis?" · EMIS "+esc(s.emis):""}</div></div></div></td>
+      <td><div class="cell"><span class="av">${ini(s.name)}</span><div><b>${esc(s.name)}</b>${(s.admno||s.emis)?`<div class="sub mono">${esc(s.admno||"")}${s.emis?((s.admno?" · ":"")+"EMIS "+esc(s.emis)):""}</div>`:""}</div></div></td>
       ${sen?`<td>${esc(s.group?gName(s.group):"—")}</td>`:""}<td class="num">${p==null?"—":p}</td><td class="num">${y==null?"—":y+"%"}</td>
       <td>${esc(s.father&&s.father!=="—"?s.father:s.mother||"—")}</td><td class="mono">${esc(s.phone||"—")}</td></tr>`;}),760)
       :`<p class="sub fd-none">No student matches. <button type="button" class="btn sm" data-act="fdClear" data-k="${key}">Clear the search</button></p>`}
@@ -46,7 +46,7 @@ window.vvFinder=finder;
 /* My class: the search replaces the plain list */
 {const ov=PAGES.tclass&&PAGES.tclass.view;
   if(ov)PAGES.tclass.view=function(){const h=ov.apply(this,arguments);
-    if(roleKey()!=="teacher"||!me()||!me().ct||(S.ui.tctab&&S.ui.tctab!=="list"))return h;
+    if(!["teacher","principal"].includes(roleKey())||!me()||!me().ct||(S.ui.tctab&&S.ui.tctab!=="list"))return h;
     const list=STUDENTS.filter(s=>s.cls===me().ct&&!s.inc),plain=studentTable(STUDENTS.filter(s=>s.cls===me().ct),false);
     return h.includes(plain)?h.replace(plain,finder(list,"ctf")):h+finder(list,"ctf");};}
 
@@ -106,13 +106,13 @@ PAGES.promo={name:"Student promotion",icon:"cap",mod:"core",title:"Student promo
       if(isB)o.push(["wait","Wait for the board result"]);o.push(["leave","Leaves the school (TC)"]);return o;};
     const rows=list.map(s=>{const r=result(s),go=goesTo(s),br=(R.board||{})[s.id]||{};
       return `<tr><td class="num">${s.roll}</td><td><b>${esc(s.name)}</b><div class="sub mono">${s.id} · ${s.cls}${s.group?" · "+esc(gName(s.group)):""}</div></td>
-        ${isB?`<td>${bed?`<div class="pr-board"><input type="number" min="0" max="${BMAX[g]}" inputmode="numeric" value="${br.total!=null?br.total:""}" placeholder="Total" aria-label="Board total for ${esc(s.name)}" data-chg="prBoard" data-id="${s.id}" data-f="total">
+        ${isB?`<td>${bed?`<div class="pr-board"><input type="number" min="0" max="${br.max||BMAX[g]}" step="1" inputmode="numeric" value="${br.total!=null?br.total:""}" placeholder="Total" aria-label="Board total for ${esc(s.name)}" data-chg="prBoard" data-id="${s.id}" data-f="total">
           <span>/ ${br.max||BMAX[g]}</span><select aria-label="Board result for ${esc(s.name)}" data-chg="prBoard" data-id="${s.id}" data-f="res">${opts([["","Result"],["Pass","Pass"],["Fail","Not passed"]],br.res||"")}</select></div>`:esc(br.res?br.res+(br.total!=null?" · "+br.total:""):"Not entered")}</td>`:`<td class="num">${yearPct(s)==null?"—":yearPct(s)+"%"}</td>`}
-        <td>${pill(r.k==="pass"?"Pass":r.k==="fail"?"Not passed":"Waiting",r.k==="pass"?"ok":r.k==="fail"?"bad":"warn")}<div class="sub">${esc(r.t)}</div></td>
+        ${isB?"":`<td>${pill(r.k==="pass"?"Pass":r.k==="fail"?"Not passed":"Waiting",r.k==="pass"?"ok":r.k==="fail"?"bad":"warn")}<div class="sub">${esc(r.t)}</div></td>`}
         <td>${ed?`<select aria-label="Decision for ${esc(s.name)}" data-chg="prDec" data-id="${s.id}">${opts(decOpts(s),decOf(s))}</select>`:esc((decOpts(s).find(x=>x[0]===decOf(s))||["",""])[1])}
           ${g==="10"&&decOf(s)==="promote"?(ed?`<select class="pr-grp" aria-label="Group in Class 11 for ${esc(s.name)}" data-chg="prGrp" data-id="${s.id}">${opts([["","Choose the group"],...GROUPS[boardOfC(s.cls)].map(x=>[x[0],x[1]])],grpOf(s))}</select>`:`<div class="sub">${esc(grpOf(s)?gName(grpOf(s)):"No group yet")}</div>`):""}</td>
         <td class="${go.bad?"pr-bad":""}"><b>${esc(go.t)}</b></td></tr>`;});
-    const tbl=list.length?table(["#Roll","Student",isB?"Board exam":"#This year","Result","Decision","Goes to"],rows,860):`<p class="sub">No students in ${glabel(g)}.</p>`;
+    const tbl=list.length?table(["#Roll","Student",...(isB?["Board exam"]:["#This year","Result"]),"Decision","Goes to"],rows,860):`<p class="sub">No students in ${glabel(g)}.</p>`;
     const last=R.done.length?R.done[R.done.length-1]:null;
     const search=`<div class="pr-search"><input type="search" id="pr-q" data-set="prQ" value="${esc(S.ui.prQ||"")}" placeholder="Search a student by name or admission no." aria-label="Search students">${q?`<button type="button" class="btn sm" data-ui="prQ:">Clear</button>`:""}</div>`;
     return `<div class="asc pr">${steps}${sum}${search}${chips}
@@ -126,9 +126,14 @@ ACT.prDec=(d,el)=>{if(!P())return;const R=PR();R.dec[d.id]=Object.assign({},R.de
 ACT.prGrp=(d,el)=>{if(!P())return;const R=PR();R.dec[d.id]=Object.assign({},R.dec[d.id],{grp:el.value});save();};
 ACT.prBoard=(d,el)=>{if(!(P()||EXC()))return;const R=PR(),s=STUDENTS.find(x=>x.id===d.id);if(!s)return;const g=gradeOf(s.cls);
   const b=Object.assign({max:BMAX[g]},R.board[d.id]);
-  if(d.f==="total"){const v=el.value===""?null:parseInt(el.value,10);if(v!=null&&!(v>=0&&v<=b.max)){toast("The total must be between 0 and "+b.max);return;}b.total=v;}
+  if(d.f==="total"){const v=el.value===""?null:parseInt(el.value,10);if(v!=null&&!(v>=0&&v<=b.max)){el.value=b.total!=null?b.total:"";toast("The total must be between 0 and "+b.max);return;}b.total=v;}
   else b.res=el.value||undefined;
   R.board[d.id]=b;save();};
+/* the total box never holds more than the maximum: a digit that would go over it is taken back at once */
+document.addEventListener("input",e=>{const el=e.target;if(!el.matches||!el.matches(".pr-board input"))return;
+  const v=el.value.replace(/^0+(?=\d)/,"");
+  if(+v>+el.max||+v<0){el.value=el.dataset.ok!=null?el.dataset.ok:el.defaultValue;toast("The total can't be more than "+el.max);return;}
+  if(v!==el.value)el.value=v;el.dataset.ok=v;});
 ACT.prAsk=()=>{if(!P())return;const R=PR(),L=STUDENTS.map(s=>[s,decOf(s),goesTo(s)]);
   const up=L.filter(x=>x[1]==="promote"&&!x[2].bad).length,stay=L.filter(x=>x[1]==="repeat"||x[1]==="wait"||(x[1]==="promote"&&x[2].bad)).length,out=L.filter(x=>x[1]==="out").length,left=L.filter(x=>x[1]==="leave").length;
   openModal(()=>modalFrame("Promote everyone to "+nextYear(R.year)+"?",`<div class="pr-sum">${[[up,"move up"],[stay,"stay in their class"],[out,"complete school"],[left,"leave (TC)"]].map(([n,l])=>`<div class="pr-s"><b>${n}</b><span>${l}</span></div>`).join("")}</div>

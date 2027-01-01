@@ -18,7 +18,7 @@ function hwFor(st){return HOMEWORK.filter(h=>h.cls===st.cls);}
 PAGES.phome={name:"Home",icon:"home",mod:"core",title:"Good morning, Parent",sub:()=>TODAY.long+" · "+kids().map(c=>c.first).join(" and "),
   view(){
     const st=kid(),a=todayLine(st),r=st.route&&ROUTES.find(x=>x.id===st.route),hw=hwFor(st).filter(h=>!h.done[st.id]),fd=famDue();
-    const g=GRID[st.cls][TODAY.day],slot=PTM.slots.find(s=>{const t=STAFF.find(x=>x.ct===st.cls);return t&&PTM.booked[t.id+"|"+s]===st.id;});
+    const g=GRID[st.cls][TODAY.day]||null,slot=PTM.slots.find(s=>{const t=STAFF.find(x=>x.ct===st.cls);return t&&PTM.booked[t.id+"|"+s]===st.id;});
     const ev=EVENTS.filter(e=>(e.cls==="all"||e.cls.includes(st.cls))&&CONSENT[e.id][st.id]==null);
     return `${kidsBar()}
       <div class="ptiles">
@@ -27,7 +27,7 @@ PAGES.phome={name:"Home",icon:"home",mod:"core",title:"Good morning, Parent",sub
         <button class="ptile t-orange" data-go="phw"><span class="tag">Homework</span><b>${hw.length} due</b><span>${hw[0]?hw[0].sub+" · "+hw[0].due:"all done"}</span></button>
       </div>
       <div class="grid split">
-        ${block("Today",table(["Period","Time","Subject","Teacher"],PIDS.map(p=>`<tr${p==="IV"&&st.cls==="5-B"?' style="background:var(--wash)"':""}><td><b>${p}</b></td><td class="mono">${PTIME[p]}</td><td>${esc(g[p].sub)}${p==="IV"&&st.cls==="5-B"?" "+pill("Fractions quiz","info"):""}</td><td class="sub">${g[p].extra?"—":esc(tname(g[p].t))}</td></tr>`),420))}
+        ${block("Today",!g?card(`<p class="sub">It is Sunday. No classes today.</p>`):table(["Period","Time","Subject","Teacher"],PIDS.map(p=>`<tr${p==="IV"&&st.cls==="5-B"?' style="background:var(--wash)"':""}><td><b>${p}</b></td><td class="mono">${PTIME[p]}</td><td>${esc(g[p].sub)}${p==="IV"&&st.cls==="5-B"?" "+pill("Fractions quiz","info"):""}</td><td class="sub">${g[p].extra?"—":esc(tname(g[p].t))}</td></tr>`),420))}
         <div class="block"><h2>Coming up</h2>
           ${card(`<div class="list">
             ${ev.map(e=>`<div class="t-orange"><span class="dot"></span><div class="grow">${esc(e.title)}<small>${e.date} · your consent is needed</small></div><button class="btn sm" data-go="pnotices">Answer</button></div>`).join("")}
@@ -39,13 +39,14 @@ PAGES.phome={name:"Home",icon:"home",mod:"core",title:"Good morning, Parent",sub
 
 /* ---------------- attendance ---------------- */
 function attView(st){
-  const h=novemberHistory(st),dec=attendanceHistory(st);
-  const p=h.filter(x=>x.v==="p").length,a=h.filter(x=>x.v==="a").length,l=h.filter(x=>x.v==="l").length;
-  const t=todayLine(st);
-  return `<div class="grid g4">${stat("Term attendance",st.att+"%",st.att>=75?"meets the 75% rule":"below the 75% rule",{bar:st.att})}${stat("Today",t[0],t[1])}${stat("Absent in November",a,"days")}${stat("Late in November",l,"three late marks count as one absence")}</div>
-    ${block("December",card(`<div class="chips">${dec.map(x=>`<span class="chip ${x.v==="p"?"":x.v}" title="${{p:"Present",a:"Absent",l:"Late",h:"Holiday",f:"Coming up"}[x.v]}">${x.d}</span>`).join("")}</div>`))}
-    ${block("November",card(`<div class="chips">${h.map(x=>`<span class="chip ${x.v==="p"?"":x.v}" title="${{p:"Present",a:"Absent",l:"Late",h:"Holiday"}[x.v]}">${x.d}</span>`).join("")}</div>
-      <div class="key" style="margin-top:14px"><span><i style="background:var(--green-wash)"></i>Present ${p}</span><span><i style="background:var(--red-wash)"></i>Absent ${a}</span><span><i style="background:var(--amber-wash)"></i>Late ${l}</span><span><i style="background:var(--sheet)"></i>Holiday</span></div>`))}
+  /* this month and last month, from the registers the school really took (vvMonthDays, v54) */
+  const W={p:"Present",a:"Absent",l:"Late",h:"Holiday",f:"Coming up"},t=todayLine(st);
+  const mon=back=>{const d=new Date(TODAY.y,TODAY.m-1-back,1),h=window.vvMonthDays(st,d.getFullYear(),d.getMonth())||[];return {n:["January","February","March","April","May","June","July","August","September","October","November","December"][d.getMonth()],h,c:k=>h.filter(x=>x.v===k).length};};
+  const now=mon(0),was=mon(1);
+  const box=m=>block(m.n,m.c("p")+m.c("a")+m.c("l")?card(`<div class="chips">${m.h.map(x=>`<span class="chip ${x.v==="p"?"":x.v}" title="${x.half?"Half day":W[x.v]}">${x.d}</span>`).join("")}</div>
+      <div class="key" style="margin-top:14px"><span><i style="background:var(--green-wash)"></i>Present ${m.c("p")}</span><span><i style="background:var(--red-wash)"></i>Absent ${m.c("a")}</span><span><i style="background:var(--amber-wash)"></i>Late ${m.c("l")}</span><span><i style="background:var(--sheet)"></i>Holiday</span></div>`):card(`<p class="sub">No attendance recorded in ${m.n}.</p>`));
+  return `<div class="grid g4">${stat("Term attendance",st.att+"%",st.att>=75?"meets the 75% rule":"below the 75% rule",{bar:st.att})}${stat("Today",t[0],t[1])}${stat("Absent in "+now.n,now.c("a"),"days")}${stat("Late in "+now.n,now.c("l"),"three late marks count as one absence")}</div>
+    ${box(now)}${box(was)}
     ${st.att<75?note("Attendance is short","Below 75% a child needs the principal's permission to sit the exams. Please speak to the class teacher.","red"):""}`;
 }
 PAGES.patt={name:"Attendance",icon:"check",mod:"teaching",title:"Attendance",sub:"Day by day. You get a message the same morning if your child is absent.",view(){return kidsBar()+attView(kid());}};
@@ -62,12 +63,12 @@ PAGES.phw={name:"Homework",icon:"book",mod:"teaching",title:"Homework and diary"
 
 /* ---------------- results ---------------- */
 function resultView(st){
-  const u2=subsOf(st).map(s=>[s,MARKS[st.id].UT2[s]]);
+  const u2=subsOf(st).map(s=>[s,((MARKS[st.id]||{}).UT2||{})[s]]);
   return `${reportCard(st)}
     <div class="row"><button class="btn primary" data-act="openReport" data-sid="${st.id}">Print or save as PDF</button></div>
-    ${block("Unit Test 2",PUBLISHED.UT2?table(["Subject","#Marks out of 20","Grade"],u2.map(([s,v])=>`<tr><td>${s}</td><td class="num">${v==null?"—":v}</td><td>${v==null?pill("Awaited","mute"):grade(v*5)}</td></tr>`),360):note("Not published yet","Unit Test 2 results appear here once Exam work publishes them. You will get a message.","purple"))}`;
+    ${block("Unit Test 2",PUBLISHED.UT2?table(["Subject","#Marks out of 20"],u2.map(([s,v])=>`<tr><td>${s}</td><td class="num">${v==null?"—":v}</td></tr>`),360):note("Not published yet","Unit Test 2 results appear here once Exam work publishes them. You will get a message.","purple"))}`;
 }
-PAGES.presult={name:"Results",icon:"doc",mod:"exams",title:"Results and report card",sub:"Marks out of 100 with CBSE grades. The QR code proves the report card is real.",view(){return kidsBar()+resultView(kid());}};
+PAGES.presult={name:"Results",icon:"doc",mod:"exams",title:"Results and report card",sub:"Marks out of 100. The QR code proves the report card is real.",view(){return kidsBar()+resultView(kid());}};
 
 /* ---------------- fees: family account ---------------- */
 PAGES.pfees={name:"Fees",icon:"money",mod:"fees",title:"Fees · family account",sub:"One statement for all your children. Pay online and download receipts any time.",
@@ -154,9 +155,9 @@ PAGES.pchat={name:"Chat with teacher",icon:"chat",mod:"parents",title:"Chat with
 /* ======================= student portal ======================= */
 PAGES.shome={name:"My day",icon:"home",mod:"core",title:()=>"Hi, "+S.user.first,sub:()=>TODAY.long+" · "+cl(S.user.cls),
   view(){
-    const st=S.user,g=GRID[st.cls][TODAY.day],hw=hwFor(st).filter(h=>!h.done[st.id]),books=ISSUES.filter(i=>i.sid===st.id&&!i.ret);
-    return `<div class="grid g4">${stat("Attendance",st.att+"%",st.att>=75?"meets the 75% rule":"below 75%",{bar:st.att})}${stat("Term 1",term1Pct(st)+"%","grade "+grade(term1Pct(st)))}${stat("Homework due",hw.length,hw[0]?hw[0].sub+" · "+hw[0].due:"all done")}${stat("Library books",books.length,books.length?"return in "+Math.max(0,LIB_DAYS-books[0].issued)+" days":"none out")}</div>
-      <div class="grid split">${block("Today's classes",table(["Period","Time","Subject","Teacher"],PIDS.map(p=>`<tr><td><b>${p}</b></td><td class="mono">${PTIME[p]}</td><td>${esc(g[p].sub)}</td><td class="sub">${g[p].extra?"—":esc(tname(g[p].t))}</td></tr>`),420))}
+    const st=S.user,g=GRID[st.cls][TODAY.day]||null,hw=hwFor(st).filter(h=>!h.done[st.id]),books=ISSUES.filter(i=>i.sid===st.id&&!i.ret);
+    return `<div class="grid g4">${stat("Attendance",st.att+"%",st.att>=75?"meets the 75% rule":"below 75%",{bar:st.att})}${stat("Term 1",term1Pct(st)+"%","term to date")}${stat("Homework due",hw.length,hw[0]?hw[0].sub+" · "+hw[0].due:"all done")}${stat("Library books",books.length,books.length?"return in "+Math.max(0,LIB_DAYS-books[0].issued)+" days":"none out")}</div>
+      <div class="grid split">${block("Today's classes",!g?card(`<p class="sub">It is Sunday. No classes today.</p>`):table(["Period","Time","Subject","Teacher"],PIDS.map(p=>`<tr><td><b>${p}</b></td><td class="mono">${PTIME[p]}</td><td>${esc(g[p].sub)}</td><td class="sub">${g[p].extra?"—":esc(tname(g[p].t))}</td></tr>`),420))}
       ${block("Notices",feed(visibleNotices(st).slice(0,3)))}</div>`;
   }};
 PAGES.stime={name:"Timetable",icon:"grid",mod:"teaching",title:"Timetable",sub:()=>cl(S.user.cls)+" · "+ROOM[S.user.cls]+" · today is highlighted",view(){return timetableTable(GRID[S.user.cls],"class",S.user.cls);}};

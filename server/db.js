@@ -132,9 +132,10 @@ module.exports=function makeDb({PUB}){
   }
 
   /* ---------- passwords ---------- */
-  async function setPw(uid,salt,hash,changed){
-    PW.set(uid,{salt,hash,changed});
-    const out=await kv.pipe([["HSET",P+"pw",uid,JSON.stringify({salt,hash,changed})],["INCR",P+"pwrev"]]);
+  async function setPw(uid,salt,hash,changed,personal){
+    const row=personal?{salt,hash,changed,personal:true}:{salt,hash,changed};
+    PW.set(uid,row);
+    const out=await kv.pipe([["HSET",P+"pw",uid,JSON.stringify(row)],["INCR",P+"pwrev"]]);
     KNOW.pwrev=String(out[1]);
   }
 

@@ -8,7 +8,7 @@
 /* ---------------- principal's dashboard ---------------- */
 PAGES.dash={name:"Dashboard",icon:"home",mod:"core",
   title:()=>S.role==="principal"?"Good morning, Principal":"Good morning, "+S.user.n.split(" ")[0],
-  sub:`${TODAY.long} · ${TODAY.term} · Day ${TODAY.dayNo} of ${TODAY.days}`,
+  sub:`${TODAY.long} · ${TODAY.term}`,
   view(){
     if(S.role==="principal")return dashToday();
     const t=todayStats();
@@ -67,11 +67,11 @@ PAGES.admissions={name:"Admissions",icon:"cap",mod:"admissions",title:"Admission
     const t=tab("admtab","funnel");
     let body="";
     if(t==="funnel"){
-      const max=FUNNEL[0][1],tones=["teal","blue","purple","orange","green"];
-      body=`<div class="grid split">
+      const max=FUNNEL.length?FUNNEL[0][1]:0,tones=["teal","blue","purple","orange","green"];
+      body=`${FUNNEL.length>=5?`<div class="grid split">
         ${block("Admissions funnel",card(hbars(FUNNEL.map(([l,v],i)=>({label:l,value:v,max,tone:tones[i]})))),"Grade 1 intake, seat target 180 · season so far")}
         ${block("Conversion",card(`<div class="rows"><div><span>Enquiry to admit</span><b>${pct(FUNNEL[4][1],FUNNEL[0][1])}%</b></div><div><span>Tour to application</span><b>${pct(FUNNEL[2][1],FUNNEL[1][1])}%</b></div><div><span>Offer to admit</span><b>${pct(FUNNEL[4][1],FUNNEL[3][1])}%</b></div><div><span>Best source</span><b style="color:var(--accent-ink)">Referral</b></div></div>`,"sheet"))}
-      </div>
+      </div>`:note("No admissions activity yet","Enquiries, tours and offers appear here once the admissions season begins.","mute")}
       ${block("Seats and waitlist","2027-28"&&table(["Grade","#Seats","#Filled","#Left","#RTE seats","#RTE filled","#Waitlist",""],SEATS.map((s,i)=>`<tr><td><b>${s.grade}</b></td><td class="num">${s.cap}</td><td class="num">${s.filled}</td><td class="num"><b>${s.cap-s.filled}</b></td><td class="num">${s.rte}</td><td class="num">${s.rteFilled}</td><td class="num">${s.wait}</td><td>${s.cap>s.filled&&s.wait?`<button class="btn sm" data-act="offerWait" data-i="${i}">Offer next on waitlist</button>`:pill(s.cap===s.filled?"Full":"No waitlist","mute")}</td></tr>`),720),"session 2027-28 · RTE seats tracked separately")}
       ${block("How it works",flow([["Enquiry","follow-up set"],["Apply online","form and papers"],["Documents checked","by office"],["Offer sent","with last date"],["Seat confirmed","seat confirmed"],["Admitted","record created"]],6,"teal"))}
       ${note("CBSE and State Board notes","<ul><li>Age limits for each class follow your board and state rules. They are set once for each class.</li><li>Seats reserved under RTE are tracked separately from other seats.</li><li>A copy of each document is kept as your education department requires.</li></ul>")}`;
@@ -83,9 +83,9 @@ PAGES.admissions={name:"Admissions",icon:"cap",mod:"admissions",title:"Admission
           <div class="field"><label for="e3">Phone</label><input id="e3" name="phone" placeholder="+91" required></div>
           <div class="field"><label for="e4">Grade</label><select id="e4" name="grade">${opts(SEATS.map(s=>s.grade))}</select></div>
           <div class="field"><label for="e5">Source</label><select id="e5" name="source">${opts(["Walk-in","Phone","Website","Referral"])}</select></div>
-          <div class="field"><label for="e6">Follow-up date</label><input id="e6" name="follow" type="date" value="2026-12-05"></div>
+          <div class="field"><label for="e6">Follow-up date</label><input id="e6" name="follow" type="date" value="${isoPlus(2)}"></div>
           <div class="field"><button class="btn primary">Add enquiry</button></div></form>`,"sheet")}
-        ${table(["Enquiry","Child","Parent","Grade","Source","Received","Follow-up","Status",""],ENQUIRIES.map(e=>`<tr><td class="mono">${e.id}</td><td><b>${esc(e.child)}</b></td><td>${esc(e.parent)}<div class="sub mono">${e.phone}</div></td><td>${e.grade}</td><td>${e.source}</td><td>${e.date}</td><td${e.follow==="3 Dec"?' style="color:var(--amber);font-weight:600"':""}>${e.follow}${e.follow==="3 Dec"?" · today":""}</td>
+        ${table(["Enquiry","Child","Parent","Grade","Source","Received","Follow-up","Status",""],ENQUIRIES.map(e=>`<tr><td class="mono">${e.id}</td><td><b>${esc(e.child)}</b></td><td>${esc(e.parent)}<div class="sub mono">${e.phone}</div></td><td>${e.grade}</td><td>${e.source}</td><td>${e.date}</td><td${e.follow===TODAY.short?' style="color:var(--amber);font-weight:600"':""}>${e.follow}${e.follow===TODAY.short?" · today":""}</td>
           <td>${pill(e.status,e.status==="Applied"?"ok":e.status==="Closed"?"mute":e.status==="New"?"info":"warn")}</td>
           <td>${["New","Follow-up"].includes(e.status)?`<div class="row c"><button class="btn sm" data-act="enqTour" data-id="${e.id}">Book tour</button></div>`:e.status==="Tour booked"?`<button class="btn sm primary" data-act="enqApply" data-id="${e.id}">Start application</button>`:""}</td></tr>`),1000)}
         <p class="sub">Nothing is forgotten: enquiries with a follow-up today are highlighted, and the office gets a reminder.</p>`;
@@ -118,7 +118,7 @@ ACT.appNext=d=>{
     TODAY_REG[st.cls].marks[st.id]="P";
     a.adm=st.id;a.stage=4;FUNNEL[4][1]++;
     audit("Admitted "+a.child+" as "+st.id);toast(`Admitted · ${st.id} in ${cl(st.cls)} · parent login ready (${st.id} / parent123)`);
-  }else{a.stage++;if(a.stage===2){FUNNEL[3][1]++;a.offerBy="10 Dec";toast("Offer sent with last date 10 Dec");}else toast(APP_STAGES[a.stage]);}
+  }else{a.stage++;if(a.stage===2){FUNNEL[3][1]++;a.offerBy=isoShort(isoPlus(7));toast("Offer sent with last date "+a.offerBy);}else toast(APP_STAGES[a.stage]);}
   render(true);
 };
 ACT.offerWait=d=>{const s=SEATS[d.i];s.wait--;s.filled++;FUNNEL[3][1]++;audit("Offered a "+s.grade+" seat to the next child on the waitlist");toast("Seat offered to the next child on the "+s.grade+" waitlist");render(true);};

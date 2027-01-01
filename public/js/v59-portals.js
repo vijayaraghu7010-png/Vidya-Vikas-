@@ -16,7 +16,8 @@ const isoToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMo
 const nice=iso=>{if(!iso)return "";const d=new Date(String(iso).slice(0,10)+"T00:00:00");return isNaN(d)?String(iso):d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});};
 const nrm=x=>String(x||"").toLowerCase().replace(/\s+/g," ").trim();
 const byNum=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
-const isCT=()=>S.role==="teacher"&&!!(S.user&&S.user.ct);
+/* a class in-charge: a teacher, or a principal who holds a class (v111) */
+const isCT=()=>["teacher","principal"].includes(S.role)&&!!(S.user&&S.user.ct);
 const addAfter=(list,after,id)=>{if(!list||list.includes(id))return;const i=list.indexOf(after);list.splice(i<0?list.length:i+1,0,id);};
 const short=(k,v)=>{if(typeof SHORT_NAMES!=="undefined")SHORT_NAMES[k]=v;};
 
@@ -104,7 +105,7 @@ const toMin=t=>{const [h,m]=String(t).split(":").map(Number);return h*60+m;};
 const fromMin=m=>{const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return (h%12||12)+":"+mm+(h<12?" am":" pm");};
 const pEnd=i=>{const nx=PERIODS[i+1];return nx?toMin(nx[1]):toMin(PERIODS[i][1])+PMIN;};
 /* which period is running now (by the clock) */
-function periodNow(){const d=new Date(),m=d.getHours()*60+d.getMinutes();
+function periodNow(){if(TODAY.day==="Sun")return {after:true};const d=new Date(),m=d.getHours()*60+d.getMinutes();
   for(let i=0;i<PERIODS.length;i++){const s=toMin(PERIODS[i][1]);if(m>=s&&m<pEnd(i))return {p:PERIODS[i][0],i};}
   return m<toMin(PERIODS[0][1])?{before:true}:{after:true};}
 const DAY=()=>TODAY.day;
@@ -293,9 +294,10 @@ if(PAGES.tassess){const ov=PAGES.tassess.view;PAGES.tassess.view=function(){
   const v=S.ui.asxV==="fb"?"fb":"rec";
   const seg=`<div class="seg ad-seg asx-v" role="group" aria-label="Show">${[["rec","Assessment record"],["fb","Student feedback"]].map(([k,l])=>`<button class="segbtn${v===k?" on":""}" data-ui="asxV:${k}" aria-pressed="${v===k}">${l}</button>`).join("")}</div>`;
   if(v==="rec")return seg+ov.apply(this,arguments);
-  const c=isCT()?me().ct:(CLASSES.includes(S.ui.asxCls)?S.ui.asxCls:CLASSES[0]);
+  const ownOnly=isCT()&&S.role==="teacher";
+  const c=ownOnly?me().ct:(CLASSES.includes(S.ui.asxCls)?S.ui.asxCls:(S.user&&S.user.ct)||CLASSES[0]);
   const studs=STUDENTS.filter(s=>s.cls===c&&!s.inc).sort((a,b)=>a.roll-b.roll);
-  const pick=isCT()?"":`<div class="field" style="max-width:260px"><label for="asx-fc">Class</label><select id="asx-fc" data-set="asxCls">${opts(CLASSES.map(x=>[x,cl(x)]),c)}</select></div>`;
+  const pick=ownOnly?"":`<div class="field" style="max-width:260px"><label for="asx-fc">Class</label><select id="asx-fc" data-set="asxCls">${opts(CLASSES.map(x=>[x,cl(x)]),c)}</select></div>`;
   return seg+pick+(studs.length?fbTeacherHTML(c,studs):note("No students","There are no students in this class yet.","blue"));};}
 if(typeof ACT!=="undefined"&&ACT.fbEdit){const of=ACT.fbEdit;ACT.fbEdit=function(d){if(S.page==="tassess"){S.ui.asxV="fb";S.ui.fbEdit=d.id;render(true);const t=document.getElementById("fb-t");if(t)t.focus();return;}return of.apply(this,arguments);};}
 
