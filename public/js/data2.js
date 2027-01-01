@@ -346,7 +346,7 @@ const TBILLS=[
 const FEE_PLAN={levels:JSON.parse(JSON.stringify(FEE_STRUCT)),board:{...BOARD_FEE},transport:TRANSPORT_TERM,sibling:10,admission:5000,by:"",at:""};
 
 /* ---- v34 · system settings (set by the admin) and old records brought in from earlier software ---- */
-const SYS={off:{},staffMins:60,famMins:60,warnMins:1,binDays:30,bakDays:30,autoBak:true,parentLogin:true,studentLogin:true,maint:false,maintMsg:"",by:"",at:""};
+const SYS={off:{},staffMins:30,famMins:30,warnMins:1,binDays:30,bakDays:30,autoBak:true,parentLogin:true,studentLogin:true,maint:false,maintMsg:"",by:"",at:""};
 const OLDDATA=[];
 
 /* ---- v36 · hostel: rooms, who stays where, roll call, outpasses (run by the warden) ---- */
