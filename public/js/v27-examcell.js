@@ -16,6 +16,12 @@ const BDN={CBSE:"CBSE",Matric:"State Board"};
 const boardSeg=v=>`<div class="seg">${[["","All boards"],["CBSE","CBSE"],["Matric","State Board"]].map(([x,l])=>`<label class="segbtn${(v||"")===x?" on":""}"><input type="radio" name="board" value="${x}"${(v||"")===x?" checked":""} class="vh"> ${l}</label>`).join("")}</div>`;
 const gradeChecks=(pre,on)=>`<div class="checks ec-cls"><label class="ec-all"><input type="checkbox" data-allbox="${pre}"${!on||EGRADES().every(g=>on.includes(g))?" checked":""}> <b>All classes</b></label>${EGRADES().map(g=>`<label><input type="checkbox" name="${pre}${g}"${!on||on.includes(g)?" checked":""}> Class ${g}</label>`).join("")}</div>`;
 const gradesFrom=(d,pre)=>EGRADES().filter(g=>d[pre+g]);
+/* the classes come from the exam (chosen on the Exams page); the timetable screens only show them */
+const exGrades=ex=>ex&&ex.grades&&ex.grades.length?EGRADES().filter(g=>ex.grades.includes(g)):EGRADES();
+const gradesTxt=gs=>gs.length===EGRADES().length?"All classes":"Class "+gs.join(", ");
+const ttGrades=t=>{const ex=t.examId?EXAMS.find(e=>e.id===t.examId):null;if(ex)return exGrades(ex);if(t.grades&&t.grades.length)return t.grades.slice();
+  const inRows=[...new Set((t.rows||[]).map(r=>gOf(r.cls)))];return inRows.length?EGRADES().filter(g=>inRows.includes(g)):EGRADES();};
+const clsFromExam=(gs,bd)=>`<div class="ec-clsro"><b>${esc((bd!==undefined?(BDN[bd]||"All boards")+" · ":"")+gradesTxt(gs))}</b><span class="sub">From the exam · to change the board or classes, edit the exam on the Exams page</span></div>`;
 /* phones get a short list, larger screens the full table */
 const desk=h=>`<div class="ec-desk">${h}</div>`,mob=h=>`<div class="ec-mob">${h}</div>`;
 const byBoard=list=>{const m={};list.forEach(c=>{const b=boardOf(c)==="CBSE"?"CBSE":"State Board";(m[b]=m[b]||[]).push(c);});return Object.entries(m).map(([b,l])=>`<b>${b}:</b> ${l.map(esc).join(", ")}`).join(" · ");};
@@ -73,10 +79,10 @@ PAGES.ectt={name:"Exam timetable",icon:"cap",mod:"exams",title:"Exam timetable",
           <input id="e1n" name="exam" placeholder="e.g. Annual exam" aria-label="Exam name" style="margin-top:6px${pick?";display:none":""}"></div>
         <div class="field"><label for="e2">From</label><input id="e2" name="from" type="date" required value="${pick?exIso(pick.from):""}"></div>
         <div class="field"><label for="e3">To</label><input id="e3" name="to" type="date" required value="${pick?exIso(pick.to):""}"></div>
-        <fieldset class="field ec-board"><legend>Board</legend>${boardSeg(pick&&pick.board)}</fieldset>
+        <fieldset class="field ec-board"${pick?" hidden":""}><legend>Board</legend>${boardSeg(pick&&pick.board)}</fieldset>
         <div class="field"><label for="e4">Session</label><select id="e4" name="session">${opts([["FN","Forenoon (FN)"],["AN","Afternoon (AN)"]])}</select></div>
         <div class="field"><label for="e5">Subject order</label><select id="e5" name="order">${opts([["random","Different for each class (random)"],["same","Same order for every class"]])}</select></div>
-        <div class="field full"><span class="flabel">Classes <span class="sub">· both sections of a class are included</span></span>${gradeChecks("g_",grs)}</div>
+        <div class="field full"><span class="flabel">${pick?"Board and classes":"Classes"} <span class="sub">· both sections of a class are included</span></span><div data-ecclsro${pick?"":" hidden"}>${clsFromExam(exGrades(pick),pick?pick.board||"":undefined)}</div><div data-ecclspick${pick?" hidden":""}>${gradeChecks("g_",grs)}</div></div>
         <div class="field full"><label class="ec-opt"><input type="checkbox" name="auto" checked><span><b>Fill a draft for me</b><small>One paper a day for every class from the first date. Sundays are skipped and invigilators are shared out. You can change it after.</small></span></label></div>
         <div class="field"><button class="btn primary">Create timetable</button></div></form>`,"sheet")}
       ${list.length?list.map(t=>{const open=S.ui.ettOpen===t.id,bad=clashes(t.rows);
@@ -162,9 +168,9 @@ FORM.ecttNew=d=>{
   if(!d.exam||!d.from||!d.to){toast(ex?"Enter the dates":"Choose an exam, or type a name, and enter the dates");return;}
   if(ex&&ttOfExam(ex)&&!confirmTwice(ex))return;
   if(new Date(d.to)<new Date(d.from)){toast("The last date is before the first date");return;}
-  const t={id:newId("ETT"),exam:d.exam,from:isoShort(d.from),to:isoShort(d.to),status:"draft",by:me().id,at:TODAY.short,comments:"",history:[["Today "+now(),me().n,"Created by Exam work"]],rows:[],seen:{}};if(ex)t.examId=ex.id;if(["CBSE","Matric"].includes(d.board))t.board=d.board;
-  const gs=gradesFrom(d,"g_");if(!gs.length){toast("Choose at least one class");return;}
-  EXAM_TT.push(t);let n=0;if(d.auto)n=autoFill(t,{from:d.from,classes:gs.flatMap(g=>secsT(t,g)),session:d.session||"FN",gap:false,order:d.order||"random"});
+  const t={id:newId("ETT"),exam:d.exam,from:isoShort(d.from),to:isoShort(d.to),status:"draft",by:me().id,at:TODAY.short,comments:"",history:[["Today "+now(),me().n,"Created by Exam work"]],rows:[],seen:{}};if(ex)t.examId=ex.id;const bd=ex?ex.board:d.board;if(["CBSE","Matric"].includes(bd))t.board=bd;
+  const gs=ex?exGrades(ex):gradesFrom(d,"g_");if(!gs.length){toast("Choose at least one class");return;}
+  t.grades=gs;EXAM_TT.push(t);let n=0;if(d.auto)n=autoFill(t,{from:d.from,classes:gs.flatMap(g=>secsT(t,g)),session:d.session||"FN",gap:false,order:d.order||"random"});
   S.ui.ecEdit=t.id;S.ui.ecc="all";audit("Created exam timetable "+d.exam+(n?` (${n} papers filled in)`:""),"Staff only");toast(n?`Draft ready · ${n} papers. Check and change anything, then publish`:"Timetable created · add the papers");render(true);
 };
 /* a second timetable for the same exam: ask once (press Create again within 8 s) */
@@ -174,6 +180,9 @@ function confirmTwice(ex){if(twiceId===ex.id&&Date.now()-twiceAt<8000){twiceId="
 document.addEventListener("change",ev=>{const el=ev.target;if(!(el instanceof HTMLSelectElement)||el.dataset.ecexam===undefined)return;const f=el.form;if(!f)return;
   const ex=EXAMS.find(e=>e.id===el.value),nm=f.querySelector("#e1n");
   if(nm){nm.style.display=ex?"none":"";if(!ex)nm.focus();}
+  const ro=f.querySelector("[data-ecclsro]"),pk=f.querySelector("[data-ecclspick]");
+  if(ro){ro.hidden=!ex;if(ex)ro.innerHTML=clsFromExam(exGrades(ex),ex.board||"");}if(pk)pk.hidden=!!ex;
+  const bf=f.querySelector(".ec-board");if(bf)bf.hidden=!!ex;const fl=ro&&ro.parentElement.querySelector(".flabel");if(fl&&fl.firstChild)fl.firstChild.textContent=ex?"Board and classes ":"Classes ";
   if(!ex)return;
   if(f.elements.from)f.elements.from.value=exIso(ex.from);if(f.elements.to)f.elements.to.value=exIso(ex.to);
   f.querySelectorAll('.ec-board input[name="board"]').forEach(b=>{b.checked=b.value===(ex.board||"");b.closest(".segbtn").classList.toggle("on",b.checked);});
@@ -216,10 +225,10 @@ ACT.ecAuto=d=>{const t=EXAM_TT.find(x=>x.id===d.id);if(!t)return;S.ui.ecAutoId=d
     <div class="field"><label for="a2">Session</label><select id="a2" name="session">${opts([["FN","Forenoon (FN)"],["AN","Afternoon (AN)"]])}</select></div>
     <div class="field"><label for="a3">Subject order</label><select id="a3" name="order">${opts([["random","Different for each class (random)"],["same","Same order for every class"]])}</select></div>
     <div class="field full"><label class="ec-opt"><input type="checkbox" name="gap"><span><b>Leave one free day between papers</b></span></label></div>
-    <div class="field full"><span class="flabel">Classes <span class="sub">· both sections of a class are included</span></span>${gradeChecks("c_")}</div>
+    <div class="field full"><span class="flabel">Board and classes</span>${clsFromExam(ttGrades(t),t.board||"")}</div>
     <p class="sub field full">Each class gets one paper a day for every subject it doesn't have yet. Sundays and days the class already has a paper are skipped. Invigilators are shared out, never the subject teacher.</p>
     <div class="field full row" style="gap:8px"><button class="btn primary">Fill dates</button><button type="button" class="btn" data-act="closeModal">Cancel</button></div></form>`));};
-FORM.ecAutoGo=d=>{const t=EXAM_TT.find(x=>x.id===S.ui.ecAutoId);if(!t)return;const classes=gradesFrom(d,"c_").flatMap(g=>secsT(t,g));if(!classes.length){toast("Choose at least one class");return;}
+FORM.ecAutoGo=d=>{const t=EXAM_TT.find(x=>x.id===S.ui.ecAutoId);if(!t)return;const classes=ttGrades(t).flatMap(g=>secsT(t,g));if(!classes.length){toast("This exam has no classes for "+(BDN[t.board]||"this board"));return;}
   const n=autoFill(t,{from:d.from,classes,session:d.session,gap:!!d.gap,order:d.order||"random"});closeModal();audit(`Filled ${n} papers in ${t.exam}`,"Staff only");toast(n?n+" papers added":"Every chosen class already has all its papers");render(true);};
 ACT.ecPub=d=>{
   const t=EXAM_TT.find(x=>x.id===d.id);if(!t||!EC())return;const bad=clashes(t.rows);
