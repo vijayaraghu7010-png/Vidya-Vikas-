@@ -5560,3 +5560,7 @@ label.segbtn:focus-within{outline:2px solid var(--accent);outline-offset:1px}
   .iv-acts .btn{white-space:nowrap;min-height:44px}
 }
 @media (min-width:761px){.ec-page table td.nowrap,.ec-page table td.nowrap b{white-space:nowrap;overflow-wrap:normal;word-break:normal}}
+/* exam timetable: the classes come from the exam and are shown, not chosen */
+.ec-clsro{display:flex;flex-direction:column;gap:2px;background:var(--bg);border:1.5px solid var(--line-soft);border-radius:12px;padding:10px 14px}
+.ec-clsro b{font-size:15px}
+[data-ecclsro][hidden],[data-ecclspick][hidden],.ec-board[hidden]{display:none}
