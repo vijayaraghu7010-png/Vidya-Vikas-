@@ -51,7 +51,7 @@ function timetableTable(grid,mode,cls){
 
 /* ---------- report card (chapter 08) ---------- */
 function reportCard(st,{edit}={}){
-  const subs=subsOf(st),M=MARKS[st.id],p=term1Pct(st);
+  const subs=subsOf(st),M=MARKS[st.id]||{},p=term1Pct(st);
   const prog=[["UT-1",examPct(st,"UT1")],["Half-yr",examPct(st,"HY")]];
   const u2=examPct(st,"UT2");if(u2!=null&&PUBLISHED.UT2)prog.push(["UT-2",u2]);
   const remark=REMARKS[st.id]||suggestRemark(st);

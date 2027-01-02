@@ -101,12 +101,12 @@ PAGES.staff={name:"Staff",icon:"staff",mod:"staff",title:"Staff, leave and payro
     let body="";
     if(t==="records"){
       const exp=d=>{const x=new Date("1 "+d),days=Math.round((x-new Date(todayISO))/864e5);return days<0?pill("Expired "+d,"bad"):days<120?pill("Till "+d,"warn"):`<b>Till ${d}</b>`;};
-      body=`<div class="grid g4">${stat("Teaching staff",TEACHERS.length)}${stat("Office and support",OFFICE.length)}${stat("Student–teacher ratio",Math.round(STUDENTS.length/TEACHERS.length)+" : 1","board norm 30 : 1")}</div>
+      body=`<div class="grid g4">${stat("Teaching staff",TEACHERS.length)}${stat("Office and support",OFFICE.length)}${stat("Student–teacher ratio",(TEACHERS.length?Math.round(STUDENTS.length/TEACHERS.length):0)+" : 1","board norm 30 : 1")}</div>
         <div class="people">${TEACHERS.map(x=>`<div class="person"><div class="top"><div class="av lg">${ini(x.n)}</div><div style="min-width:0"><b>${esc(x.n)}</b><div class="sub">${x.subs.join(", ")}${x.ct?" · class teacher "+x.ct:""}</div></div></div>
           <div class="kv"><span>Employee ID</span><b class="mono">${x.id}</b></div><div class="kv"><span>Qualification</span><b>${x.qual}</b></div>
           <div class="kv"><span>Police verification</span><b>${x.police}</b></div>
           <div class="kv"><span>Sections</span><b>${x.sec.join(", ")}</b></div><div class="kv"><span>Experience</span><b>${x.exp} yrs · since ${x.joined}</b></div></div>`).join("")}</div>
-        ${block("Office and support staff",table(["Name","Role","Qualification","Joined","Police verification"],OFFICE.map(o=>`<tr><td><b>${esc(o.n)}</b> <span class="sub mono">${o.id}</span></td><td>${o.okey==="principal"?"Principal":o.counsellor?"Counsellor":OFFICE_ROLES[o.okey].t}</td><td>${o.qual}</td><td>${o.joined}</td><td>${o.police}</td></tr>`),700))}`;
+        ${block("Office and support staff",table(["Name","Role","Qualification","Joined","Police verification"],OFFICE.map(o=>`<tr><td><b>${esc(o.n)}</b> <span class="sub mono">${o.id}</span></td><td>${o.okey==="principal"?"Principal":o.counsellor?"Counsellor":(OFFICE_ROLES[o.okey]||{t:o.okey==="director"?"Director":o.okey}).t}</td><td>${o.qual}</td><td>${o.joined}</td><td>${o.police}</td></tr>`),700))}`;
     }
     if(t==="leave"){
       body=`${block("Today",table(["Staff","Status","Note"],STAFF.map(s=>{const x=STAFF_TODAY[s.id];return `<tr><td><b>${esc(s.n)}</b></td><td>${x?pill(x.state,x.state==="Late"?"warn":"bad"):pill("Present","ok")}</td><td class="sub">${x?x.why:"Biometric 07:3"+(s.id.charCodeAt(5)%10)}</td></tr>`;}).slice(0,12),520),"biometric and app")}
@@ -226,7 +226,7 @@ function reportData(k){
   if(k==="staff-list")return[["Employee","Name","Qualification","Police verification"],TEACHERS.map(t=>[t.id,t.n,t.qual,t.police])];
   if(k==="staff-leave")return[["Staff","Type","From","To","Days","Status"],LEAVE_HISTORY.map(l=>[tname(l.staff),l.type,l.from,l.to,l.days,l.state])];
   if(k==="udise")return[["Grade","Boys","Girls","Total","RTE"],[...new Set(CLASSES.map(c=>c.split("-")[0]))].map(x=>{const l=STUDENTS.filter(s=>s.cls.split("-")[0]===x);return[x,l.filter(s=>s.gender==="M").length,l.filter(s=>s.gender==="F").length,l.length,l.filter(s=>s.rte).length];})];
-  return[["Item","Value"],[["Teaching staff",TEACHERS.length],["Students",STUDENTS.length],["Student-teacher ratio",Math.round(STUDENTS.length/TEACHERS.length)+":1"],["Qualified (B.Ed + TET/CTET)",TEACHERS.length]]];
+  return[["Item","Value"],[["Teaching staff",TEACHERS.length],["Students",STUDENTS.length],["Student-teacher ratio",TEACHERS.length?Math.round(STUDENTS.length/TEACHERS.length)+":1":"—"],["Qualified (B.Ed + TET/CTET)",TEACHERS.length]]];
 }
 ACT.csv=d=>{const [h,rows]=reportData(d.k);audit("Exported report "+d.k,"Staff only");csvDownload("school-"+d.k+".csv",h,rows);};
 ACT.pdf=d=>{const [h,rows]=reportData(d.k);audit("Opened report "+d.k,"Staff only");openModal(()=>modalFrame(esc(d.n),`<p class="sub">School · ${TODAY.long} · from live records</p>`+table(h,rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`)),{actions:`<button class="btn primary" data-act="print">Print or save as PDF</button>`}),{wide:true});};
@@ -239,7 +239,7 @@ PAGES.settings={name:"Settings",icon:"gear",mod:"core",title:"Settings and data 
     if(t==="roles")body=`${table(["Role","What they do in the system","Log in here as"],[
         ["Principal","Daily dashboard, approvals, notices, reports","principal"],["Vice-principal / coordinator","Timetable, discipline, substitution, results of their wing","EMP-002, or EMP-104 using the role switch"],
         ["Class teacher","Attendance, remarks, parent messages, report card of own class","EMP-131"],["Subject teacher","Period attendance, homework, marks for own subjects","EMP-122"],
-        ["Parent","Attendance, homework, marks, fees, bus, notices for own children","ST24037 / parent123"],["Student (higher classes)","Timetable, homework, results, library","ST24082 / student123"],
+        ["Parent","Attendance, homework, marks, fees, bus, notices for own children","ST24037 / vvm1234"],["Student (higher classes)","Timetable, homework, results, library","ST24082 / vvm1234"],
         ["Front office / admissions","Enquiries, applications, certificates, visitors","EMP-210"],["Accountant","Fee collection, receipts, concessions, expenses","EMP-215"],
         ["Exam coordinator","Exam schedule, marks lock, report cards","EMP-220"],["HR / office admin","Staff records, leave, payroll","EMP-225"],
         ["Transport in-charge and driver","Routes, trips, vehicle papers, boarding list","EMP-235"],

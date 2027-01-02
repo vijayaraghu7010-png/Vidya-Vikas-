@@ -145,6 +145,7 @@ function contentsHTML(i,ed){return `<h3 class="sx-h">Contents</h3>
             ${ed2&&cnt<L.length?`<button type="button" class="sx-chip all" data-act="sxMark" data-kind="${kind}" data-all="1" data-k="${i.k}" data-n="${n}">Select all</button>`:""}</div></div>`;}).join(""):""}
         ${open&&ed&&st==="now"&&tot?`<div class="sx-act"><button type="button" class="btn sm primary" data-act="syl" data-k="${i.k}" data-d="1">Lesson ${n+1} finished</button>${n>0?`<button type="button" class="btn sm" data-act="syl" data-k="${i.k}" data-d="-1">Undo lesson ${n}</button>`:""}</div>`:""}
         ${ed&&!tot&&st==="now"&&open?`<div class="sx-act"><button type="button" class="btn sm primary" data-act="syl" data-k="${i.k}" data-d="1">Lesson ${n+1} finished</button>${n>0?`<button type="button" class="btn sm" data-act="syl" data-k="${i.k}" data-d="-1">Undo lesson ${n}</button>`:""}</div>`:""}
+        ${ed&&st==="todo"&&open?`<div class="sx-act sx-catch"><button type="button" class="btn sm" data-act="syTo" data-k="${i.k}" data-n="${n}">Lessons 1–${n+1} finished</button><span class="sub">Already taught up to here? This marks lessons ${i.done+1}–${n+1} finished at once.</span></div>`:""}
         ${ed&&st==="done"&&n===i.done-1&&i.done===i.total?`<div class="sx-act"><button type="button" class="btn sm" data-act="syl" data-k="${i.k}" data-d="-1">Undo lesson ${n+1}</button></div>`:""}</li>`;}).join("")}</ol>`;}
 window.sylIndexHTML=indexHTML;
 ACT.sxOpen=d=>{const i=sylInfo(...d.k.split("|")),key="sxo:"+d.k+"#"+d.n;S.ui[key]=!isOpen(i,+d.n);render(true);};

@@ -84,9 +84,11 @@ document.addEventListener("touchend",e=>{const t=e.changedTouches[0];
 },{passive:true});
 
 /* ---------- the phone's back button ---------- */
-const canBack=()=>!!(S.role&&(S.overlay||S.navOpen||stack.length));
+const canBack=()=>!!(S.role&&(S.mustPw||S.overlay||S.navOpen||stack.length));
 function guard(){if(!PHONE())return;if(canBack()&&!(history.state&&history.state.fl)){try{history.pushState({fl:1},"");}catch(e){}}}
 window.addEventListener("popstate",()=>{if(!PHONE()||!S.role)return;
+  /* on "Set your own password", back goes to the login page (signs out) instead of closing the app */
+  if(S.mustPw){ACT.logout();return;}
   if(S.overlay){closeModal();}else if(S.navOpen){S.navOpen=false;render(true);}else back();
   guard();});
 

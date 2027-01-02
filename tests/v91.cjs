@@ -11,12 +11,12 @@ async function login(b,tab,u,pw,mobile){const c=await b.createBrowserContext(),p
   await p.evaluate(()=>{["vv-install","vv-pn"].forEach(i=>{const x=document.getElementById(i);if(x)x.remove();});});return p;}
 const go=(p,pg)=>p.evaluate(x=>{S.page=x;render();},pg);
 let AD=null;
-async function adminPage(b){const c=await b.createBrowserContext(),p=await c.newPage();p.errs=[];await p.goto(BASE+"/admin",{waitUntil:"load"});await p.waitForSelector("#lu");await p.type("#lu","EMP-200");await p.type("#lp","office123");await p.click("#loginBtn");await W(3000);return p;}
+async function adminPage(b){const c=await b.createBrowserContext(),p=await c.newPage();p.errs=[];await p.goto(BASE+"/admin",{waitUntil:"load"});await p.waitForSelector("#lu");await p.type("#lu","EMP-200");await p.type("#lp","vvm1234");await p.click("#loginBtn");await W(3000);return p;}
 const blocked=()=>AD.evaluate(async()=>{const r=await apiCall("GET","/api/history?limit=15");return r.rows.filter(x=>x.kind==="blocked").map(x=>x.text);});
 (async()=>{const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:"new"});
  AD=await adminPage(b);
  /* ---------- 1. permission request ---------- */
- const t=await login(b,"teacher","EMP-104","teacher123");
+ const t=await login(b,"teacher","EMP-104","vvm1234");
  const menu=await t.evaluate(()=>menu().flatMap(([,x])=>x).map(id=>id+":"+PAGES[id].name));
  ok("menu says Permission request",menu.includes("tleave:Permission request"),menu.filter(x=>/tleave|tctest/.test(x)));
  ok("Class tests is in the teacher menu",menu.some(x=>x.startsWith("tctest:")));
@@ -39,7 +39,7 @@ const blocked=()=>AD.evaluate(async()=>{const r=await apiCall("GET","/api/histor
  ok("more sick days than left is refused",!(await t.evaluate(()=>APPROVALS.some(a=>a.data&&a.data.reason==="Long illness"))));
  ok("server took the request",!(await blocked()).length,await blocked());
  /* principal approves */
- const pr=await login(b,"principal","principal","principal123");
+ const pr=await login(b,"principal","principal","vvm1234");
  await pr.evaluate(async id=>{await new Promise(r=>setTimeout(r,4500));decide(id,true);},ap.id);await W(4000);
  ok("principal's approval accepted",!(await blocked()).length,await blocked());
  await W(5000);await t.evaluate(()=>{S.ui.lvt="hist";render();});await W(500);
@@ -82,7 +82,7 @@ const blocked=()=>AD.evaluate(async()=>{const r=await apiCall("GET","/api/histor
  await t.evaluate(()=>{CTESTS.unshift({id:"CTBAD1",by:"EMP-104",cls:"5-B",sub:"EVS",title:"Not mine",date:"2026-12-20",max:10,marks:{},status:"draft",at:""});render(true);});await W(4000);
  const bl=await blocked();ok("server refuses a test for a class the teacher doesn't teach",bl.some(x=>/own classes and subjects/.test(x)),bl);
  /* student and parent */
- const s=await login(b,"family","ST24082","student123",true);await go(s,"sresult");await W(600);
+ const s=await login(b,"family","ST24082","vvm1234",true);await go(s,"sresult");await W(600);
  const sv=await s.evaluate(o=>{const L=CTESTS;return {n:L.length,mine:(L[0]||{}).marks,avg:(L[0]||{}).avg,others:L.some(t=>t.marks&&o in t.marks),txt:document.body.innerText.includes("Algebra slip test")};},other);
  ok("student sees the test on Results",sv.txt&&sv.n===1,sv);
  ok("student sees only their own mark, with the class average",sv.mine&&sv.mine.ST24082===17.5&&!sv.others&&typeof sv.avg==="number",sv);
@@ -90,7 +90,7 @@ const blocked=()=>AD.evaluate(async()=>{const r=await apiCall("GET","/api/histor
  await s.reload({waitUntil:"load"});await W(4000);
  ok("withdrawn test disappears for families",await s.evaluate(()=>CTESTS.length===0));
  /* ---------- 3. result publish guide ---------- */
- const e=await login(b,"teacher","EMP-109","teacher123");
+ const e=await login(b,"teacher","EMP-109","vvm1234");
  await e.evaluate(()=>{S.ui.ecrx="ANN";S.page="ecresults";render();});await W(700);
  const g=await e.evaluate(()=>({steps:document.querySelectorAll(".rp-steps li").length,now:(document.querySelector(".rp-steps li.now b")||{}).textContent,btn:(document.querySelector(".rp-next .btn")||{}).textContent}));
  ok("result page shows the steps and the next action",g.steps===4&&g.now==="Marks entered"&&/Remind all/.test(g.btn||""),g);

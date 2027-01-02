@@ -278,7 +278,8 @@ ACT.ptmConfirm=()=>{const n=ptmBooked(me().id);if(n<PTM_MIN){toast(`At least ${P
     const t=tab("subtab","cover");
     const tabs=subtabs("subtab",[["cover","Today's cover"],["handover","Work handover"]]);
     if(t==="cover")return tabs+old.call(this);
-    const pairs=CLASSES.flatMap(c=>SUBJECTS[c].map(s=>[c+"|"+s,cl(c)+" · "+s+" · "+nameOf(teacherFor(c,s))]));
+    const pairs=CLASSES.flatMap(c=>SUBJECTS[c].map(s=>[c+"|"+s,cl(c)+" · "+s+" · "+(teacherFor(c,s)?nameOf(teacherFor(c,s)):"not allotted")]));
+    if(!pairs.length)return tabs+note("No classes yet","Work can be handed over once classes and subjects are set up.","blue");
     const k=S.ui.whk||pairs[0][0],[c,s]=k.split("|"),from=teacherFor(c,s),y=sylInfo(c,s);
     const hw=HOMEWORK.filter(h=>h.cls===c&&h.sub===s)[0];
     const pend=STUDENTS.filter(x=>x.cls===c&&MARKS[x.id]&&MARKS[x.id].UT2&&MARKS[x.id].UT2[s]==null).length;

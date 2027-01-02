@@ -5,8 +5,8 @@ async function login(b,tab,u,pw,pth=""){const c=await b.createBrowserContext(),p
  await p.goto("http://localhost:8091"+pth,{waitUntil:"load"});await p.waitForSelector("#lu",{timeout:60000});if(!pth){await p.waitForSelector(`[data-tab="${tab}"]`);await p.click(`[data-tab="${tab}"]`);}await p.type("#lu",u);await p.type("#lp",pw);await p.click("#loginBtn");await W(3000);return p;}
 const pairs=(p,id)=>p.evaluate(id=>CLASSES.flatMap(c=>SUBJECTS[c].filter(s=>teacherFor(c,s)===id).map(s=>c+"|"+s)),id);
 (async()=>{const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:"new"});
- const t=await login(b,"teacher",ID,"teacher123");const was=await pairs(t,ID);console.log("teacher before:",was.join(" "));
- const ad=await login(b,"admin","EMP-200","office123","/admin");
+ const t=await login(b,"teacher",ID,"vvm1234");const was=await pairs(t,ID);console.log("teacher before:",was.join(" "));
+ const ad=await login(b,"admin","EMP-200","vvm1234","/admin");
  await ad.evaluate(id=>{S.page="adstaff";render();ACT.adsEdit({id});},ID);await W(600);
  const shown=await ad.evaluate(()=>{const f=document.querySelector('#overlay form[data-form="adsSave"]');const g=f.querySelector('.sf-cgrp[data-sub="Mathematics"]');return {mathsShown:g&&!g.hidden,ticked:[...g.querySelectorAll("input:checked")].map(x=>x.name.slice(4))};});
  ok("edit form shows this teacher's Maths classes ticked",shown.mathsShown&&shown.ticked.length===was.length,shown.ticked);

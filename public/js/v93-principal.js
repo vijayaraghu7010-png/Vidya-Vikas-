@@ -71,7 +71,7 @@ if(PAGES.syllabus){
       <p class="sub" style="margin:6px 0 10px">${i.total?`Syllabus: ${i.done} of ${i.total} chapters finished. Each period starts at the next chapter; change any you like.`:"No chapter list for this subject yet (Chapter lists tab)."}</p>
       ${list}
       ${rows.length&&i.total?`<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn" data-act="lpmSpread">Spread over the chapters</button><button type="button" class="btn primary" data-act="lpmSave" data-c="${esc(c)}" data-s="${esc(s)}">Save plan for the week</button></div>`:""}`),"the teacher sees it in their day schedule");}
-  PAGES.syllabus.view=function(){let h=v.apply(this,arguments);if(S.role!=="principal"||tab("syt","track")!=="plans")return h;
+  PAGES.syllabus.view=function(){let h=v.apply(this,arguments);if(S.role!=="principal"||tab("syt","track")!=="plans"||!CLASSES.length)return h;
     /* the maker goes above the day's summary */
     const i=h.indexOf('<div class="row">');return i<0?h+maker():h.slice(0,i)+maker()+h.slice(i);};
   /* one chapter after another: two periods each, from the next unfinished chapter */

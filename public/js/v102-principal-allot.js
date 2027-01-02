@@ -49,6 +49,7 @@
     sub:"Who teaches which subject in each class.",
     view(){
       const classes=sortedClasses();
+      if(!CLASSES.length)return note("No classes yet","Add a class in Class management first. Subjects and teachers are given class by class.","blue");
       const c=classes.includes(S.ui.palC)?S.ui.palC:classes[0];
       const subs=(SUBJECTS[c]||[]).slice();
       const teachers=regular();

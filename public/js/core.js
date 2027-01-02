@@ -207,13 +207,13 @@ const READ_ACTS=new Set(["theme","logout","mnav","closeModal","print","noop","cs
 /* =========================== login =========================== */
 /* Passwords are checked on the server. The login screen shows no demo passwords. */
 const LOGIN={
-  director:{t:"Director",ic:"chart",user:"Username",ph:"Enter username"},
-  principal:{t:"Principal",ic:"home",user:"Username",ph:"Enter username"},
-  teacher:{t:"Faculty",ic:"staff",user:"Employee ID",ph:"e.g. EMP-131"},
+  director:{t:"Director",ic:"chart",user:"Employee code",ph:"e.g. 27001"},
+  principal:{t:"Principal",ic:"home",user:"Employee code",ph:"e.g. 27001"},
+  teacher:{t:"Faculty",ic:"staff",user:"Employee code",ph:"e.g. 27001"},
   family:{t:"Parent / Student",ic:"cap",user:"Admission number",ph:"e.g. ST24037"},
-  office:{t:"Office staff",ic:"clip",user:"Employee ID",ph:"e.g. EMP-215"},
+  office:{t:"Office staff",ic:"clip",user:"Employee code",ph:"e.g. 27001"},
   examcell:{t:"Exam work",ic:"cap",user:"Employee ID",ph:"e.g. EMP-220"},
-  admin:{t:"Admin",ic:"lock",user:"Employee ID",ph:"e.g. EMP-200"}
+  admin:{t:"Admin",ic:"lock",user:"Username",ph:"Enter username"}
 };
 /* Exam work has its own login page at /examcell; the main page does not show it */
 /* Exam work (/examcell) and the admin (/admin) have their own login pages; the main page shows neither */
@@ -364,7 +364,7 @@ function pwGate(){
         <div class="err" id="loginErr" role="alert" hidden></div>
         <button class="btn primary" type="submit">Save and continue</button>
       </form>
-      <p class="sub gate-foot"><a href="#" data-act="logout">Log out instead</a></p>
+      <div class="pw-out"><span class="sub">Signed in as <b>${esc(who||"—")}</b>${S.user&&S.user.id&&!S.parent&&S.role!=="student"?" ("+esc(S.user.id)+")":""}. Not you?</span><button type="button" class="btn" data-act="logout">← Back to login</button></div>
     </div>
   </div></div></div>`;
 }

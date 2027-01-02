@@ -285,7 +285,7 @@ function hrStaffCheck(before,after){
   for(const c of changed(before,after)){
     if(!c.a)return "Staff can't be removed here.";
     if(!c.b){/* a bulk upload by HR adds people without roles: the admin gives class in-charge, duties and office roles */
-      const x=c.a;if(!/^EMP-\d{3,5}$/.test(String(x.id)))return "A staff ID looks like EMP-301.";
+      const x=c.a;if(!/^(?:EMP-\d{3,5}|\d{3,6})$/.test(String(x.id)))return "A staff ID is the employee code, e.g. 27001.";
       if(after.filter(y=>y.id===x.id).length>1)return x.id+" is already used.";
       if(!String(x.n||"").trim())return "Every staff member needs a name.";
       if(x.ct||Object.values(x.duties||{}).some(Boolean))return "Class in-charge and duties are given by the admin.";
@@ -374,7 +374,8 @@ function adminGuard(name,{ops,before,after,MEM,next}){
       return null;}
     case "SYS":{
       const n=(k,lo,hi)=>{const v=+after[k];if(!(v>=lo&&v<=hi))return k;return "";};
-      const bad=n("staffMins",5,1440)||n("famMins",5,1440)||n("binDays",1,365)||n("bakDays",1,365)||n("warnMins",0,10);
+      const never=k=>+after[k]===0?"":n(k,5,1440);/* 0 = never signed out */
+      const bad=never("staffMins")||never("famMins")||n("binDays",1,365)||n("bakDays",1,365)||n("warnMins",0,10);
       if(bad)return "That setting is out of range ("+bad+").";
       if(typeof after.off!=="object"||Array.isArray(after.off))return "Bad feature list.";
       if(after.anFrom!=null&&!/^(\d{1,2}:\d{2})?$/.test(String(after.anFrom)))return "Bad AN opening time.";
@@ -383,7 +384,7 @@ function adminGuard(name,{ops,before,after,MEM,next}){
       /* the admin adds staff and gives roles. Pay of existing staff stays with the director; nobody becomes principal or admin here. */
       for(const c of changed(before,after)){
         if(!c.b){
-          const x=c.a;if(!/^EMP-\d{3,5}$/.test(String(x.id)))return "A staff ID looks like EMP-301.";
+          const x=c.a;if(!/^(?:EMP-\d{3,5}|\d{3,6})$/.test(String(x.id)))return "A staff ID is the employee code, e.g. 27001.";
           if((name==="TEACHERS"?[...MEM.OFFICE,...(MEM.WORKERS||[])]:[...MEM.TEACHERS,...(MEM.WORKERS||[])]).some(y=>y.id===x.id)||after.filter(y=>y.id===x.id).length>1)return x.id+" is already used.";
           if(!String(x.n||"").trim())return "Every staff member needs a name.";
           if(name==="OFFICE"&&(!OFFICE_KEYS.includes(x.okey)))return "Choose an office role for "+x.n+".";
@@ -1115,7 +1116,7 @@ function workersGuard({before,after,MEM,bus,admin}){
     if(!String(x.n||"").trim())return "Every staff member needs a name.";
     const p=x.pay||{};if(!(+p.con>=0)||!(+(p.cash||0)>=0))return "Enter the pay as a number.";
     if(!c.b){
-      if(!/^EMP-\d{3,5}$/.test(String(x.id)))return "A staff ID looks like EMP-301.";
+      if(!/^(?:EMP-\d{3,5}|\d{3,6})$/.test(String(x.id)))return "A staff ID is the employee code, e.g. 27001.";
       if([...MEM.TEACHERS,...MEM.OFFICE].some(y=>y.id===x.id)||after.filter(y=>y.id===x.id).length>1)return x.id+" is already used.";
       continue;
     }

@@ -42,14 +42,35 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   const BOOKS=require("./qpbooks.js")({D});
   const TNBOOKS=require("./tnbooks.js");
   const SYSV=()=>MEM.SYS||{};
+  const BAK_SECS=30*24*3600; /* history backups are kept one month */
 
   /* ---------------- one-time changes to the data (run once per store, marked in the shared settings) ---------------- */
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   async function migrate(){
     if(await kv.one(["SET",P+"job:mig","1","NX","EX","60"])!=="OK")return;
     try{
+      /* 2 Jan 2027, once (user's request): every saved password is cleared, so every account signs in with the
+         first password (vvm123) and then chooses its own. The old rows are kept in vv:pw:backup-2027-01-02, and
+         everyone is signed out. */
+      /* the SET NX marker makes sure it runs exactly once, even with several server copies starting together */
+      if(!D.metaGet("mig_pw_vvm123")&&await kv.one(["SET",P+"once:pw-vvm123",new Date().toISOString(),"NX"])==="OK"){
+        const old=kv.hash(await kv.one(["HGETALL",P+"pw"]));const ids=Object.keys(old);
+        if(ids.length)await kv.pipe([["HSET",P+"pw:backup-2027-01-02",...ids.flatMap(k=>[k,old[k]])]]);
+        await kv.pipe([["DEL",P+"pw"],["INCR",P+"pwrev"],["DEL",P+"sess"],["INCR",P+"sessrev"]]);
+        D.PW.clear();D.setMeta("mig_pw_vvm123",new Date().toISOString()+" · "+ids.length+" cleared");
+        log.log("Passwords reset to the first password: "+ids.length+" saved passwords cleared (backup kept)");
+      }
+      /* 2 Jan 2027, once (user's request): the admin signs in as ADMINVVM with the password VVM123 (kept, not forced to change) */
+      {const A=MEM.OFFICE.find(x=>x.okey==="admin");
+        if(A&&await kv.one(["SET",P+"once:admin-adminvvm",new Date().toISOString(),"NX"])==="OK"){
+          await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){o={};}
+            for(const k in o)if(o[k]&&String(o[k].name).toLowerCase()==="adminvvm")delete o[k];
+            o[A.id]={name:"ADMINVVM",tab:"admin",loginId:A.id};return JSON.stringify(o);});
+          await setPw(A.id,"VVM123",true);
+          log.log("Admin login set: ADMINVVM ("+A.id+")");}}
       /* version 2.2: the director gives the final approval on big requests */
-      if(!D.metaGet("mig_director")){
+      const DEMO_OFF=!process.env.VV_DEMO; /* 2 Jan 2027: no demo data; VV_DEMO=1 (tests) keeps the demo school */
+      if(!D.metaGet("mig_director")&&!DEMO_OFF){
         const was=JSON.stringify(MEM.APPROVALS),wasSeq=JSON.stringify(MEM.SEQ);
         MEM.APPROVALS.forEach(a=>{if(a.status!=="done"&&needsDirector(a,MEM)&&!a.chain.includes("director"))a.chain.push("director");});
         const Pr=MEM.OFFICE.find(o=>o.okey==="principal");
@@ -72,14 +93,14 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       }
       /* hostel: a warden login, rooms in a boys' and a girls' block, and some students from classes 6 to 12 who stay there */
       if(MEM.HSTL){const H=MEM.HSTL,ch=[];
-        if(!MEM.OFFICE.some(o=>o.okey==="warden")){
+        if(!DEMO_OFF&&!MEM.OFFICE.some(o=>o.okey==="warden")){
           const ids=new Set([...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[])].map(x=>x.id));let n=260;while(ids.has("EMP-"+n))n++;
           MEM.OFFICE.push({id:"EMP-"+n,n:"Kavitha Raman",okey:"warden",qual:"M.A, B.Ed",joined:"Jun 2019",basic:30000,police:"Jun 2023",phone:"+91 98450 10260",email:"warden@school.edu.in"});
           if(MEM.LEAVE_BAL){MEM.LEAVE_BAL["EMP-"+n]={CL:12,SL:12,EL:0};ch.push("LEAVE_BAL");}ch.push("OFFICE");
         }
         if(!H.rooms.length){
           ["B","G"].forEach(b=>{for(let i=1;i<=8;i++)H.rooms.push({id:b+"-"+(100+i),block:b,beds:4});});
-          const pick=MEM.STUDENTS.filter(s=>{const g=parseInt(s.cls,10);return g>=6&&!s.rte;}).filter((s,i)=>i%6===0).slice(0,40);
+          const pick=DEMO_OFF?[]:MEM.STUDENTS.filter(s=>{const g=parseInt(s.cls,10);return g>=6&&!s.rte;}).filter((s,i)=>i%6===0).slice(0,40);
           const free={B:H.rooms.filter(r=>r.block==="B").flatMap(r=>[...Array(r.beds)].map((_,b)=>[r.id,b])),G:H.rooms.filter(r=>r.block==="G").flatMap(r=>[...Array(r.beds)].map((_,b)=>[r.id,b]))};
           pick.forEach((s,i)=>{s.hostel=true;s.route=null;s.stop=null;if(i%9===8)return;
             const spot=free[s.gender==="F"?"G":"B"].shift();if(spot)H.stay[s.id]={room:spot[0],bed:spot[1],since:"Jun 2026"};});
@@ -94,7 +115,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
         if(fs.existsSync(f)){MEM.SIGNS.principal="data:image/png;base64,"+fs.readFileSync(f).toString("base64");MEM.SIGNS.at=new Date().toISOString();MEM.SIGNS.by="School";await save(["SIGNS"]);}}
       /* P.E.T: two physical education teachers who take the Games periods */
       const PE="Physical Education";
-      if(!MEM.TEACHERS.some(t=>(t.subs||[]).includes(PE))){
+      if(!DEMO_OFF&&!MEM.TEACHERS.some(t=>(t.subs||[]).includes(PE))){
         const nums=[...MEM.TEACHERS,...MEM.OFFICE].map(x=>+String(x.id).split("-")[1]||0).filter(x=>x<400);let n=Math.max(0,...nums);
         const mk=(name,qual,exp,phone)=>({id:"EMP-"+String(++n).padStart(3,"0"),n:name,subs:[PE],ct:null,exp,qual,tet:"—",tetTill:"—",joined:"Jun 2018",basic:36000,police:"Jun 2024",train:20,kind:"teacher",sec:[],duties:{tt:false,et:false,obs:false},phone,email:"",addr:"",emName:"",emPhone:""});
         const pets=[mk("K. Murugan","B.P.Ed",9,"+91 98450 10301"),mk("Revathi Shankar","M.P.Ed",6,"+91 98450 10302")];
@@ -106,6 +127,139 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
           Object.entries(G[c]).forEach(([d,day])=>Object.entries(day).forEach(([p,cell])=>{if(cell&&cell.sub==="Games"){cell.t=!busy(mine.id,d,p)?mine.id:!busy(other.id,d,p)?other.id:null;}}));});
         pets.forEach(t=>{t.sec=cls.filter(c=>MEM.ASSIGN[c+"|"+PE]===t.id);});
         await save(["TEACHERS","LEAVE_BAL","ASSIGN","GRID"]);log.log("P.E.T added: "+pets.map(t=>t.id+" "+t.n).join(", "));
+      }
+      /* 2 Jan 2027, once (user's request): remove the built-in demo data (server/demo-clean.js). A copy of every record
+         is kept first in vv:demo-backup-2027-01-02. VV_DEMO=1 (the tests) keeps the demo school. */
+      if(DEMO_OFF&&!D.metaGet("demoCleared")&&await kv.one(["SET",P+"once:demo-clean",new Date().toISOString(),"NX"])==="OK"){
+        await D.flush();
+        const names=Object.keys(MEM);
+        await kv.pipe([["HSET",P+"demo-backup-2027-01-02",...names.flatMap(n=>[n,JSON.stringify(MEM[n])])]]);
+        const ch=require("./demo-clean.js").clean(MEM,D.seedDump().dump);
+        if(ch.length)await save(ch);
+        await D.metaUpdate("demoCleared",()=>new Date().toISOString()+" · "+ch.length+" records changed");
+        log.log("Demo data removed: "+ch.length+" records changed ("+ch.join(", ")+")");
+      }
+      /* 2 Jan 2027, once (user's request): the school's staff list (server/staff-import-2027-01-02.json, kept out of git)
+         is added as faculty; the employee code is the ID and the login username. The admin then gives each person their role. Existing IDs are skipped. */
+      {const f=path.join(__dirname,"staff-import-2027-01-02.json");
+        if(DEMO_OFF&&fs.existsSync(f)&&!D.metaGet("staffImport20270102")&&await kv.one(["SET",P+"once:staff-import-2027-01-02",new Date().toISOString(),"NX"])==="OK"){
+          let rows=[];try{rows=JSON.parse(fs.readFileSync(f,"utf8"));}catch(e){log.error("staff list: "+e.message);}
+          const have=new Set([...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[])].map(x=>String(x.id).toUpperCase()));let n=0;
+          rows.forEach(r=>{const id=String(r.code||"").trim(),nm=String(r.n||"").trim();if(!/^\d{3,6}$/.test(id)||!nm||have.has(id))return;have.add(id);
+            MEM.TEACHERS.push({id,n:nm,qual:"—",joined:"—",basic:0,police:"Pending",phone:"",email:"",addr:"",emName:"",emPhone:"",
+              subs:[],exp:0,tet:"—",tetTill:"—",train:0,duties:{tt:false,et:false,obs:false},ct:null});
+            if(MEM.LEAVE_BAL&&!MEM.LEAVE_BAL[id])MEM.LEAVE_BAL[id]={CL:12,SL:12,EL:0};n++;});
+          if(n)await save(["TEACHERS","LEAVE_BAL"]);
+          await D.metaUpdate("staffImport20270102",()=>new Date().toISOString()+" · "+n+" added");
+          log.log("Staff list added: "+n+" staff");}}
+      /* 2 Jan 2027, once: staff from the list who got an "EMP-" ID get their plain employee code as the ID (it is the
+         username too). Every record, password and username that names the old ID moves to the new one. */
+      if(DEMO_OFF&&!D.metaGet("staffPlainIds")&&await kv.one(["SET",P+"once:staff-plain-ids",new Date().toISOString(),"NX"])==="OK"){
+        const f=path.join(__dirname,"staff-import-2027-01-02.json");let rows=[];try{rows=JSON.parse(fs.readFileSync(f,"utf8"));}catch(e){}
+        const all=()=>[...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[])];const map={};
+        rows.forEach(r=>{const code=String(r.code||"").trim(),old="EMP-"+code;if(/^\d{3,6}$/.test(code)&&all().some(x=>x.id===old)&&!all().some(x=>x.id===code))map[old]=code;});
+        const olds=Object.keys(map);
+        if(olds.length){
+          const move=v=>{if(typeof v==="string"&&map[v])return map[v];if(Array.isArray(v))return v.map(move);
+            if(v&&typeof v==="object")return Object.fromEntries(Object.entries(v).map(([k,x])=>[map[k]||k,move(x)]));return v;};
+          const ch=Object.keys(MEM).filter(n=>olds.some(o=>(JSON.stringify(MEM[n])||"").includes(JSON.stringify(o))));
+          ch.forEach(n=>{MEM[n]=move(MEM[n]);});if(ch.length)await save(ch);
+          const pw=kv.hash(await kv.one(["HGETALL",P+"pw"]));const cmds=[];
+          olds.forEach(o=>{if(pw[o])cmds.push(["HSET",P+"pw",map[o],pw[o]],["HDEL",P+"pw",o]);});
+          if(cmds.length){cmds.push(["INCR",P+"pwrev"]);await kv.pipe(cmds);}
+          for(const o of olds)await dropAll(o);}
+        await D.metaUpdate("staffPlainIds",()=>new Date().toISOString()+" · "+olds.length+" moved");
+        log.log("Staff IDs set to the employee code: "+olds.length);
+      }
+      /* 2 Jan 2027, once (user's request): the demo principal (EMP-001) is removed. The admin gives the principal role
+         to a real staff member from Staff and roles. */
+      if(DEMO_OFF&&!D.metaGet("noDemoPrincipal")&&await kv.one(["SET",P+"once:no-demo-principal",new Date().toISOString(),"NX"])==="OK"){
+        const demo=x=>x.id==="EMP-001"&&["Principal","Dr. Anjali Deshpande"].includes(x.n);
+        const had=[...MEM.OFFICE,...MEM.TEACHERS].filter(demo).length;
+        if(had){MEM.OFFICE=MEM.OFFICE.filter(x=>!demo(x));MEM.TEACHERS=MEM.TEACHERS.filter(x=>!demo(x));
+          const ch=["OFFICE","TEACHERS"];if(MEM.LEAVE_BAL&&MEM.LEAVE_BAL["EMP-001"]){delete MEM.LEAVE_BAL["EMP-001"];ch.push("LEAVE_BAL");}
+          await save(ch);await kv.pipe([["HDEL",P+"pw","EMP-001"],["INCR",P+"pwrev"]]);D.PW.delete("EMP-001");await dropAll("EMP-001");
+          await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){return cur;}if(!o["EMP-001"])return cur;delete o["EMP-001"];return JSON.stringify(o);});}
+        await D.metaUpdate("noDemoPrincipal",()=>new Date().toISOString()+" · "+had+" removed");
+        log.log("Demo principal removed: "+had);
+      }
+      /* 2 Jan 2027, once (user's request): the first password is vvm1234 for everyone. Every saved password is cleared
+         again except the admin's (ADMINVVM keeps VVM123); old rows kept in vv:pw:backup-2027-01-02b; everyone signed out. */
+      if(!D.metaGet("mig_pw_vvm1234")&&await kv.one(["SET",P+"once:pw-vvm1234",new Date().toISOString(),"NX"])==="OK"){
+        const admins=new Set(MEM.OFFICE.filter(o=>o.okey==="admin").map(o=>o.id));
+        const old=kv.hash(await kv.one(["HGETALL",P+"pw"]));const ids=Object.keys(old).filter(k=>!admins.has(k));
+        if(ids.length){await kv.pipe([["HSET",P+"pw:backup-2027-01-02b",...ids.flatMap(k=>[k,old[k]])]]);
+          await kv.pipe([["HDEL",P+"pw",...ids],["INCR",P+"pwrev"]]);ids.forEach(k=>D.PW.delete(k));}
+        const keep=(await D.sessAll()).filter(r=>!(r.role==="office"&&admins.has(r.uid))).map(r=>r.token);
+        if(keep.length)await D.sessDel(keep);
+        await D.metaUpdate("mig_pw_vvm1234",()=>new Date().toISOString()+" · "+ids.length+" cleared");
+        log.log("Passwords reset to vvm1234: "+ids.length+" cleared (admin kept)");
+      }
+      /* 2 Jan 2027, once (user's request): the demo director login is removed: its password, open logins, photo and
+         username. Skipped if a staff member is already the director (their director password is kept). */
+      if(DEMO_OFF&&!D.metaGet("noDemoDirector")&&await kv.one(["SET",P+"once:no-demo-director",new Date().toISOString(),"NX"])==="OK"){
+        let what="kept (a staff member is director)";
+        if(!MEM.OFFICE.some(o=>o.okey==="director")){
+          await kv.pipe([["HDEL",P+"pw","director"],["INCR",P+"pwrev"],["HDEL",P+"avatars","director"]]);D.PW.delete("director");
+          const n=await dropAll("director");
+          await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){return cur;}if(!o.director)return cur;delete o.director;return JSON.stringify(o);});
+          what="removed · "+n+" open login(s) signed out";}
+        await D.metaUpdate("noDemoDirector",()=>new Date().toISOString()+" · "+what);log.log("Demo director login: "+what);}
+      /* 2 Jan 2027, once: backups made before the one-month rule (this computer only) also go after 30 days */
+      if(await kv.one(["SET",P+"once:histbak-expire",new Date().toISOString(),"NX"])==="OK"){
+        await kv.pipe(["histbak","auditbak","pushlogbak"].map(k=>["EXPIRE",P+k,String(BAK_SECS)]));}
+      /* 2 Jan 2027, once (user's request): all old history is cleared (History page, Activity monitor, notifications sent) */
+      if(DEMO_OFF&&!D.metaGet("histCleared")&&await kv.one(["SET",P+"once:hist-cleared-2027-01-02",new Date().toISOString(),"NX"])==="OK"){
+        const r=await clearHistory();await D.metaUpdate("histCleared",()=>new Date().toISOString()+" · "+JSON.stringify(r));log.log("Old history cleared: "+JSON.stringify(r));}
+      /* 2 Jan 2027, once (user's request): parents and students stay signed in (session timer "Never"). The admin can
+         change it in System settings → Logins and sessions, for staff too. */
+      if(DEMO_OFF&&!D.metaGet("famNever")&&await kv.one(["SET",P+"once:fam-never",new Date().toISOString(),"NX"])==="OK"){
+        MEM.SYS=MEM.SYS&&typeof MEM.SYS==="object"?MEM.SYS:{};MEM.SYS.famMins=0;await save(["SYS"]);
+        await D.metaUpdate("famNever",()=>new Date().toISOString());log.log("Parents and students: stay signed in");}
+      /* 2 Jan 2027, once (user's request): syllabus progress left from the demo and from testing (lessons marked finished,
+         their dates, ticked subtopics, examples and exercises) is cleared. Chapter lists, subtopic lists and textbooks
+         stay. The old values are kept in vv:syl-backup-2027-01-02. */
+      if(DEMO_OFF&&!D.metaGet("sylProgressReset")&&await kv.one(["SET",P+"once:syl-progress-reset",new Date().toISOString(),"NX"])==="OK"){
+        const Y=MEM.SYLLABUS||{};let n=0;
+        await kv.one(["SET",P+"syl-backup-2027-01-02",JSON.stringify(Y)]);
+        Object.keys(Y).forEach(k=>{const y=Y[k];if(!y||typeof y!=="object")return;
+          const had=(+y.done>0)||["dates","subDone","exDone","exmDone"].some(f=>y[f]&&Object.keys(y[f]).length);
+          if(!had)return;y.done=0;["dates","subDone","exDone","exmDone"].forEach(f=>delete y[f]);n++;});
+        if(n)await save(["SYLLABUS"]);
+        await D.metaUpdate("sylProgressReset",()=>new Date().toISOString()+" · "+n+" cleared");
+        log.log("Syllabus progress cleared: "+n);
+      }
+      /* 2 Jan 2027, once (user's request): 27087 VR joins the staff list; any code in the list file that is not on the
+         staff yet is added as faculty, the same way as the first import */
+      {const f=path.join(__dirname,"staff-import-2027-01-02.json");
+        if(DEMO_OFF&&fs.existsSync(f)&&!D.metaGet("staffAdd27087")&&await kv.one(["SET",P+"once:staff-add-27087",new Date().toISOString(),"NX"])==="OK"){
+          let rows=[];try{rows=JSON.parse(fs.readFileSync(f,"utf8"));}catch(e){log.error("staff list: "+e.message);}
+          const have=new Set([...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[])].flatMap(x=>[String(x.id).toUpperCase(),String(x.id).replace(/^EMP-/,"")]));let n=0;
+          rows.forEach(r=>{const id=String(r.code||"").trim(),nm=String(r.n||"").trim();if(!/^\d{3,6}$/.test(id)||!nm||have.has(id))return;have.add(id);
+            MEM.TEACHERS.push({id,n:nm,qual:"—",joined:"—",basic:0,police:"Pending",phone:"",email:"",addr:"",emName:"",emPhone:"",
+              subs:[],exp:0,tet:"—",tetTill:"—",train:0,duties:{tt:false,et:false,obs:false},ct:null});
+            if(MEM.LEAVE_BAL&&!MEM.LEAVE_BAL[id])MEM.LEAVE_BAL[id]={CL:12,SL:12,EL:0};n++;});
+          if(n)await save(["TEACHERS","LEAVE_BAL"]);
+          await D.metaUpdate("staffAdd27087",()=>new Date().toISOString()+" · "+n+" added");
+          log.log("Staff added from the list: "+n);}}
+      /* 2 Jan 2027, once (user's request): the local test login "vr" was removed; its test people go too */
+      if(!D.metaGet("vrRemoved")&&await kv.one(["SET",P+"once:vr-removed",new Date().toISOString(),"NX"])==="OK"){
+        const isT=x=>x&&x.test===true&&/^VR(-[A-Z]+)?$/.test(String(x.id));const ids=new Set();const ch=[];
+        ["TEACHERS","OFFICE","STUDENTS"].forEach(n=>{const L=MEM[n]||[],keep=L.filter(x=>{if(isT(x)){ids.add(x.id);return false;}return true;});if(keep.length!==L.length){MEM[n]=keep;ch.push(n);}});
+        if(MEM.LEAVE_BAL&&[...ids].some(i=>MEM.LEAVE_BAL[i])){ids.forEach(i=>delete MEM.LEAVE_BAL[i]);ch.push("LEAVE_BAL");}
+        if(ch.length)await save(ch);
+        const tk=(await D.sessAll()).filter(r=>r.test||ids.has(r.uid)).map(r=>r.token);if(tk.length)await D.sessDel(tk);
+        await D.metaUpdate("vrRemoved",()=>new Date().toISOString()+" · "+ids.size+" removed");
+        if(ids.size)log.log("Test login people removed: "+[...ids].join(", "));
+      }
+      /* 2 Jan 2027, once (user's request): no classes, the syllabus stays (server/demo-clean.js cleanClasses) */
+      if(DEMO_OFF&&!D.metaGet("classesCleared")&&await kv.one(["SET",P+"once:class-clean",new Date().toISOString(),"NX"])==="OK"){
+        await D.flush();
+        await kv.pipe([["HSET",P+"class-backup-2027-01-02",...["SECTIONS","GRID","ASSIGN"].flatMap(n=>[n,JSON.stringify(MEM[n])])]]);
+        const ch=require("./demo-clean.js").cleanClasses(MEM,D.seedDump().dump);
+        if(ch.length)await save(ch);
+        await D.metaUpdate("classesCleared",()=>new Date().toISOString()+" · "+ch.join(", "));
+        log.log("Classes removed: "+(ch.join(", ")||"nothing to change"));
       }
       await D.flush();
     }catch(e){log.error("migration: "+e.message);await D.reload(Object.keys(MEM));}
@@ -138,13 +292,14 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   async function binList(){const h=kv.hash(await kv.one(["HGETALL",P+"binx"]));return Object.values(h).map(v=>{try{return JSON.parse(v);}catch(e){return null;}}).filter(Boolean).sort((a,b)=>b.id-a.id);}
 
   /* ---------------- passwords and logins ---------------- */
-  const DEFAULT_PW={director:"director123",principal:"principal123",teacher:"teacher123",office:"office123",parent:"parent123",student:"student123"};
+  /* 2 Jan 2027 (user's request): one first password for every account that has none saved (now vvm1234).
+     It is temporary: whoever signs in with it must choose their own password at once. */
+  const FIRST_PW="vvm1234";
+  const DEFAULT_PW={director:FIRST_PW,principal:FIRST_PW,teacher:FIRST_PW,office:FIRST_PW,parent:FIRST_PW,student:FIRST_PW};
   /* async scrypt: hashing runs on libuv's thread pool, so it never blocks the single event-loop thread
      (raise UV_THREADPOOL_SIZE to use more cores under a login burst). Same cost per hash, but parallel. */
   const hashPw=(pw,salt)=>new Promise((res,rej)=>crypto.scrypt(String(pw),salt,32,(e,dk)=>e?rej(e):res(dk.toString("hex"))));
-  /* the shared demo passwords (principal123, teacher123 …) work only on a local test server; on Vercel (and with VV_PROD)
-     only a password that was really set for the account works (2 Jan 2027, user's request: no demo logins on the live site) */
-  const PROD=!!(process.env.VV_PROD||process.env.VERCEL);
+  const PROD=!!process.env.VV_PROD; /* VV_PROD: no first password at all, only saved passwords work */
   async function checkPw(uid,kind,pw){
     const row=D.PW.get(uid);
     if(row){const h=await hashPw(pw,row.salt);return crypto.timingSafeEqual(Buffer.from(h,"hex"),Buffer.from(row.hash,"hex"));}
@@ -157,20 +312,28 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   const mustChangePw=key=>{const row=D.PW.get(key);return !row||row.personal!==true;};
   const IDLE=24*3600e3; /* longest allowed; the real limit comes from System settings */
   const famSess=s=>s.role==="student";
-  const idleOf=s=>Math.min(IDLE,Math.max(5,+(famSess(s)?SYSV().famMins:SYSV().staffMins)||60)*60e3);
+  /* 2 Jan 2027: 0 = "Never (stay signed in)": the login is not signed out for not being used */
+  const idleOf=s=>{const v=SYSV()[famSess(s)?"famMins":"staffMins"];if(v===0||v==="0")return Infinity;return Math.min(IDLE,Math.max(5,+v||60)*60e3);};
+  const COOKIE_AGE=400*24*3600; /* the cookie can live long; the server still signs a login out by the session timer */
   /* who may still use the ERP while the admin has it closed for maintenance */
-  const maintOk=s=>s.role==="principal"||s.role==="director"||(s.role==="office"&&s.okey==="admin");
+  /* 2 Jan 2027 (user's request): only the admin stays during maintenance; the principal and director are signed out too */
+  const maintOk=s=>s.role==="office"&&s.okey==="admin";
   const NO_PORTAL=["librarian","nurse","accounts"]; /* portals removed: these staff stay on record but have no login */
   function resolveLogin(tab,user){
     const u=String(user||"").trim().toUpperCase();
-    if(tab==="director")return u==="DIRECTOR"?{role:"director",uid:"director",kind:"director"}:null;
-    if(tab==="principal"){const p=MEM.OFFICE.find(o=>o.okey==="principal");if(!p)return null;const m=(u==="PRINCIPAL")?p:MEM.OFFICE.find(o=>o.okey==="principal"&&o.id===u);return m?{role:"principal",uid:m.id,kind:"principal"}:null;}
+    /* 2 Jan 2027: staff sign in with their employee code only. The director is the staff member the admin made
+       director; the word "director" works only while nobody is. */
+    /* 2 Jan 2027 (user's request): the demo director login is gone; the director is the staff member the admin made
+       director and signs in with their employee code. The word "director" works only in the tests (VV_DEMO). */
+    if(tab==="director"){const d=MEM.OFFICE.find(o=>o.okey==="director");
+      return (d?u===String(d.id).toUpperCase():(!!process.env.VV_DEMO&&u==="DIRECTOR"))?{role:"director",uid:"director",kind:"director"}:null;}
+    if(tab==="principal"){const m=MEM.OFFICE.find(o=>o.okey==="principal"&&(String(o.id).toUpperCase()===u||(!!process.env.VV_DEMO&&u==="PRINCIPAL")));return m?{role:"principal",uid:m.id,kind:"principal"}:null;}
     if(tab==="teacher"){const t=MEM.TEACHERS.find(x=>x.id===u);return t?{role:"teacher",uid:t.id,kind:"teacher"}:null;}
     if(tab==="admin"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey==="admin");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
     /* v67: the exam cell login is closed; exam work is a faculty duty now */
     if(tab==="examcell")return MEM.OFFICE.some(x=>x.id===u&&x.okey==="exam")?{noPortal:true}:null;
     if(tab==="office"&&MEM.OFFICE.some(x=>x.id===u&&(NO_PORTAL.includes(x.okey)||x.okey==="exam")))return {noPortal:true};
-    if(tab==="office"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey!=="principal"&&x.okey!=="exam"&&x.okey!=="admin");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
+    if(tab==="office"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey!=="principal"&&x.okey!=="exam"&&x.okey!=="admin"&&x.okey!=="director");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
     if(tab==="family"){const s=MEM.STUDENTS.find(x=>x.id===u);return s?{role:"student",uid:s.id,kind:"family"}:null;}
     return null;
   }
@@ -237,7 +400,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     const L=LOCKS();
     const row=(key,uid,name,kind,who,extra)=>({key,uid,name,kind,who,pw:pwRows.has(key)?"changed "+String(pwRows.get(key)||"").slice(0,10):"demo password",locked:L.has(key),sessions:(live.get(key)||{}).n||0,seen:(live.get(key)||{}).seen||0,...extra});
     const out=[];
-    out.push(row("director","director","Director","director","Director",{protect:true}));
+    {const d=MEM.OFFICE.find(o=>o.okey==="director");if(d||process.env.VV_DEMO)out.push(row("director","director",d?d.n+" ("+d.id+")":"Director","director","Director",{protect:true}));}
     MEM.OFFICE.filter(o=>!NO_PORTAL.includes(o.okey)).forEach(o=>out.push(row(o.id,o.id,o.n,o.okey==="principal"?"principal":"office",o.okey==="principal"?"Principal":(OFFICE_TITLE[o.okey]||"Office"),{protect:o.okey==="admin"})));
     MEM.TEACHERS.forEach(t=>out.push(row(t.id,t.id,t.n,"teacher","Faculty",{})));
     MEM.STUDENTS.forEach(st=>{out.push(row(st.id+":parent",st.id,st.father||st.name+"'s parent","parent","Parent of "+st.name+" · "+st.cls,{}));out.push(row(st.id+":student",st.id,st.name,"student","Student · "+st.cls,{}));});
@@ -285,7 +448,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   }
   function whoAmI(sess){
     let user=null;
-    if(sess.role==="director")user={id:"director",n:"Director",okey:"director"};
+    if(sess.role==="director"){const d=MEM.OFFICE.find(o=>o.okey==="director");user={id:"director",n:d?d.n:"Director",okey:"director"};}
     else if(sess.role==="principal"||sess.role==="office")user=MEM.OFFICE.find(o=>o.id===sess.uid);
     else if(sess.role==="teacher")user=MEM.TEACHERS.find(t=>t.id===sess.uid);
     else user=MEM.STUDENTS.find(s=>s.id===sess.uid);
@@ -308,6 +471,25 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   const QUIET=new Set(["SEQ","READ_BY","CERT_SEQ","AUDIT","MSG_LOG","EMAILS"]);
   function hist(sess,kind,area,text,detail,ip,nameOverride){
     D.hist({at:Date.now(),uid:sess?sess.uid:"",name:nameOverride||(sess?whoAmI(sess).name:""),role:roleOf(sess),kind,area:area||"",text:String(text||"").slice(0,600),detail:detail?(JSON.stringify(detail).length<=4000?detail:JSON.stringify(detail).slice(0,4000)):null,ip:ip||""});
+  }
+  /* 2 Jan 2027 (user's request): the admin clears all history in one go: the History page (logins and changes, seen by
+     the admin and director), the AUDIT list behind the Activity monitor (principal and director) and the list of
+     phone notifications sent. A backup of each is kept first, for one month: vv:histbak:<time>, vv:auditbak:<time> and
+     vv:pushlogbak:<time>. The database deletes them by itself after 30 days (EXPIRE); each clear has its own. */
+  async function clearHistory(){
+    await D.flush();
+    const stamp=new Date().toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","-"),HB=P+"histbak:"+stamp;
+    let after=-Infinity,n=0,top=0;
+    for(;;){const page=await kv.one(["ZRANGEBYSCORE",P+"hist",after===-Infinity?"-inf":"("+after,"+inf","LIMIT","0","2000"]);
+      if(!page||!page.length)break;const args=[];
+      page.forEach(r=>{let id=0;try{id=+JSON.parse(r).id||0;}catch(e){}args.push(String(id),r);if(id>top)top=id;});
+      await kv.one(["ZADD",HB,...args]);n+=page.length;after=top;if(page.length<2000)break;}
+    if(n){await kv.one(["EXPIRE",HB,String(BAK_SECS)]);await kv.one(["ZREMRANGEBYSCORE",P+"hist","-inf",String(top)]);}
+    const au=Array.isArray(MEM.AUDIT)?MEM.AUDIT.length:0;
+    await kv.one(["SET",P+"auditbak:"+stamp,JSON.stringify(MEM.AUDIT||[]),"EX",String(BAK_SECS)]);MEM.AUDIT=[];await save(["AUDIT"]);
+    const pl=await D.metaFetch("push_log");let pn=0;try{pn=(JSON.parse(pl||"[]")||[]).length;}catch(e){}
+    await kv.one(["SET",P+"pushlogbak:"+stamp,pl||"[]","EX",String(BAK_SECS)]);await D.metaUpdate("push_log",()=>"[]");
+    return {history:n,activity:au,notifications:pn};
   }
   function describe(name,b,a){
     const area=AREA[name]||name.toLowerCase().replace(/_/g," ");
@@ -405,7 +587,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       if(S.autoBak!==false&&(!files.length||now-files[0].at>day)){try{const f=await makeBackup();files.unshift({file:f,at:now});out.backup=f;hist(null,"security","Backup","Made the daily backup "+f,null,"server","Server");}catch(e){log.error("backup: "+e.message);}}
       const old=files.slice(3).filter(x=>now-x.at>Math.max(1,+S.bakDays||30)*day);
       if(old.length){await kv.pipe([["HDEL",P+"baks",...old.map(x=>x.file)],["DEL",...old.map(x=>P+"bak:"+x.file)]]);hist(null,"security","Backup","Deleted "+old.length+" backup(s) older than "+(+S.bakDays||30)+" days (the newest 3 are always kept)",null,"server","Server");}
-      try{const gone=(await D.sessAll()).filter(r=>now-r.seen>IDLE).map(r=>r.token);if(gone.length)await D.sessDel(gone);out.sessions=gone.length;}catch(e){}
+      try{const gone=(await D.sessAll()).filter(r=>now-r.seen>Math.max(IDLE,idleOf(r))).map(r=>r.token);if(gone.length)await D.sessDel(gone);out.sessions=gone.length;}catch(e){}
       try{await kv.one(["ZREMRANGEBYRANK",P+"hist","0","-60001"]);}catch(e){}
       await D.flush();
     });
@@ -472,7 +654,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       await D.sessPut(token,{uid:u.uid,role:u.role,okey:u.okey||null,parent,created:t,seen:t});
       const sess={token,uid:u.uid,role:u.role,okey:u.okey||null,parent};
       hist(sess,"login","Login","Logged in",null,ip);
-      json(res,200,{me:whoAmI(sess)},{"Set-Cookie":`vv_sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${IDLE/1000}${(MULTI||process.env.VV_TLS_CERT)?"; Secure":""}`});
+      json(res,200,{me:whoAmI(sess)},{"Set-Cookie":`vv_sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${COOKIE_AGE}${(MULTI||process.env.VV_TLS_CERT)?"; Secure":""}`});
       return;
     }
     const sess=await sessionOf(req);
@@ -594,6 +776,9 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     if(url.pathname.startsWith("/api/admin/")){
       if(sess.role!=="office"||sess.okey!=="admin"){json(res,403,{error:"Only the admin login can do this."});return;}
       if(route==="GET /api/admin/accounts"){json(res,200,{rows:await accounts()});return;}
+      if(route==="POST /api/admin/history/clear"){const b=await body(req,1024);if(b.sure!=="CLEAR"){json(res,400,{error:"Confirm first."});return;}
+        const r=await clearHistory();hist(sess,"security","History","Cleared all history ("+r.history+" history rows, "+r.activity+" activity rows, "+r.notifications+" notifications sent)",null,ip);
+        await D.flush();json(res,200,{ok:true,...r,data:stateFor(sess,["AUDIT"])});return;}
       if(route==="POST /api/admin/reset"||route==="POST /api/admin/lock"||route==="POST /api/admin/signout"){
         const b=await body(req,4096),a=(await accounts()).find(x=>x.key===String(b.key||""));
         if(!a){json(res,404,{error:"No such login."});return;}
@@ -613,6 +798,44 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
         if(!a){json(res,404,{error:"No such login."});return;}
         await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){o={};}if(!o[a.key])return cur;delete o[a.key];return JSON.stringify(o);});
         hist(sess,"security","Security","Cleared the custom username of "+a.name+" ("+a.key+")",null,ip);json(res,200,{ok:true});return;
+      }
+      /* 2 Jan 2027 (user's request): the admin gives any staff member any role: faculty, principal, admin or an office
+         role. The record moves between the faculty and office lists in one step. There is always one principal and at
+         least one admin; a new principal's predecessor becomes faculty. The person is signed out so the new role applies. */
+      if(route==="POST /api/admin/role"){
+        const b=await body(req,1024),id=String(b.id||"").trim(),role=String(b.role||"");
+        const ROLES=["teacher","principal","director","admin","front","accounts","hr","transport","gate","stores","warden"];
+        if(!ROLES.includes(role)){json(res,400,{error:"Choose a role from the list."});return;}
+        await D.pull(true);
+        const inT=MEM.TEACHERS.findIndex(x=>x.id===id),inO=MEM.OFFICE.findIndex(x=>x.id===id);
+        if(inT<0&&inO<0){json(res,404,{error:"No staff member with that ID."});return;}
+        const rec=inT>=0?MEM.TEACHERS[inT]:MEM.OFFICE[inO],was=inT>=0?"teacher":rec.okey;
+        if(was===role){json(res,200,{ok:true,same:true});return;}
+        if(id===sess.uid){json(res,400,{error:"You can't change your own role. Ask another admin."});return;}
+        if(was==="principal"){json(res,400,{error:"Give the principal role to someone else first. The current principal then becomes faculty."});return;}
+        if(was==="director"){json(res,400,{error:"Give the director role to someone else first. The current director then becomes faculty."});return;}
+        if(was==="admin"&&MEM.OFFICE.filter(o=>o.okey==="admin").length<2){json(res,400,{error:"The school needs at least one admin."});return;}
+        if(rec.left){json(res,400,{error:rec.n+" has left the school."});return;}
+        const TEACHER_ONLY=["subs","exp","tet","tetTill","train","duties","ct","sec","board","kind"];
+        const toTeacher=r=>{const o={...r};delete o.okey;return {subs:[],exp:0,tet:"—",tetTill:"—",train:0,duties:{tt:false,et:false,obs:false},ct:null,...o};};
+        const toOffice=(r,k)=>{const o={...r};TEACHER_ONLY.forEach(f=>delete o[f]);o.okey=k;return o;};
+        const ch=new Set(["TEACHERS","OFFICE"]),moved=[];
+        const leaveTeaching=tid=>{Object.keys(MEM.ASSIGN||{}).forEach(k=>{if(MEM.ASSIGN[k]===tid){delete MEM.ASSIGN[k];ch.add("ASSIGN");}});
+          Object.values(MEM.GRID||{}).forEach(days=>Object.values(days||{}).forEach(day=>Object.values(day||{}).forEach(c=>{if(c&&c.t===tid){c.t=null;ch.add("GRID");}})));};
+        /* a new principal: the old one becomes faculty */
+        if(role==="principal"){const old=MEM.OFFICE.find(o=>o.okey==="principal");
+          if(old){MEM.OFFICE=MEM.OFFICE.filter(o=>o!==old);MEM.TEACHERS.push(toTeacher(old));moved.push(old.n+" (was principal) is now faculty");await dropAll(old.id);}}
+        /* a new director: the old one becomes faculty; the director's password starts again from the first password */
+        if(role==="director"){const old=MEM.OFFICE.find(o=>o.okey==="director");
+          if(old){MEM.OFFICE=MEM.OFFICE.filter(o=>o!==old);MEM.TEACHERS.push(toTeacher(old));moved.push(old.n+" (was director) is now faculty");}
+          await kv.pipe([["HDEL",P+"pw","director"],["INCR",P+"pwrev"]]);D.PW.delete("director");await dropAll("director");}
+        if(inT>=0&&role!=="teacher"){leaveTeaching(id);MEM.TEACHERS=MEM.TEACHERS.filter(x=>x.id!==id);MEM.OFFICE.push(toOffice(rec,role));}
+        else if(inO>=0&&role==="teacher"){MEM.OFFICE=MEM.OFFICE.filter(x=>x.id!==id);MEM.TEACHERS.push(toTeacher(rec));}
+        else{const o=MEM.OFFICE.find(x=>x.id===id);o.okey=role;}
+        await save([...ch]);await dropAll(id);
+        const label={teacher:"Faculty",principal:"Principal",director:"Director",admin:"Admin",front:"Front office",accounts:"Accountant",hr:"HR / office admin",transport:"Transport head",gate:"Gate security",stores:"Stores & admin",warden:"Hostel warden"};
+        hist(sess,"security","Staff","Changed the role of "+rec.n+" ("+id+") from "+(label[was]||was)+" to "+label[role]+(moved.length?"; "+moved.join("; "):""),null,ip);
+        json(res,200,{ok:true,moved});return;
       }
       /* the admin changes their own employee ID. It is also the login ID, so the password, photo, username,
          phone notifications, open logins and every record that names the old ID move to the new one. */
@@ -707,7 +930,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
         if(!ap||ap.type!=="hire"||ap.status!=="done"||ap.result!=="Approved"||!(ap.data||{}).short){json(res,400,{error:"This request is not an approved new faculty."});return;}
         if(ap.data.empId){json(res,409,{error:"This faculty member already has the ID "+ap.data.empId+"."});return;}
         const id=String(b.id||"").trim().toUpperCase(),pw=String(b.password||"");
-        if(!/^EMP-\d{3,4}$/.test(id)){json(res,400,{error:"The employee ID must look like EMP-261."});return;}
+        if(!/^(?:EMP-\d{3,5}|\d{3,6})$/.test(id)){json(res,400,{error:"The employee code must be digits, e.g. 27001."});return;}
         if([...MEM.TEACHERS,...MEM.OFFICE,...(MEM.WORKERS||[])].some(s=>String(s.id).toUpperCase()===id)){json(res,409,{error:id+" is already used. Choose another ID."});return;}
         if(pw.length<8||pw.length>64){json(res,400,{error:"Use a password of at least 8 characters."});return;}
         const S2=v=>String(v==null?"":v).trim().slice(0,200),d=ap.data;

@@ -123,7 +123,7 @@ ACT.hfDoneOk=()=>{S.ui.hfDone=null;closeModal();};
 FORM.hfAdm=async(d,f)=>{if(!isA())return;
   const subs=Object.keys(d).filter(k=>k.startsWith("sub_")&&d[k]===true).map(k=>k.slice(4));
   if(!subs.length){toast("Choose at least one subject");return;}
-  if(!/^EMP-\d{3,4}$/i.test(String(d.id||"").trim())){toast("The employee ID must look like EMP-261");return;}
+  if(!/^(?:EMP-\d{3,5}|\d{3,6})$/i.test(String(d.id||"").trim())){toast("The employee code must be digits, e.g. 27001");return;}
   if(String(d.password||"").length<8){toast("Use a password of at least 8 characters");return;}
   if(!/^\+?[\d\s-]{10,15}$/.test(String(d.phone||"").trim())){toast("Enter the phone number (10 digits)");return;}
   if(!String(d.joined||"").trim()){toast("Enter the joining month");return;}

@@ -18,8 +18,8 @@ const raw=(p,changes)=>p.evaluate(async c=>{const x=await fetch("/api/sync",{met
   // a wrong password is recorded
   {const c=await b.createBrowserContext(),p=await c.newPage();await p.goto(BASE,{waitUntil:"load",timeout:60000});await p.click('[data-tab="teacher"]');await p.type("#lu","EMP-104");await p.type("#lp","nope1234");await p.click("#loginBtn");await wait(800);await c.close();}
 
-  const dr=await login(b,"director","director","director123");
-  const pr=await login(b,"principal","principal","principal123");
+  const dr=await login(b,"director","director","vvm1234");
+  const pr=await login(b,"principal","principal","vvm1234");
 
   // what reaches the director
   const st=await dr.evaluate(()=>({mine:forDirector().map(a=>a.type),c303:APPROVALS.find(a=>a.id==="AP-303").chain.join(">"),p306:APPROVALS.find(a=>a.id==="AP-306").chain.join(">")}));
@@ -58,7 +58,7 @@ const raw=(p,changes)=>p.evaluate(async c=>{const x=await fetch("/api/sync",{met
   await fresh(dr);
   const emp=await dr.evaluate(h=>{const a=APPROVALS.find(x=>x.id===h);return{st:a.status,res:a.result,id:a.data.empId,inStaff:!!TEACHERS.find(t=>t.id===a.data.empId)};},hire);
   ok("director approves the hire: employee ID made and added to staff",emp.st==="done"&&emp.res==="Approved"&&emp.id&&emp.inStaff,JSON.stringify(emp));
-  const nt=await login(b,"teacher",emp.id,"teacher123");
+  const nt=await login(b,"teacher",emp.id,"vvm1234");
   ok("the new employee can log in",await nt.evaluate(()=>S.role==="teacher"&&!!S.user),emp.id);
   await dr.evaluate(()=>decide("AP-303",true));await flush(dr);await fresh(pr);
   ok("director approves AP-303: server adds the concession",await pr.evaluate(()=>CONCESSIONS.ST24058&&CONCESSIONS.ST24058.amount===8000));

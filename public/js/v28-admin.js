@@ -140,7 +140,7 @@ FORM.adAddSave=d=>{if(!ADM())return;const v=readForm(d,{});if(typeof v==="string
   const dup=STUDENTS.find(s=>s.name.toLowerCase()===v.name.toLowerCase()&&s.cls===v.cls);
   if(dup&&S.ui.adDupOk!==v.name+v.cls){S.ui.adDupOk=v.name+v.cls;toast(`${dup.id} ${dup.name} is already in ${v.cls}. Press Add again if this is a different child`);return;}
   const st=newStudent(v);S.ui.adLastCls=v.cls;closeModal();audit(`Added student ${st.id} ${st.name} to ${st.cls}`,"Staff only");
-  openModal(()=>modalFrame("Student added",`<p><b>${esc(st.name)}</b> is in ${esc(st.cls)} with roll ${st.roll}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Parent login</span><b>${st.id} · parent123</b></div><div><span>Student login</span><b>${st.id} · student123</b></div></div><p class="sub">Give these to the family and ask them to change the password after the first login.</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adAdd">Add another</button>`}));save();};
+  openModal(()=>modalFrame("Student added",`<p><b>${esc(st.name)}</b> is in ${esc(st.cls)} with roll ${st.roll}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Parent login</span><b>${st.id} · vvm1234</b></div><div><span>Student login</span><b>${st.id} · vvm1234</b></div></div><p class="sub">Give these to the family and ask them to change the password after the first login.</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adAdd">Add another</button>`}));save();};
 
 
 /* ---------- classes and boards ---------- */
@@ -259,14 +259,34 @@ function applyClasses(t,d){
   if(kept.length)toast(`No other teacher teaches ${kept.join(", ")}, so it stays with ${t.n}. Add a teacher for it, then change it here or in Subject allotment`);
   return out;}
 const sfSec=(h,sub,body)=>`<section class="sfx-sec"><header><h3>${h}</h3>${sub?`<p>${sub}</p>`:""}</header>${body}</section>`;
+/* 2 Jan 2027 (user's request): the admin gives any role (faculty, principal, admin, office roles) from Change role */
+const ROLE_LIST=[["teacher","Faculty","Teaches subjects; duties and class in-charge are set in the staff editor"],["principal","Principal","Runs the school. The current principal becomes faculty"],
+  ["director","Director","Final approvals; sees everything. The current director becomes faculty"],
+  ["admin","Admin","Records, logins and backups"],["front","Front office","Admissions, certificates, visitors"],["accounts","Accountant","Fees and accounts (no login of their own)"],
+  ["hr","HR / office admin","Staff records and reports"],["transport","Transport head","Buses and routes"],["gate","Gate security","Gate register"],
+  ["stores","Stores & admin","Stock and purchases"],["warden","Hostel warden","Hostel rooms and roll call"]];
+const roleOfStaff=t=>TEACHERS.includes(t)?"teacher":t.okey;
+const roleName=k=>(ROLE_LIST.find(r=>r[0]===k)||[k,k])[1];
+const roleRow=t=>sfSec("Role","",`<div class="sfx-role"><div><b>${esc(roleName(roleOfStaff(t)))}</b><span class="sfx-hint">Which screens they see after logging in</span></div>
+  ${t.id===(S.user||{}).id?`<span class="sfx-hint">Your own role is changed by another admin</span>`:`<button type="button" class="btn sm" data-act="adsRole" data-id="${esc(t.id)}">Change role</button>`}</div>`);
+ACT.adsRole=d=>{const t=staffOf(d.id);if(!t||!ADM())return;const cur=roleOfStaff(t),P=OFFICE.find(o=>o.okey==="principal"),Dr=OFFICE.find(o=>o.okey==="director");
+  openModal(()=>modalFrame("Change the role of "+esc(t.n),`<div class="rl-list" role="radiogroup" aria-label="Role">${ROLE_LIST.map(([k,l,h])=>`<label class="rl-opt"><input type="radio" name="rl" value="${k}"${k===cur?" checked":""}><span><b>${l}${k===cur?" · now":""}</b><small>${k==="principal"&&P&&P.id!==t.id?"Now "+esc(P.n)+", who becomes faculty":k==="director"&&Dr&&Dr.id!==t.id?"Now "+esc(Dr.n)+", who becomes faculty":h}</small></span></label>`).join("")}</div>
+    <p class="sub">${esc(t.n)} is signed out and uses the new role at the next sign-in${cur==="teacher"?". Moving off faculty takes them off their classes and timetable periods":""}.</p>`,
+    {actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="adsRoleGo" data-id="${esc(t.id)}">Change role</button>`}));};
+ACT.adsRoleGo=async d=>{if(!ADM())return;const el=document.querySelector('input[name="rl"]:checked');if(!el)return;const t=staffOf(d.id);if(!t)return;
+  if(el.value===roleOfStaff(t)){closeModal();return;}
+  try{if(typeof syncFlush==="function")await syncFlush(true);
+    const r=await apiCall("POST","/api/admin/role",{id:t.id,role:el.value});await loadState();closeModal();
+    toast(t.n+" is now "+roleName(el.value)+((r.moved||[]).length?" · "+r.moved.join("; "):""));render(true);}
+  catch(e){toast(e.message||"Could not change the role");}};
 function roleFields(t,isT){
   if(!isT){
-    if(t.okey==="principal"||t.okey==="admin")return sfSec("Role","",`<p class="sfx-hint" style="margin:0">${t.okey==="principal"?"Principal":"Admin"} · this role is not changed here</p>`);
-    return sfSec("Role","Which screens they see after logging in",`<div class="sfx-f"><label class="sfx-l" for="sf-okey">Office role</label><select id="sf-okey" name="okey">${opts(OFF_ROLES(),t.okey||"front")}</select><p class="sfx-hint">Exam work is not an office role: give a teacher the Exam work duty.</p></div>`);
+    if(!t.id)return sfSec("Role","Which screens they see after logging in",`<div class="sfx-f"><label class="sfx-l" for="sf-okey">Office role</label><select id="sf-okey" name="okey">${opts(OFF_ROLES(),t.okey||"front")}</select></div>`);
+    return roleRow(t);
   }
   const mine=new Set(t.subs||[]),ctOwner=c=>TEACHERS.find(x=>x.ct===c&&x.id!==t.id);
   const tb=t.id?boardOfT(t):"both";
-  return sfSec("Teaching","Board and the subjects they teach",`
+  return (t.id?roleRow(t):"")+sfSec("Teaching","Board and the subjects they teach",`
       <div class="sfx-f"><span class="sfx-l" id="sfx-bl">Board</span><div class="sfx-seg" role="radiogroup" aria-labelledby="sfx-bl">${[["both","Both boards"],["CBSE","CBSE"],["Matric","State Board"]].map(([v,l])=>`<label><input class="vh" type="radio" name="board" value="${v}" data-chg="sfBoardTog"${tb===v?" checked":""}><span>${l}</span></label>`).join("")}</div></div>
       <div class="sfx-f"><span class="sfx-l">Subjects</span><div class="sfx-pills">${ALL_SUBS().map(x=>`<label><input class="vh" type="checkbox" name="sub_${esc(x)}" data-chg="sfSubTog"${mine.has(x)?" checked":""}><span>${esc(x)}</span></label>`).join("")}</div></div>`)
     +sfSec("Classes","Pick the classes for each subject",classPicker(t))
@@ -339,7 +359,7 @@ FORM.adsAdd=d=>{if(!ADM())return;const T=S.ui.adsNewK!=="office";
   const cl=rec._cl||"";delete rec._cl;
   closeModal();audit(`Added ${T?"faculty":"office staff"} ${id} ${rec.n}${T?" · "+rec.subs.join(", ")+(rec.ct?" · class teacher "+rec.ct:"")+(cl?" · "+cl:""):" · "+OFFICE_ROLES[rec.okey].t}`,"Staff only");
   const how=T?"Faculty tab":rec.okey==="exam"?"no login of their own (exam work is a duty the admin gives to a teacher)":"Office staff tab";
-  openModal(()=>modalFrame("Staff added",`<p><b>${esc(rec.n)}</b> is added as ${T?"faculty":esc(OFFICE_ROLES[rec.okey].t)}.</p><div class="rows"><div><span>Staff ID</span><b class="mono">${id}</b></div><div><span>Login</span><b>${id} · ${how}</b></div></div><p class="sub">To give them a first password, open Logins and security and press Reset password. They choose their own password after the first login. The director and principal are told by email.${T?" Subject classes are given in the timetable (subject allotment).":""}</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adsNew">Add another</button>`}));
+  openModal(()=>modalFrame("Staff added",`<p><b>${esc(rec.n)}</b> is added as ${T?"faculty":esc(OFFICE_ROLES[rec.okey].t)}.</p><div class="rows"><div><span>Staff ID</span><b class="mono">${id}</b></div><div><span>Login</span><b>${id} · vvm1234 · ${how}</b></div></div><p class="sub">vvm1234 is the first password. They choose their own password right after the first login. The director and principal are told by email.${T?" Subject classes are given in the timetable (subject allotment).":""}</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adsNew">Add another</button>`}));
   save();};
 ACT.adsCsv=()=>{csvDownload("staff.csv",["ID","Name","Type","Role or subjects","Phone","Email","Qualification","Joined","Emergency contact","Emergency phone"],
   [...TEACHERS.map(t=>[t.id,t.n,"Faculty",(t.subs||[]).join("; "),t.phone,t.email,t.qual,t.joined,t.emName,t.emPhone]),...OFFICE.map(o=>[o.id,o.n,"Office",o.okey,o.phone,o.email,o.qual,o.joined,o.emName,o.emPhone])]);audit("Downloaded the staff list","Staff only");};
@@ -366,6 +386,7 @@ const loadBar=n=>`<span class="al-load"><i style="width:${Math.min(100,n/MAXP*10
 function missing(){const out=[];CLASSES.slice().sort(clsSort).forEach(c=>subsOfClass(c).forEach(s=>{const cur=ASSIGN[c+"|"+s]||teacherFor(c,s);if(!cur||!TEACHERS.some(t=>t.id===cur))if(cellsOf(c,s).length)out.push([c,s]);}));return out;}
 PAGES.adallot={name:"Subject allotment",icon:"grid",mod:"core",title:"Subject allotment",sub:"Who teaches which subject in each class. Tap a subject to change its teacher.",
   view(){
+    if(!CLASSES.length)return note("No classes yet","Add a class in Class management first. Subjects and teachers are given class by class.","blue");
     /* v95 · clean layout, same look as the staff window */
     const v=tab("alv","class")==="byt"?"byt":"class";
     const seg=(items,cur,attr)=>`<div class="sfx-seg al-sw" role="radiogroup">${items.map(([k,l])=>`<label><input class="vh" type="radio" name="${attr.name}" value="${k}"${attr.extra||""}${cur===k?" checked":""}><span>${l}</span></label>`).join("")}</div>`;

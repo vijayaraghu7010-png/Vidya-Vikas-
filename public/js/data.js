@@ -107,6 +107,9 @@ const TT_TARGET={
 };
 const TTQ={};CLASSES.forEach(c=>{TTQ[c]=SENIOR(c)?{English:6,Physics:7,Chemistry:7,Mathematics:8,"Computer Sc.":5}:{...TT_TARGET[LEVEL(c)]};});
 function preferredTeacher(c,s){
+  /* 2 Jan 2027: the built-in choice is a demo teacher; it counts only while that teacher is on the staff list */
+  const id=preferredTeacher0(c,s);return id&&TEACHERS.some(t=>t.id===id)?id:null;}
+function preferredTeacher0(c,s){
   const lv=LEVEL(c),up=lv==="secondary";
   return {Mathematics:up?"EMP-104":"EMP-109",English:up?"EMP-131":"EMP-135",Hindi:up||lv==="middle"?"EMP-160":"EMP-196",
     "Social Science":up?"EMP-147":"EMP-196",Science:"EMP-181",Physics:"EMP-118",Chemistry:"EMP-122","Computer Sc.":"EMP-152",

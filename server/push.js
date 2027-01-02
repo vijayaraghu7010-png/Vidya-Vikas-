@@ -224,7 +224,7 @@ module.exports=function makePush({D,bg,log=console.log}){
         const doneNow=s(a.status)==="done"&&(!b||s(b.status)!=="done");
         if(doneNow&&on("leave")){
           const aim=Aim(),asker=s(a.by),sid=s((a.data||{}).sid);
-          if(asker.startsWith("EMP-"))aim.uids.add(asker);else if(sid)aim.fams.add(famOfStudent(sid));
+          if(asker&&!/^ST/i.test(asker))aim.uids.add(asker);else if(sid)aim.fams.add(famOfStudent(sid));
           if(!empty(aim)){const res=s(a.result)?s(a.result).toLowerCase():"decided";
             await send(aim,"✅ Request "+res,s(a.title)+" was "+res+".",s(a.type)==="leave"?"leave":"home",by,true,null);}
         }

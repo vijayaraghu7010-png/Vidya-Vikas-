@@ -46,7 +46,7 @@ function otherLogin(name){
   d.querySelector("p b").textContent=name;d.querySelector("button").onclick=()=>location.reload();document.body.appendChild(d);d.querySelector("button").focus();
 }
 function userRecord(role,uid){
-  if(role==="director")return DIRECTOR;
+  if(role==="director"){const d=OFFICE.find(o=>o.okey==="director");return d?{...DIRECTOR,n:d.n}:DIRECTOR;}
   if(role==="principal"||role==="office")return OFFICE.find(o=>o.id===uid);
   if(role==="teacher")return TEACHERS.find(t=>t.id===uid);
   return STUDENTS.find(s=>s.id===uid);

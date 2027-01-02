@@ -58,7 +58,7 @@ if(PAGES.acnew){const v=PAGES.acnew.view;PAGES.acnew.view=function(){let h=v.app
   if(!mine.length)return h;
   return h+`<section class="block ar-sent"><h2>Sent to the principal <small>${pend().filter(r=>!isRm(r)).length} waiting</small></h2><ul class="ar-list">${mine.map(r=>{const t=T[r.status]||[r.status,"mute"];
     return `<li><div><b>${esc(r.d.name||"")}</b><span>${esc(clsTxt(r.d.cls))} · sent ${esc(r.at)}${r.byName?" by "+esc(r.byName):""}</span>
-      ${r.status==="approved"&&r.sid?`<span>Admission number <b class="mono">${esc(r.sid)}</b> · parent login ${esc(r.sid)} / parent123</span>`:""}
+      ${r.status==="approved"&&r.sid?`<span>Admission number <b class="mono">${esc(r.sid)}</b> · parent login ${esc(r.sid)} / vvm1234</span>`:""}
       ${r.status==="rejected"&&r.note?`<span class="ar-why">Reason: ${esc(r.note)}</span>`:""}</div>${pill(t[0],t[1])}</li>`;}).join("")}</ul></section>`;};
   PAGES.acnew.sub="Enter the student's details and upload the documents, then send the admission to the principal. The admission number and parent login are made when the principal approves.";
 }

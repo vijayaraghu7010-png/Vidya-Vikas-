@@ -62,7 +62,7 @@ OFFICE_ROLES.admin.menu=[["Admin",["addash","adup","adstaff","adallot","adsec","
 /* ================= session timer: sign out after no use ================= */
 let lastUse=Date.now();
 ["pointerdown","keydown","wheel","touchstart","scroll"].forEach(ev=>document.addEventListener(ev,()=>{lastUse=Date.now();const w=document.getElementById("vv-idle");if(w)w.remove();},{passive:true,capture:true}));
-function idleMins(){const v=sysv();return Math.max(5,+(S.role==="student"?v.famMins:v.staffMins)||60);}
+function idleMins(){const v=sysv(),m=S.role==="student"?v.famMins:v.staffMins;if(m===0||m==="0")return Infinity;/* Never (stay signed in) */return Math.max(5,+m||60);}
 setInterval(()=>{
   if(!S.role)return;
   const left=idleMins()*60e3-(Date.now()-lastUse),warn=(+sysv().warnMins||0)*60e3;
@@ -150,7 +150,7 @@ ACT.binForget=d=>{const r=BIN.rows.find(x=>x.id===+d.id);if(!r)return;openModal(
 ACT.binForgetYes=async d=>{closeModal();try{await apiCall("POST","/api/admin/bin/forget",{id:+d.id});toast("Deleted for good");BIN.loaded=false;binLoad(true);}catch(e){toast(e.message);}};
 
 /* ================= system settings ================= */
-const MINS=[[5,"5 minutes"],[10,"10 minutes"],[15,"15 minutes"],[30,"30 minutes"],[60,"1 hour"],[120,"2 hours"],[240,"4 hours"],[480,"8 hours"],[720,"12 hours"],[1440,"24 hours"]];
+const MINS=[[0,"Never (stay signed in)"],[5,"5 minutes"],[10,"10 minutes"],[15,"15 minutes"],[30,"30 minutes"],[60,"1 hour"],[120,"2 hours"],[240,"4 hours"],[480,"8 hours"],[720,"12 hours"],[1440,"24 hours"]];
 const DAYS=[[7,"7 days"],[15,"15 days"],[30,"30 days"],[60,"60 days"],[90,"90 days"],[180,"180 days"]];
 const sw=(act,k,on,label)=>`<label class="sys-sw"><input type="checkbox" role="switch" data-chg="${act}" data-k="${k}"${on?" checked":""} aria-label="${esc(label)}"><span aria-hidden="true"></span></label>`;
 const selN=(k,list,v,label)=>`<select data-chg="sysNum" data-k="${k}" aria-label="${esc(label)}">${list.map(([n,l])=>`<option value="${n}"${+v===n?" selected":""}>${l}</option>`).join("")}${list.some(x=>x[0]===+v)?"":`<option value="${v}" selected>${v}</option>`}</select>`;
@@ -168,13 +168,13 @@ PAGES.adsys={name:"System settings",icon:"grid",mod:"core",title:"System setting
         <div class="sys-row"><div class="grow"><b>Afternoon (AN) attendance opens at</b><small>Staff can't mark or change the AN register before this time. The automatic copy from the forenoon register still happens</small></div><select data-chg="sysTime" data-k="anFrom" aria-label="AN opens at">${times.map(([k,l])=>`<option value="${k}"${k===cur?" selected":""}>${l}</option>`).join("")}</select></div></div>`)+
       note("Who this applies to","Class teachers and teachers covering a class. The principal can always correct a register.","blue")+stamp);}
     if(t==="login")return page(tabs+block("Session timer",`<div class="card sys-list">
-        <div class="sys-row"><div class="grow"><b>Staff are signed out after</b><small>of not using the ERP. Teachers, office, principal and admin</small></div>${selN("staffMins",MINS,v.staffMins||60,"Staff session")}</div>
-        <div class="sys-row"><div class="grow"><b>Parents and students are signed out after</b><small>of not using the app</small></div>${selN("famMins",MINS,v.famMins||60,"Family session")}</div>
+        <div class="sys-row"><div class="grow"><b>Staff are signed out after</b><small>of not using the ERP. Teachers, office, principal and admin</small></div>${selN("staffMins",MINS,v.staffMins==null?60:v.staffMins,"Staff session")}</div>
+        <div class="sys-row"><div class="grow"><b>Parents and students are signed out after</b><small>of not using the app</small></div>${selN("famMins",MINS,v.famMins==null?60:v.famMins,"Family session")}</div>
         <div class="sys-row"><div class="grow"><b>Warn before signing out</b><small>A message with a Stay signed in button</small></div>${selN("warnMins",[[0,"No warning"],[1,"1 minute before"],[2,"2 minutes before"],[5,"5 minutes before"]],v.warnMins==null?1:v.warnMins,"Warning")}</div></div>`)+
       block("Who can log in",`<div class="card sys-list">
         <div class="sys-row"><div class="grow"><b>Parent logins</b><small>Parents use the app with the admission number</small></div>${sw("sysFlag","parentLogin",v.parentLogin!==false,"Parent logins")}</div>
         <div class="sys-row"><div class="grow"><b>Student logins</b><small>Students of higher classes</small></div>${sw("sysFlag","studentLogin",v.studentLogin!==false,"Student logins")}</div>
-        <div class="sys-row${v.maint?" warn":""}"><div class="grow"><b>Maintenance mode</b><small>Only the admin, principal and director can use the ERP. Everyone else is signed out, the login page shows only your message, and every phone with the app gets a notification</small></div>${sw("sysFlag","maint",!!v.maint,"Maintenance mode")}</div>
+        <div class="sys-row${v.maint?" warn":""}"><div class="grow"><b>Maintenance mode</b><small>Only the admin can use the ERP. Everyone else, the principal and director too, is signed out, the login page shows only your message, and every phone with the app gets a notification</small></div>${sw("sysFlag","maint",!!v.maint,"Maintenance mode")}</div>
         ${`<div class="sys-row"><div class="field grow"><label for="sys-mm">Maintenance message${v.maint?"":" (write it before you switch on)"}</label><input id="sys-mm" data-chg="sysText" data-k="maintMsg" value="${esc(v.maintMsg||"")}" placeholder="The ERP is closed for maintenance for a short while. Please try again later." maxlength="200"></div></div>`}</div>`)+
       note("Safe by default","A locked login, a reset password and Sign out everywhere are in Logins and security.","blue")+stamp);
     return page(tabs+block("Kept for you",`<div class="card sys-list">

@@ -39,3 +39,6 @@ tlogin.json
 selfapprove.json
 parent.txt
 teacher.txt
+
+# real staff list for the one-time import (personal data, never in git)
+server/staff-import-*.json

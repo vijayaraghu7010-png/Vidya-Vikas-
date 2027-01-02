@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -15,42 +15,61 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/app.css?v=s145">
+<link rel="stylesheet" href="css/app.css?v=s152">
+<style id="vv-splash-css">
+/* 2 Jan 2027: opening animation, shown once each time the site or app is opened (not on reload) */
+#vv-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#F6F7F6;transition:opacity .45s ease,visibility .45s}
+#vv-splash.out{opacity:0;visibility:hidden}
+#vv-splash .sp-mark{position:relative;width:112px;height:112px;display:grid;place-items:center}
+#vv-splash .sp-mark img{width:96px;height:96px;object-fit:contain;border-radius:24px;animation:spIn .8s cubic-bezier(.2,.9,.3,1.25) both}
+#vv-splash .sp-ring{position:absolute;inset:0;border-radius:32px;border:2px solid #526135;opacity:0;animation:spRing 1.6s ease-out .45s infinite}
+#vv-splash .sp-name{font:600 20px/1.2 "Space Grotesk",system-ui,sans-serif;color:#4F5E34;letter-spacing:.01em;animation:spUp .6s ease .35s both}
+#vv-splash .sp-sub{font:500 12px/1.2 Inter,system-ui,sans-serif;color:#6A4F3B;letter-spacing:.18em;text-transform:uppercase;animation:spUp .6s ease .5s both}
+#vv-splash .sp-bar{width:140px;height:3px;border-radius:3px;background:#E9DCC3;overflow:hidden;animation:spUp .5s ease .6s both}
+#vv-splash .sp-bar i{display:block;width:40%;height:100%;border-radius:3px;background:#526135;animation:spBar 1.1s ease-in-out .6s infinite}
+@keyframes spIn{0%{opacity:0;transform:scale(.6) rotate(-8deg)}100%{opacity:1;transform:none}}
+@keyframes spRing{0%{opacity:.55;transform:scale(.85)}100%{opacity:0;transform:scale(1.35)}}
+@keyframes spUp{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
+@keyframes spBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+@media (prefers-reduced-motion:reduce){#vv-splash *{animation:none!important}#vv-splash{transition:none}}
+</style>
 </head>
 <body>
+<div id="vv-splash" role="status" aria-label="Opening Vidyaa Vikas ERP"><div class="sp-mark"><span class="sp-ring"></span><img src="img/app-192.png" alt=""></div><div class="sp-name">Vidyaa Vikas</div><div class="sp-sub">School ERP</div><div class="sp-bar"><i></i></div></div>
+<script>try{if(sessionStorage.getItem("vv-splash")||(navigator.webdriver&&!/[?&]splash=1/.test(location.search))){var _s=document.getElementById("vv-splash");_s.parentNode.removeChild(_s);}}catch(e){}window.VV_T0=Date.now();</script>
 <div id="root"></div>
 <div id="overlay"></div>
 <noscript><p style="padding:24px">This prototype needs JavaScript.</p></noscript>
-<script src="js/data.js?v=dt1"></script>
+<script src="js/data.js?v=eg1"></script>
 <script src="js/data2.js?v=dt2"></script>
 <script src="js/store.js?v=dt1"></script>
-<script src="js/core.js?v=nd2"></script>
-<script src="js/shared.js?v=dt1"></script>
-<script src="js/admin.js?v=np1"></script>
+<script src="js/core.js?v=pb2"></script>
+<script src="js/shared.js?v=eg1"></script>
+<script src="js/admin.js?v=ec1"></script>
 <script src="js/dash.js?v=dt1"></script>
-<script src="js/timetable.js?v=dt1"></script>
+<script src="js/timetable.js?v=bs1"></script>
 <script src="js/admin2.js?v=dt1"></script>
-<script src="js/admin3.js?v=dt1"></script>
+<script src="js/admin3.js?v=ec1"></script>
 <script src="js/teacher.js?v=dt1"></script>
 <script src="js/qpaper.js?v=na1"></script>
 <script src="js/family.js?v=dt1"></script>
 <script src="js/v21-admin.js?v=nd1"></script>
-<script src="js/v21-faculty.js?v=dt1"></script>
-<script src="js/sync.js?v=dt1"></script>
+<script src="js/v21-faculty.js?v=eg1"></script>
+<script src="js/sync.js?v=nd1"></script>
 <script src="js/v22-director.js?v=fx1"></script>
 <script src="js/v23-marks-import.js?v=cs7"></script>
 <script src="js/v24-syllabus.js?v=7"></script>
 <script src="js/v25-lessonplan.js?v=dt1"></script>
 <script src="js/v26-qbank.js?v=bk1c"></script>
 <script src="js/v27-examcell.js?v=ap8"></script>
-<script src="js/v28-admin.js?v=nd1"></script>
+<script src="js/v28-admin.js?v=ec1"></script>
 <script src="js/v29-pet.js?v=ps1c"></script>
 <script src="js/v30-wins.js?v=6c"></script>
 <script src="js/payroll.js?v=ew1"></script>
 <script src="js/v31-staffpay.js?v=pt1c"></script>
 <script src="js/v32-transport.js?v=nm1"></script>
-<script src="js/v33-admission.js?v=ar5"></script>
-<script src="js/v34-system.js?v=sb1c"></script>
+<script src="js/v33-admission.js?v=ec1"></script>
+<script src="js/v34-system.js?v=mt3"></script>
 <script src="js/v35-faculty.js?v=du1c"></script>
 <script src="js/v36-hostel.js?v=dt1"></script>
 <script src="js/v37-gate.js?v=pr2c"></script>
@@ -71,7 +90,7 @@
 <script src="js/v54-assess.js?v=dt1"></script>
 <script src="js/v55-classes.js?v=rc1"></script>
 <script src="js/v56-promote.js?v=np1"></script>
-<script src="js/v57-syllabus-index.js?v=tb1c"></script>
+<script src="js/v57-syllabus-index.js?v=cu1"></script>
 <script src="js/v96-tn-syllabus.js?v=tn3"></script>
 <script src="js/v58-ptm.js?v=pc1"></script>
 <script src="js/v59-portals.js?v=np1"></script>
@@ -80,8 +99,8 @@
 <script src="js/v62-principal-more.js?v=dt1"></script>
 <script src="js/v63-outpass.js?v=dt1"></script>
 <script src="js/v64-hr-copies.js?v=dt1"></script>
-<script src="js/v65-admission-approval.js?v=pc1"></script>
-<script src="js/v66-faculty-hire.js?v=hv1c"></script>
+<script src="js/v65-admission-approval.js?v=ec1"></script>
+<script src="js/v66-faculty-hire.js?v=ec1"></script>
 <script src="js/v67-exam-work.js?v=dt1"></script>
 <script src="js/v69-homework-sms.js?v=sm4c"></script>
 <script src="js/v72-other-works.js?v=ow1"></script>
@@ -97,25 +116,33 @@
 <script src="js/v87-push.js?v=pn3"></script>
 <script src="js/v88-maint.js?v=mt2"></script>
 <script src="js/v91-staff.js?v=s4"></script>
-<script src="js/v93-principal.js?v=p1"></script>
+<script src="js/v93-principal.js?v=nc1"></script>
 <script src="js/v97-qp-staff.js?v=q3"></script>
 <script src="js/v98-director.js?v=d2ac"></script>
 <script src="js/v99-transport-exp.js?v=t5"></script>
 <script src="js/v100-transport-ui.js?v=u4"></script>
 <script src="js/v101-security-ui.js?v=g4"></script>
-<script src="js/v102-principal-allot.js?v=pa1"></script>
+<script src="js/v102-principal-allot.js?v=nc1"></script>
 <script src="js/v104-hr-database.js?v=db8"></script>
 <script src="js/v105-director-sign.js?v=ds3"></script>
 <script src="js/v106-cleanup.js?v=cl1"></script>
 <script src="js/v107-tamil.js?v=ta6"></script>
 <script src="js/v108-admin-sign.js?v=as1"></script>
-<script src="js/v109-admin-classes.js?v=ac6"></script>
-<script src="js/v110-flutter.js?v=fl1"></script>
+<script src="js/v109-admin-classes.js?v=one1"></script>
+<script src="js/v110-flutter.js?v=pb1"></script>
 <script src="js/v111-principal-ct.js?v=pct2"></script>
 <script src="js/v112-student-import.js?v=si2"></script>
 <script src="js/v113-student-edit.js?v=se1"></script>
 <script src="js/v114-principal-exam-incharge.js?v=exic3"></script>
 <script src="js/v115-marks-import-all.js?v=mia9"></script>
+<script src="js/v116-empty-guards.js?v=eg1"></script>
+<script src="js/v117-tamil-subject.js?v=ta1"></script>
+<script src="js/v118-history-clear.js?v=hc1"></script>
+<script src="js/v119-app-links.js?v=al1"></script>
 <script>boot();</script>
+<script>(function(){var el=document.getElementById("vv-splash");if(!el)return;try{sessionStorage.setItem("vv-splash","1");}catch(e){}
+  var gone=false,hide=function(){if(gone)return;gone=true;el.className="out";setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},500);};
+  var wait=function(){var root=document.getElementById("root");if(root&&root.children.length){setTimeout(hide,Math.max(0,1300-(Date.now()-(window.VV_T0||0))));}else setTimeout(wait,80);};
+  wait();setTimeout(hide,6000);})();</script>
 </body>
 </html>

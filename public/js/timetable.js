@@ -272,11 +272,14 @@ function ttMobileClass(g,clash,chSet,edit,c,sel){
     <div class="ttlist">${list}</div>
     ${edit?`<div class="row" style="margin-top:12px"><button class="btn" data-act="ttAutoFill" data-c="${c}">✦ Auto-fill free periods</button><button class="btn" data-act="ttPrint" data-c="${c}">Print</button></div>`:""}
     ${block("Periods per week",card(hbars(SUBJECTS[c].map(s=>{const n=cnt[s]||0,q=Q[s]||0;return{label:s,value:n,max:Math.max(q,n,1),show:n+" / "+q+(n<q?" short":n>q?" extra":" ✓"),tone:n<q?"amber":n>q?"blue":"green"};}),true)),short.length?short.length+" off target":"all on target")}
-    ${sel?ttSheet(g,c,sel,edit,clash,chSet):""}`;
+    ${sel?ttSheet(g,c,sel,edit,clash,chSet):(ttSheet.last=null,"")}`;
 }
 function ttSheet(g,c,sel,edit,clash,chSet){
   const [,d,p]=ttParse(sel),x=g[c][d][p];
-  const wrap=(title,html)=>`<div class="bscrim" data-act="ttSheetClose"></div><div class="bsheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div>
+  /* 2 Jan 2027: a sheet that is already open is drawn again without its slide-in, so picking a subject or teacher
+     does not look like the page refreshing */
+  const still=ttSheet.last===sel?" bs-still":"";ttSheet.last=sel;
+  const wrap=(title,html)=>`<div class="bscrim${still}" data-act="ttSheetClose"></div><div class="bsheet${still}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div>
     <div class="row c" style="justify-content:space-between;flex-wrap:nowrap"><div style="min-width:0"><span class="sub">${cl(c)} · ${d}</span><div style="font-family:var(--display);font-size:20px;font-weight:600">${title}</div></div><button class="btn" data-act="ttSheetClose" aria-label="Close">✕</button></div>${html}</div>`;
   if(!edit)return wrap(`Period ${p} · ${PTIME[p]}`,`<div class="rows" style="margin-top:10px"><div><span>Subject</span><b>${esc(x.sub)}</b></div><div><span>Teacher</span><b>${esc(ttWho(x))}</b></div></div>`);
   if(S.ui.tswap===sel){
@@ -301,3 +304,6 @@ function ttSheet(g,c,sel,edit,clash,chSet){
 ACT.ttSubPick=d=>{const [c,dd,p]=ttParse(d.k);ttEdit(g=>ttSet(g,c,dd,p,d.s));ttAfter([d.k],`${dd} ${p}: ${d.s}`);};
 ACT.ttSheetClose=()=>{S.ui.tsel=null;S.ui.tswap=null;render(true);};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.page==="timetable"&&(S.ui.tsel||S.ui.tswap)){S.ui.tsel=null;S.ui.tswap=null;render(true);}});
+/* 2 Jan 2027: keep the open period sheet's scroll position when the page is drawn again */
+{const r0=render;render=function(){const b=document.querySelector(".bsheet"),st=b?b.scrollTop:0;const r=r0.apply(this,arguments);
+  if(st){const n=document.querySelector(".bsheet.bs-still");if(n)n.scrollTop=st;}return r;};}

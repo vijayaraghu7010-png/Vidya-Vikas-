@@ -7,7 +7,7 @@ const out=process.argv[2]||".";const W=+(process.argv[3]||1360),H=+(process.argv
   const p=await b.newPage();await p.setViewport({width:W,height:H});
   await p.goto(process.argv[3]||"http://localhost:8091",{waitUntil:"networkidle0"});await wait(400);
   await p.screenshot({path:path.join(out,"1-login.png")});
-  await p.click('[data-tab="principal"]');await p.type("#lu","principal");await p.type("#lp","principal123");await p.click("#loginBtn");await wait(1500);
+  await p.click('[data-tab="principal"]');await p.type("#lu","principal");await p.type("#lp","vvm1234");await p.click("#loginBtn");await wait(1500);
   await p.screenshot({path:path.join(out,"2-dashboard.png")});
   await p.evaluate(()=>{S.page="fees";S.ui.ftab="arrears";render();});await wait(300);await p.screenshot({path:path.join(out,"3-fees.png")});
   await p.evaluate(()=>{S.page="attendance";render();});await wait(300);await p.screenshot({path:path.join(out,"4-attendance.png")});

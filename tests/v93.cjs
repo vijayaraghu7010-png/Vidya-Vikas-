@@ -2,7 +2,7 @@ const path=require("path");const puppeteer=require(path.join("C:/Users/Raghu/Des
 const SP=process.argv[2]||require("os").tmpdir();let fails=0;const ok=(c,m)=>{console.log((c?"ok   ":"FAIL ")+m);if(!c)fails++;};
 (async()=>{const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:"new"});const p=await b.newPage();await p.setViewport({width:1366,height:900});
  const errs=[];p.on("pageerror",e=>errs.push(e.message));
- await p.goto("http://localhost:8091",{waitUntil:"load"});await p.click('[data-tab="principal"]');await p.type("#lu","principal");await p.type("#lp","principal123");await p.click("#loginBtn");await W(3500);
+ await p.goto("http://localhost:8091",{waitUntil:"load"});await p.click('[data-tab="principal"]');await p.type("#lu","principal");await p.type("#lp","vvm1234");await p.click("#loginBtn");await W(3500);
  const go=async pg=>{await p.evaluate(pg=>{S.page=pg;S.overlay=null;render();},pg);await W(600);};
  // 1 absent list
  await go("home");
@@ -51,7 +51,7 @@ const SP=process.argv[2]||require("os").tmpdir();let fails=0;const ok=(c,m)=>{co
  const ctx=await b.createBrowserContext();const tp=await ctx.newPage();await tp.setViewport({width:1366,height:900});tp.on("pageerror",e=>errs.push("T:"+e.message));
  const tid=sv.by[0];await tp.goto("http://localhost:8091",{waitUntil:"load"});
  console.log("teacher of 9-A maths:",tid);
- if(tid==="EMP-104"){await tp.click('[data-tab="teacher"]');await tp.type("#lu","EMP-104");await tp.type("#lp","teacher123");await tp.click("#loginBtn");await W(3500);
+ if(tid==="EMP-104"){await tp.click('[data-tab="teacher"]');await tp.type("#lu","EMP-104");await tp.type("#lp","vvm1234");await tp.click("#loginBtn");await W(3500);
   const seen=await tp.evaluate(()=>Object.values(LESSON_PLANS).filter(x=>x.cls==="9-A"&&x.setBy==="principal"&&x.topic==="Test topic v93").length);ok(seen===1,"the teacher receives the principal's plan");
   await tp.evaluate(()=>{S.page="tleave";render();});await W(600);ok(!(await tp.evaluate(()=>/Training hours/i.test(document.body.innerText))),"no training hours on the teacher's permission page");}
  ok(!errs.length,"no page errors "+JSON.stringify(errs));
