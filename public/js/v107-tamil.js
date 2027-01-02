@@ -29,7 +29,7 @@ const DICT={
 "Yes":"ஆம்","No":"இல்லை","OK":"சரி","Done":"முடிந்தது","Open":"திற","View":"பார்","Download":"பதிவிறக்கு","Print":"அச்சிடு","Search":"தேடு",
 /* home */
 "Present":"வந்துள்ளார்","Absent":"வரவில்லை","Late":"தாமதம்","Holiday":"விடுமுறை","Leave":"விடுப்பு","Not marked yet":"இன்னும் பதிவு செய்யப்படவில்லை",
-"Own transport":"சொந்த வாகனம்","no bus route":"பேருந்து வழித்தடம் இல்லை","Homework":"வீட்டுப்பாடம்","all done":"அனைத்தும் முடிந்தது",
+"Bus not chosen yet":"பேருந்து இன்னும் தேர்வு செய்யப்படவில்லை","ask the school office":"பள்ளி அலுவலகத்தைக் கேளுங்கள்","Homework":"வீட்டுப்பாடம்","all done":"அனைத்தும் முடிந்தது",
 "Today":"இன்று","today":"இன்று","Yesterday":"நேற்று","yesterday":"நேற்று","Tomorrow":"நாளை","Period":"பாடவேளை","Time":"நேரம்","Subject":"பாடம்","Teacher":"ஆசிரியர்",
 "Library":"நூலகம்","Coming up":"வரவிருப்பவை","Circular":"சுற்றறிக்கை","Circulars":"சுற்றறிக்கைகள்","Faculty and parents":"ஆசிரியர்கள் மற்றும் பெற்றோர்",
 "Events":"நிகழ்வுகள்","Event":"நிகழ்வு","Everyone":"அனைவருக்கும்","All parents":"அனைத்துப் பெற்றோர்","Parents":"பெற்றோர்","On board":"பேருந்தில் உள்ளார்",

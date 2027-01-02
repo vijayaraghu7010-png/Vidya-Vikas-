@@ -462,9 +462,9 @@ PAGES.profile={name:"My profile",icon:"user",title:"My profile",sub:"Your detail
   let name,role,idl,det;
   if(kid&&S.parent){name=u.father;role="Parent";idl="Family account";
     det=block("My children",famOf(u.fam).map(c=>card(`<div class="row c" style="gap:12px;flex-wrap:nowrap"><div class="av">${ini(c.name)}</div><div style="min-width:0"><b>${esc(c.name)}</b><small style="display:block;color:var(--muted)">${cl(c.cls)} · roll ${c.roll} · ${c.id}</small></div></div>`)).join(""))
-      +block("Contact",card(rows([["Father",u.father],["Mother",u.mother],["Phone",u.phone],["Other phone",u.phone2],["Email",u.email||"Not added"],["Home address",u.addr||"Not added"],["School bus",u.route||"Own transport"]])));}
+      +block("Contact",card(rows([["Father",u.father],["Mother",u.mother],["Phone",u.phone],["Other phone",u.phone2],["Email",u.email||"Not added"],["Home address",u.addr||"Not added"],["School bus",u.route||"Bus not chosen yet"]])));}
   else if(kid){name=u.name;role="Student";idl=u.id;
-    det=block("School",card(rows([["Class",cl(u.cls)],["Roll number",u.roll],["Admission number",u.id],["School bus",u.route||"Own transport"]])))
+    det=block("School",card(rows([["Class",cl(u.cls)],["Roll number",u.roll],["Admission number",u.id],["School bus",u.route||"Bus not chosen yet"]])))
       +block("Parents",card(rows([["Father",u.father],["Mother",u.mother],["Phone",u.phone]])));}
   else{name=u.n;role=roleLabel();idl=u.id;staffContact(u);
     det=block("Contact",card(rows([["Phone",u.phone],["Email",u.email],["Home address",u.addr||"Not added"],["Emergency contact",u.emName?u.emName+(u.emPhone?" · "+u.emPhone:""):"Not added"]])))+block("Work",card(rows([["Employee ID",u.id],["Role",role],["Subjects",u.subs&&u.subs.join(", ")],["Class teacher of",u.ct&&cl(u.ct)],["Experience",u.exp&&u.exp+" years"],["Joined",u.joined]])))

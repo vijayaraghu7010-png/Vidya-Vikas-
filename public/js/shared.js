@@ -18,7 +18,7 @@ function studentTable(list,showClass=true){
     <td><div class="cell"><span class="av">${ini(s.name)}</span><div><b>${esc(s.name)}</b>${(s.admno||s.rte)?`<div class="sub">${esc(s.admno||"")}${s.rte?((s.admno?" · ":"")+"RTE"):""}</div>`:""}</div></div></td>
     ${showClass?`<td>${s.cls}</td>`:""}<td class="num">${s.roll}</td>
     <td>${attPill(s.att)}</td><td class="num">${term1Pct(s)}%</td>
-<td class="sub">${s.route?s.route:"Own"}</td></tr>`;});
+<td class="sub">${s.route?s.route:"—"}</td></tr>`;});
   return table(["Student",...(showClass?["Class"]:[]),"#Roll","Attendance","#Term 1","Bus"],rows,showClass?780:720);
 }
 
@@ -136,7 +136,7 @@ function profileHTML(id){
     ${table(["Term","Item","#Amount"],f.bills.map(b=>`<tr><td>${b.term}</td><td>${b.item}</td><td class="num">${inr(b.amount)}</td></tr>`),360)}
     ${table(["Receipt","Date","Term","Mode","#Amount"],PAYMENTS.filter(p=>p.sid===s.id).map(p=>`<tr><td class="mono"><a href="#" data-act="receipt" data-rc="${p.rc}">${p.rc}</a></td><td>${p.date}</td><td>${p.term}</td><td class="sub">${p.mode}</td><td class="num">${inr(p.amount)}</td></tr>`),420)}`;
   if(t==="transport"){const r=s.route&&ROUTES.find(x=>x.id===s.route);const books=ISSUES.filter(i=>i.sid===s.id&&!i.ret);body=`<div class="rows">
-    <div><span>Bus</span><b>${r?r.bus:"Own transport"}</b></div>${r?`<div><span>Stop</span><b>${r.stops[s.stop]}</b></div><div><span>Boarded today</span><b>${BOARDED[s.id]?BOARDED[s.id]:"Not boarded"}</b></div>`:""}
+    <div><span>Bus</span><b>${r?r.bus:"Bus not chosen yet"}</b></div>${r?`<div><span>Stop</span><b>${r.stops[s.stop]}</b></div><div><span>Boarded today</span><b>${BOARDED[s.id]?BOARDED[s.id]:"Not boarded"}</b></div>`:""}
     <div><span>Library books out</span><b>${books.length?books.map(i=>esc(BOOKS.find(b=>b.acc===i.acc).title)).join(", "):"None"}</b></div></div>`;}
   if(t==="health"){
     if(!can("health"))body=lockedBox("Locked record","Health and counselling notes are open only to the nurse, counsellor and principal.");

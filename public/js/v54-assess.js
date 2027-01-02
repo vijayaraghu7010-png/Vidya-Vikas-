@@ -123,10 +123,10 @@ function sheet(s,edit){
     ${sec("III","Identification and address",edit?`<div class="asx-grid">
       ${fld("idm1","Identification mark 1",get(s,"idm1").v,{ph:"e.g. A mole on the right cheek"})}${fld("idm2","Identification mark 2",get(s,"idm2").v)}
       ${fld("addr","Residential address",s.addr,{wide:true,area:true,max:300})}
-      ${fld("email","Email",s.email,{type:"email",max:120})}${row("Transport",s.hostel?"Hostel":s.route?"School bus · "+s.route:"Own transport")}</div>`
+      ${fld("email","Email",s.email,{type:"email",max:120})}${row("Transport",s.hostel?"Hostel":s.route?"School bus · "+s.route:"Bus not chosen yet")}</div>`
       :`<div class="asx-grid">
       ${R("idm1","Identification mark 1")}${R("idm2","Identification mark 2")}
-      ${row("Residential address",s.addr||"",{wide:true})}${row("Email",s.email||"")}${row("Transport",s.hostel?"Hostel":s.route?"School bus · "+s.route:"Own transport")}</div>`)}
+      ${row("Residential address",s.addr||"",{wide:true})}${row("Email",s.email||"")}${row("Transport",s.hostel?"Hostel":s.route?"School bus · "+s.route:"Bus not chosen yet")}</div>`)}
 
     ${sec("IV","Attendance · month by month",`<div class="asx-tw"><table class="asx-t asx-att"><thead><tr><th>Month</th>${att.map(x=>`<th>${x.lab}</th>`).join("")}<th class="tot">Total</th></tr></thead><tbody>
       <tr><th>Working days</th>${att.map(x=>`<td>${x.none?"":x.wd}</td>`).join("")}<td class="tot">${T.wd}</td></tr>

@@ -29,7 +29,7 @@ const SECTIONS_OF=s=>{
   return [
     ["Student",[["Name",s.name],["Admission no.",s.id],["Class",cl(s.cls)+" · roll "+s.roll],["Board",bd],["Group",s.group],["Gender",s.gender==="M"?"Boy":s.gender==="F"?"Girl":s.gender],["Date of birth",s.dob],["Blood group",s.blood],["Aadhaar",aad],["EMIS no.",s.emis],["Mother tongue",s.lang],["Religion",s.religion],["Community",s.community],["Caste",s.caste],["House",s.house],["Joined",s.joined],["RTE seat",s.rte?"Yes":""],["Identification marks",[s.idm1,s.idm2].filter(val).join("; ")]]],
     ["Parents",[["Father",s.father],["Father's qualification",s.fQual],["Father's work",s.fJob],["Mother",s.mother],["Mother's qualification",s.mQual],["Mother's work",s.mJob],["Phone",telA(s.phone)],["Second phone",s.phone2&&s.phone2!==s.phone?telA(s.phone2):""],["Email",s.email],["Address",s.addr]]],
-    ["School travel and stay",[["Bus",s.route?("Bus "+s.route+(s.stop?" · "+s.stop:"")):"Own transport"],["Hostel",s.hostel?"Yes":"No"],["Pick-up persons",(s.pickup||[]).map(p=>`${esc(p.name)} (${esc(p.rel)})${p.phone?" · "+esc(p.phone):""}`).join("<br>")]]],
+    ["School travel and stay",[["Bus",s.route?("Bus "+s.route+(s.stop?" · "+s.stop:"")):"Bus not chosen yet"],["Hostel",s.hostel?"Yes":"No"],["Pick-up persons",(s.pickup||[]).map(p=>`${esc(p.name)} (${esc(p.rel)})${p.phone?" · "+esc(p.phone):""}`).join("<br>")]]],
     ["Earlier school",[["School",s.prevSchool],["Marks",s.prevMax?`${s.prevMarks} / ${s.prevMax}`:""]]],
     ["Documents",need.map(([k,l])=>[l,doc[k]?"✓ Received":"Missing"])]
   ];};

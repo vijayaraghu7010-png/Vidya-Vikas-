@@ -23,7 +23,7 @@ PAGES.phome={name:"Home",icon:"home",mod:"core",title:"Good morning, Parent",sub
     return `${kidsBar()}
       <div class="ptiles">
         <button class="ptile t-green" data-go="patt"><span class="tag">Attendance</span><b style="color:var(--${a[2]})">${a[0]}</b><span>${a[1]}</span></button>
-        <button class="ptile t-blue" data-go="${r?"pbus":"phome"}"><span class="tag">School bus</span><b>${r?(BOARDED[st.id]?"On board":"Not boarded"):"Own transport"}</b><span>${r?(BOARDED[st.id]?"boarded at "+BOARDED[st.id]+" · drop 15:20":r.id+" · "+r.status):"no bus route"}</span></button>
+        <button class="ptile t-blue" data-go="${r?"pbus":"phome"}"><span class="tag">School bus</span><b>${r?(BOARDED[st.id]?"On board":"Not boarded"):"Bus not chosen yet"}</b><span>${r?(BOARDED[st.id]?"boarded at "+BOARDED[st.id]+" · drop 15:20":r.id+" · "+r.status):"ask the school office"}</span></button>
         <button class="ptile t-orange" data-go="phw"><span class="tag">Homework</span><b>${hw.length} due</b><span>${hw[0]?hw[0].sub+" · "+hw[0].due:"all done"}</span></button>
       </div>
       <div class="grid split">
@@ -111,7 +111,7 @@ ACT.cert80c=()=>openModal(()=>{const k=kids();const tu=k.map(c=>[c,sum(PAYMENTS.
 PAGES.pbus={name:"School bus",icon:"bus",mod:"safety",title:"School bus · live",sub:"See the bus on the map. You get a message when your child gets on and off.",
   view(){
     const st=kid();
-    if(!st.route)return kidsBar()+note("Own transport",esc(st.first)+" is not on a school bus route. To add one, ask the transport in-charge.","blue");
+    if(!st.route)return kidsBar()+note("Bus not chosen yet","A school bus route has not been chosen for "+esc(st.first)+" yet. Please ask the school office.","blue");
     const r=ROUTES.find(x=>x.id===st.route);
     return `${kidsBar()}<div class="grid split">${block(r.id+" · "+(r.eta?"Live":"At school"),busMap(r),r.bus)}
       ${card(`<b style="font-family:var(--display);font-size:20px">${BOARDED[st.id]?"Reached school":isAbsentToday(st)?"Absent today":"Not boarded"}</b>

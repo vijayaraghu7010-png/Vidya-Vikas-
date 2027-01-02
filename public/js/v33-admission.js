@@ -173,7 +173,7 @@ function stuFields(s,{isNew}){
     <div class="field full ad-sec-h"><b>Hostel</b></div>
     <label class="field full ac-hostel"><input type="checkbox" name="hostel"${s.hostel?" checked":""}> <span><b>Hostel student</b> <small>Stays in the school hostel. The warden gives the room. Hostel students don't use the school bus.</small></span></label>
     <div class="field full ad-sec-h"><b>School bus</b></div>
-    <div class="field full"><label for="ac-route">Route</label><select id="ac-route" name="route">${opts([["","Own transport"],...ROUTES.map(r=>[r.id,r.id+" · "+String(r.bus.split("·")[1]||r.bus).trim()])],s.route||"")}</select></div>
+    <div class="field full"><label for="ac-route">Route</label><select id="ac-route" name="route" required>${opts([["",ROUTES.length?"— Choose a bus route —":"No bus routes yet · ask the transport in-charge"],...ROUTES.map(r=>[r.id,r.id+" · "+String(r.bus.split("·")[1]||r.bus).trim()])],s.route||"")}</select></div>
     <input type="hidden" name="stop" value="${s.route?(+s.stop||0)+1:""}">`;
 }
 function docInputs(c){return `<div class="field full ad-sec-h"><b>Documents</b> <span class="sub">${SENIOR(c)?"Class 11 and 12: Aadhaar, birth certificate and 10th mark sheet":"Aadhaar and birth certificate"} · photo or PDF, up to 5 MB each</span></div>
@@ -201,6 +201,9 @@ function checkStu(d){
   if(!/^\+?[\d\s-]{10,15}$/.test(String(d.phone||"").trim()))return "Enter the parent's phone number (10 digits)";
   if(d.phone2&&!/^\+?[\d\s-]{10,15}$/.test(String(d.phone2).trim()))return "The other phone number doesn't look right";
   if(d.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email).trim()))return "The email address doesn't look right";
+  /* 2 Jan 2027 (user's request): no "own transport" — every student takes a school bus; only hostel students don't */
+  if(!d.hostel&&!d.route)return ROUTES.length?"Choose the student's school bus route":"There are no bus routes yet. Ask the transport in-charge to add the routes first";
+  if(!d.hostel&&d.route&&!ROUTES.some(r=>r.id===d.route))return "Choose the student's school bus route";
   if(d.aadhaar&&!/^\d{12}$/.test(String(d.aadhaar).replace(/\s/g,"")))return "An Aadhaar number has 12 digits";
   if(d.prevMarks!==""&&d.prevMarks!=null&&!(+d.prevMarks>=0&&+d.prevMarks<=(+d.prevMax||500)))return "The previous marks can't be more than the total ("+(+d.prevMax||500)+")";
   const dc=typeof effCls==="function"?effCls(d.cls):d.cls;

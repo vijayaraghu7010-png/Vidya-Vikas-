@@ -272,7 +272,7 @@ function stuRecord(s){
   const sum=yearSummary(s);
   const info=[["Admission no.",s.id],["Class",cl(s.cls)+" · roll "+s.roll],["Board",bName(s.cls)],["Group",typeof groupOf==="function"?groupOf(s):""],["Gender",s.gender==="F"?"Girl":"Boy"],["Date of birth",s.dob],["Blood group",s.blood],
     ["Father",s.father],["Mother",s.mother],["Phone",s.phone],["Other phone",s.phone2],["Email",s.email],["Address",s.addr],["EMIS no.",s.emis],["Community",s.community],["Religion",s.religion],["Mother tongue",s.lang],
-    ["Aadhaar",s.aadhaar?String(s.aadhaar).replace(/\d(?=\d{4})/g,"X"):""],["House",s.house],["School bus",s.route||"Own transport"],["Hostel",s.hostel?"Yes":""],["Joined",s.joined],["Old admission no.",s.oldAdm]];
+    ["Aadhaar",s.aadhaar?String(s.aadhaar).replace(/\d(?=\d{4})/g,"X"):""],["House",s.house],["School bus",s.route||"Bus not chosen yet"],["Hostel",s.hostel?"Yes":""],["Joined",s.joined],["Old admission no.",s.oldAdm]];
   return {title:s.name,sub:s.id+" · "+cl(s.cls),
     html:`${block("Student details",kv(info))}
       ${block("Marks",ex.length?table(["Exam",...subs],ex.map(e=>`<tr><td><b>${esc(e.name||e.id)}</b><div class="sub">out of ${e.max||100}</div></td>${subs.map(sb=>{const v=MARKS[s.id][e.id][sb];return `<td class="num">${v==null||v===""?"—":esc(v)}</td>`;}).join("")}</tr>`),Math.max(480,subs.length*90+160)):`<p class="sub">No marks yet this year.</p>`)}
