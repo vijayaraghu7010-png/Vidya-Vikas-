@@ -264,20 +264,28 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       /* 2 Jan 2027, once (user's request): staff member EMP-281 (Anand Pillaij) removed completely: the staff record,
          subject allotments, leave balance, timetable cells, login, sessions, photo and login name. Sent emails stay (they
          also record other staff's changes). Everything removed is copied first to vv:staff-backup-EMP-281. */
-      if(!D.metaGet("rmEmp281")&&await kv.one(["SET",P+"once:rm-emp-281",new Date().toISOString(),"NX"])==="OK"){
-        const id="EMP-281";await D.flush();const bak={},ch=[];const keep=n=>{if(!(n in bak))bak[n]=JSON.stringify(MEM[n]);if(!ch.includes(n))ch.push(n);};
+      /* removes one staff member completely (used for EMP-281 and 27087); everything removed is backed up first */
+      async function removeStaff(id,metaKey,onceKey){
+        if(D.metaGet(metaKey)||await kv.one(["SET",P+onceKey,new Date().toISOString(),"NX"])!=="OK")return;
+        await D.flush();const wasDir=(MEM.OFFICE||[]).some(o=>o&&o.id===id&&o.okey==="director");const bak={},ch=[];const keep=n=>{if(!(n in bak))bak[n]=JSON.stringify(MEM[n]);if(!ch.includes(n))ch.push(n);};
         ["TEACHERS","OFFICE","WORKERS"].forEach(n=>{const L=MEM[n];if(Array.isArray(L)&&L.some(x=>x&&x.id===id)){keep(n);MEM[n]=L.filter(x=>!(x&&x.id===id));}});
         ["SUBS","ASSIGN"].forEach(n=>{const o=MEM[n];if(o&&typeof o==="object"&&!Array.isArray(o))for(const k of Object.keys(o))if(o[k]===id){keep(n);delete o[k];}});
         ["LEAVE_BAL","SATT_MONTH","PAYPLAN"].forEach(n=>{const o=MEM[n];if(o&&typeof o==="object"&&!Array.isArray(o)&&id in o){keep(n);delete o[id];}});
         if(MEM.GRID)Object.values(MEM.GRID).forEach(days=>Object.values(days||{}).forEach(ps=>Object.values(ps||{}).forEach(c=>{if(c&&c.t===id){keep("GRID");c.t=null;}})));
-        if(Object.keys(bak).length)await kv.pipe([["HSET",P+"staff-backup-EMP-281",...Object.entries(bak).flat()]]);
+        if(Object.keys(bak).length)await kv.pipe([["HSET",P+"staff-backup-"+id,...Object.entries(bak).flat()]]);
         if(ch.length)await save(ch);
-        await kv.pipe([["HDEL",P+"pw",id],["HDEL",P+"avatars",id],["INCR",P+"pwrev"]]);D.PW.delete(id);
-        await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){return cur;}if(!o[id])return cur;delete o[id];return JSON.stringify(o);});
-        const tk=(await D.sessAll()).filter(r=>r.uid===id).map(r=>r.token);if(tk.length)await D.sessDel(tk);
-        await D.metaUpdate("rmEmp281",()=>new Date().toISOString()+" · "+(ch.join(", ")||"not found"));
-        log.log("Staff EMP-281 removed: "+(ch.join(", ")||"not found"));
+        /* the director signs in under the key "director": a new director must not inherit this password or photo */
+        const keys=wasDir?[id,"director"]:[id];
+        await kv.pipe([["HDEL",P+"pw",...keys],["HDEL",P+"avatars",...keys],["INCR",P+"pwrev"]]);keys.forEach(k=>D.PW.delete(k));
+        await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){return cur;}let hit=false;keys.forEach(k=>{if(o[k]){delete o[k];hit=true;}});return hit?JSON.stringify(o):cur;});
+        const tk=(await D.sessAll()).filter(r=>r.uid===id||(wasDir&&r.role==="director")).map(r=>r.token);if(tk.length)await D.sessDel(tk);
+        await D.metaUpdate(metaKey,()=>new Date().toISOString()+" · "+(ch.join(", ")||"not found"));
+        log.log("Staff "+id+" removed: "+(ch.join(", ")||"not found"));
       }
+      await removeStaff("EMP-281","rmEmp281","once:rm-emp-281");
+      /* 2 Jan 2027, once (user's request): 27087 VR removed from the staff list (was the director; the school then has no
+         director until the admin gives the role to someone). Also taken out of staff-import-2027-01-02.json. */
+      await removeStaff("27087","rm27087","once:rm-27087");
       /* 2 Jan 2027, once (user's request): no classes, the syllabus stays (server/demo-clean.js cleanClasses) */
       if(DEMO_OFF&&!D.metaGet("classesCleared")&&await kv.one(["SET",P+"once:class-clean",new Date().toISOString(),"NX"])==="OK"){
         await D.flush();
