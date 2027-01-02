@@ -126,26 +126,13 @@ ACT.offerWait=d=>{const s=SEATS[d.i];s.wait--;s.filled++;FUNNEL[3][1]++;audit("O
 /* ---------------- students ---------------- */
 PAGES.students={name:"Students",icon:"students",mod:"admissions",title:"Student records",sub:"One profile for every child, used by every office. Open a row for the full record.",
   view(){
-    const t=tab("sttab","dir");
-    if(t==="promo")return `${subtabs("sttab",[["dir","Directory"],["promo","Promotion"]])}${promotionView()}`;
     const q=(tab("sq","")||"").toLowerCase(),c=tab("scls","all");
     const list=STUDENTS.filter(s=>(c==="all"||s.cls===c)&&(!q||s.name.toLowerCase().includes(q)||s.id.toLowerCase().includes(q)||s.father.toLowerCase().includes(q)));
-    return `${subtabs("sttab",[["dir","Directory"],["promo","Promotion"]])}
-      <div class="row"><div class="field" style="flex:1 1 260px"><label for="sq">Search by name, admission number or parent</label><input id="sq" type="search" data-set="sq" value="${esc(tab("sq",""))}" placeholder="e.g. Meera or ST24015"></div>
+    return `<div class="row"><div class="field" style="flex:1 1 260px"><label for="sq">Search by name, admission number or parent</label><input id="sq" type="search" data-set="sq" value="${esc(tab("sq",""))}" placeholder="e.g. Meera or ST24015"></div>
       ${selectUI("scls","Class",[["all","All classes"],...CLASSES.map(x=>[x,cl(x)])],"all")}</div>
       <p class="sub">${list.length} of ${STUDENTS.length} students · ${STUDENTS.filter(s=>s.rte).length} on RTE seats · ${new Set(STUDENTS.map(s=>s.fam)).size} families</p>
       ${studentTable(list,true)}`;
   }};
-function promotionView(){
-  const c=tab("pcls","5-B"),list=STUDENTS.filter(s=>s.cls===c);
-  const held=S.ui.held||(S.ui.held={});
-  return `<div class="row">${classPicker("pcls","5-B")}<button class="btn primary" data-act="promote" data-cls="${c}">Promote ${cl(c)}</button></div>
-    ${note("Year-end promotion","Move a whole class up in one step at year end. Tick students who are held back; they stay in the same class. In this demo the promotion is shown but not applied, because the year has not ended.","blue")}
-    ${table(["Student","#Term 1","Attendance","Result","Held back"],list.map(s=>`<tr><td><b>${esc(s.name)}</b> <span class="sub">${s.id}</span></td><td class="num">${term1Pct(s)}%</td><td>${attPill(s.att)}</td><td>${term1Pct(s)<33||s.att<75?pill("Review","warn"):pill("Promote","ok")}</td>
-      <td><input type="checkbox" aria-label="Hold back ${esc(s.name)}" data-chg="hold" data-id="${s.id}"${held[s.id]?" checked":""}></td></tr>`),620)}`;
-}
-ACT.hold=(d,el)=>{S.ui.held[d.id]=el.checked;};
-ACT.promote=d=>{const n=STUDENTS.filter(s=>s.cls===d.cls).length,h=Object.entries(S.ui.held||{}).filter(([id,v])=>v&&sById(id).cls===d.cls).length;audit("Previewed promotion of "+d.cls);toast(`${n-h} students would move up and ${h} held back. Promotion runs at year end.`);};
 
 /* ---------------- certificates ---------------- */
 PAGES.certificates={name:"Certificates",icon:"doc",mod:"admissions",title:"Certificates",sub:"Bonafide, conduct and transfer certificates with a running number and QR code.",

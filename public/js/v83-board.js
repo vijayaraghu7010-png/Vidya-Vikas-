@@ -3,9 +3,7 @@
    Exam work → "Board exam results": upload the result sheet (Excel or PDF). Each row is matched to a student by
    admission number, register number or name; the exam work checks the list, saves it, then sends the results.
    Sending shows the result in the student's and parent's login (Results) and emails the family when the school
-   has an email address (from the sheet's Email column or the student record).
-   The saved results go straight into Student promotion: Pass in Class 10 → moves up to Class 11 (group chosen
-   automatically, can be changed), Pass in Class 12 → completes school, Not passed → stays. */
+   has an email address (from the sheet's Email column or the student record). */
 (function(){
 const EW=()=>S.role==="teacher"&&!!(((S.user||{}).duties)||{}).ew;
 const CAN=()=>EW()||roleKey()==="exam"||roleKey()==="principal"||roleKey()==="admin";
@@ -51,7 +49,7 @@ function readGrid(grid,g,b,max){
 
 /* ---------- the page ---------- */
 PAGES.ecboard={name:"Board exam results",icon:"doc",mod:"exams",title:"Board exam results",
-  sub:"Upload the Class 10 and 12 public exam results (CBSE or State Board), check them, then send them to students and parents. Student promotion uses them by itself.",
+  sub:"Upload the Class 10 and 12 public exam results (CBSE or State Board), check them, then send them to students and parents.",
   view(){
     const g=S.ui.bdG==="12"?"12":"10",b=S.ui.bdB==="CBSE"?"CBSE":"Matric",max=+(S.ui.bdM||BMAX[g]),list=pool(g,b),B=PB();
     const q=String(S.ui.bdQ||"").toLowerCase().trim();
@@ -68,13 +66,12 @@ PAGES.ecboard={name:"Board exam results",icon:"doc",mod:"exams",title:"Board exa
       return `<tr><td><b>${esc(s.name)}</b><div class="sub mono">${s.id} · ${s.cls}${r.reg?" · Reg "+esc(r.reg):""}</div></td>
         <td class="num">${r.total!=null?r.total+" / "+(r.max||max):"—"}</td>
         <td>${r.res?pill(r.res==="Pass"?"Pass":"Not passed",r.res==="Pass"?"ok":"bad"):pill("Not in","mute")}</td>
-        <td>${r.sent?`<span class="sub">Sent ${esc(r.sent)}</span>`:r.res?`<span class="sub">Not sent yet</span>`:""}</td>
-        <td class="sub">${r.res?(g==="10"?(r.res==="Pass"?"Moves up to Class 11":"Stays in Class 10"):(r.res==="Pass"?"Completes school":"Stays in Class 12")):""}</td></tr>`;});
+        <td>${r.sent?`<span class="sub">Sent ${esc(r.sent)}</span>`:r.res?`<span class="sub">Not sent yet</span>`:""}</td></tr>`;});
     const unsent=done.filter(s=>!B[s.id].sent).length;
     const send=CAN()&&done.length?`<div class="pr-go"><div><b>${unsent?`Send ${unsent} result${unsent>1?"s":""} to families`:"Every result is sent"}</b><span>Shows in the student and parent login (Results) and emails the family when the school has their email.</span></div>
       <button type="button" class="btn primary" data-act="bdSend"${unsent?"":" disabled"}>Send results</button></div>`:"";
     return pick+stats+up+send+`<div class="pr-search"><input type="search" data-set="bdQ" value="${esc(S.ui.bdQ||"")}" placeholder="Search a student by name or admission no." aria-label="Search students"></div>`+
-      (list.length?table(["Student","#Total","Result","Sent","Promotion"],rows,720):note("No students",`There are no ${BD(b)} Class ${g} students.`,"blue"));
+      (list.length?table(["Student","#Total","Result","Sent"],rows,620):note("No students",`There are no ${BD(b)} Class ${g} students.`,"blue"));
   }};
 ACT.bdSet=d=>{S.ui[d.k]=d.v;if(d.k==="bdG")delete S.ui.bdM;render(true);};
 ACT.bdFile=async(d,el)=>{const f=el.files&&el.files[0];el.value="";if(!f)return;if(!CAN())return;
@@ -100,7 +97,7 @@ ACT.bdSave=()=>{if(!CAN()||!U.rows)return;const B=PB(),by=(S.user||{}).id||"";le
       sent:old.sent&&old.res===x.res&&old.total===x.total?old.sent:undefined};
     Object.keys(B[x.st.id]).forEach(k=>B[x.st.id][k]===undefined&&delete B[x.st.id][k]);n++;});
   closeModal();audit(`Uploaded ${n} ${BD(U.b)} Class ${U.g} board results (${U.name})`,"Staff only");U.rows=null;
-  toast(n+" results saved · Student promotion is updated. Press Send results to tell the families.");save();render(true);};
+  toast(n+" results saved · Press Send results to tell the families.");save();render(true);};
 ACT.bdSend=()=>{if(!CAN())return;const g=S.ui.bdG==="12"?"12":"10",b=S.ui.bdB==="CBSE"?"CBSE":"Matric",B=PB();
   const l=pool(g,b).filter(s=>B[s.id]&&B[s.id].res&&!B[s.id].sent);if(!l.length)return;
   const at=typeof isoShort==="function"?isoShort(todayISO):String(todayISO);
@@ -114,7 +111,7 @@ function card4(s){const r=s&&(PROMO.board||{})[s.id];if(!r||!r.sent||!r.res)retu
   return `<section class="bd-card ${r.res==="Pass"?"ok":"bad"}"><div class="bd-head"><div><span class="sub">Class ${g} board exam · ${BD(boardOfS(s))}${r.reg?" · Reg. no. "+esc(r.reg):""}</span>
     <b>${r.res==="Pass"?"Passed":"Not passed"}</b></div><div class="bd-tot"><b>${r.total!=null?r.total:"—"}</b><span>out of ${r.max||BMAX[g]}</span></div></div>
     ${subs.length?`<div class="bd-subs">${subs.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>`:""}
-    <p class="sub">${r.res==="Pass"?(g==="10"?"Moves up to Class 11 at the year-end promotion.":"Completes school. Congratulations!"):"Please meet the class in-charge about the next steps."}</p></section>`;}
+    <p class="sub">${r.res==="Pass"?(g==="10"?"Moves up to Class 11.":"Completes school. Congratulations!"):"Please meet the class in-charge about the next steps."}</p></section>`;}
 ["presult","sresult"].forEach(id=>{const P0=PAGES[id];if(!P0)return;const v=P0.view;P0.view=function(){const h=v.apply(this,arguments);
   const s=id==="sresult"?STUDENTS.find(x=>x.id===(S.user||{}).id)||S.user:(typeof kid==="function"?kid():null);const c=card4(s);
   if(!c)return h;const kb=id==="presult"&&typeof kidsBar==="function"?kidsBar():"";return kb&&h.startsWith(kb)?kb+c+h.slice(kb.length):c+h;};});

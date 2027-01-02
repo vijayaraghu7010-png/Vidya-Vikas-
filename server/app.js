@@ -756,13 +756,6 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       for(let attempt=0;;attempt++){
         const touched=[],rejected={};
         const tokens=roleTokens(sess,MEM);
-        /* v82: the admin runs the year-end promotion too: in the save that records a new promotion, the lists the
-           promotion moves are checked as the principal's would be */
-        const PROMO_SET=new Set(["STUDENTS","ALUMNI","MARKS","PROMO","EXAMS","LOCK","PUBLISHED","REMARKS","TODAY_REG","TODAY_REG_AN"]);
-        let promoRun=false;
-        if(tokens.has("admin")&&Array.isArray(changes.PROMO))try{const a=sapply(JSON.parse(JSON.stringify(MEM.PROMO||{})),changes.PROMO);
-          promoRun=a&&Array.isArray(a.done)&&a.done.length===((MEM.PROMO&&MEM.PROMO.done)||[]).length+1;}catch(e){}
-        const promoTokens=promoRun?new Set([...tokens].filter(t=>t!=="admin").concat(["principal","staff"])):null;
         const before={},next={};
         /* question papers first, approvals last (they look at purchases made in the same save) */
         /* v90: staff before the subject allotment and timetable (a teacher added in the same save is checked first) */
@@ -773,11 +766,10 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
           if(!Array.isArray(ops)||!ops.length)continue;
           const cur=JSON.parse(JSON.stringify(MEM[name]));
           const nv=sapply(JSON.parse(JSON.stringify(cur)),ops);
-          const why=guard(name,{sess,tokens:promoRun&&PROMO_SET.has(name)?promoTokens:tokens,ops,before:cur,after:nv,MEM,next});
+          const why=guard(name,{sess,tokens,ops,before:cur,after:nv,MEM,next});
           if(why){rejected[name]=why;continue;}
           before[name]=cur;next[name]=nv;
         }
-        if(promoRun&&Object.keys(rejected).some(n=>PROMO_SET.has(n))){json(res,409,{error:"The promotion could not be saved: "+Object.values(rejected)[0]});return;}
         const names=Object.keys(next);
         let extra=[];
         if(names.length){
@@ -799,7 +791,6 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
           const pushAfter={};all.forEach(n=>{if(push.WATCH.has(n))pushAfter[n]=MEM[n];});
           if(Object.keys(pushAfter).length)push.afterSave(sess,pushBefore,JSON.parse(JSON.stringify(pushAfter)));
           if(all.includes("EMAILS")&&mailReady())bg(Promise.resolve().then(flushOutbox));
-          if(promoRun)hist(sess,"change","Promotion","The admin ran the year-end promotion",null,ip);
           /* history line: what this person said they did (audit lines), and what changed */
           const said=[];(changes.AUDIT||[]).forEach(o=>{if(o.o==="arradd")[...(o.front||[]),...(o.back||[])].forEach(x=>{if(x&&x.action&&!/^(Logged in|Logged out|Signed in|Signed out)\b/i.test(x.action))said.push(String(x.action));});});
           const real=names.filter(n=>!QUIET.has(n));

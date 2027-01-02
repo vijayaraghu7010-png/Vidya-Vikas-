@@ -299,7 +299,6 @@ function facultyRows(){const away=typeof STAFF_TODAY!=="undefined"?STAFF_TODAY:{
     const mp=marksProgress(t.id);if(mp.need)tasks.push({t:"Marks entry "+mp.got+"/"+mp.need,s:mp.got>=mp.need?"done":mp.got?"doing":"todo"});
     const qp=Object.values(QPAPERS||{}).filter(q=>q.by===t.id);qp.forEach(q=>tasks.push({t:"Question paper "+q.key.replace("|"," "),s:q.status==="forwarded"?(q.hr&&q.hr.printed?"done":"doing"):"todo"}));
     Object.entries(QP||{}).forEach(([k,P])=>{if(ASSIGN[k]===t.id&&!(QPAPERS||{})[k])tasks.push({t:"Question paper "+k.replace("|"," ")+" (draft)",s:"todo"});});
-    const inc=t.ct?STUDENTS.filter(s=>s.cls===t.ct&&s.inc).length:0;if(inc)tasks.push({t:inc+" promoted students to accept",s:"todo"});
     (OTHER_WORKS||[]).filter(w=>w.to===t.id).forEach(w=>tasks.push({t:"Other work: "+(w.title||""),s:["done","approved","closed"].includes(w.status)?"done":w.status==="submitted"?"doing":"todo"}));
     const syl=sylProgress(t.id),st=away[t.id];
     const c={done:tasks.filter(x=>x.s==="done").length,doing:tasks.filter(x=>x.s==="doing").length,todo:tasks.filter(x=>x.s==="todo").length};
@@ -312,8 +311,7 @@ function deptData(){
   const F=facultyRows(),fac={done:0,doing:0,todo:0};F.forEach(r=>{fac.done+=r.c.done;fac.doing+=r.c.doing;fac.todo+=r.c.todo;});
   const stages=APP_STAGES||[];
   const rec=[...(APPLICATIONS||[]).map(a=>({t:"Application "+a.child+" · "+(stages[a.stage]||""),s:a.stage>=stages.length-1?"done":a.stage>0?"doing":"todo"})),
-    ...(ENQUIRIES||[]).map(e=>({t:"Enquiry "+e.child+" · "+e.status,s:/admit|closed|lost|joined/i.test(e.status)?"done":/new/i.test(e.status)?"todo":"doing"})),
-    ...STUDENTS.filter(s=>s.inc).length?[{t:STUDENTS.filter(s=>s.inc).length+" promoted students waiting for class in-charges",s:"doing"}]:[]];
+    ...(ENQUIRIES||[]).map(e=>({t:"Enquiry "+e.child+" · "+e.status,s:/admit|closed|lost|joined/i.test(e.status)?"done":/new/i.test(e.status)?"todo":"doing"}))];
   const hr=[...DATAREQ.map(r=>({t:"Data request: "+r.title,s:["submitted","closed"].includes(r.status)?"done":r.status==="working"?"doing":"todo"})),
     ...Object.values(QPAPERS||{}).filter(q=>q.status==="forwarded").map(q=>({t:"Question paper "+q.key.replace("|"," "),s:q.hr&&q.hr.printed?"done":q.hr&&q.hr.recv?"doing":"todo"}))];
   const sum=l=>({done:l.filter(x=>x.s==="done").length,doing:l.filter(x=>x.s==="doing").length,todo:l.filter(x=>x.s==="todo").length});
@@ -454,7 +452,7 @@ if(typeof badge==="function"){const ob=badge;badge=function(id){if(id==="hreq"&&
 
 /* v60b (17 Dec): screens the user removed from the principal portal. Other logins keep them. */
 (function(){
-const OFF=["acsec","promo","tassess","library","glog","gate","settings","messages","reports"];
+const OFF=["acsec","tassess","library","glog","gate","settings","messages","reports"];
 if(MENUS.principal)MENUS.principal=MENUS.principal.map(([g,ids])=>[g,ids.filter(id=>!OFF.includes(id))]).filter(([,ids])=>ids.length);
 /* an old link or the search box leads to the home page instead */
 OFF.forEach(id=>{const P=PAGES[id];if(!P)return;const v=P.view;P.view=function(){if(S.role==="principal"&&!(id==="tassess"&&S.user&&S.user.ct)){/* a principal who holds a class keeps its assessment record */S.page="dash";return PAGES.dash.view.apply(PAGES.dash,arguments);}return v.apply(this,arguments);};});

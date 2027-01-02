@@ -1,5 +1,4 @@
 /* v59 · Portal changes (16 Dec 2026)
-   1 Promotion: each promoted student waits for the new class in-charge, who reads a short summary of last year and accepts them.
    2 The Admission cell is now "Reception". Reception also sees which teachers are free or busy, and what they are doing.
    3 Admin → Class management: classes and sections, class in-charges (automatic or by hand), class settings and staff roles
      (including the Admission desk duty, given like a class in-charge).
@@ -20,81 +19,6 @@ const byNum=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
 const isCT=()=>["teacher","principal"].includes(S.role)&&!!(S.user&&S.user.ct);
 const addAfter=(list,after,id)=>{if(!list||list.includes(id))return;const i=list.indexOf(after);list.splice(i<0?list.length:i+1,0,id);};
 const short=(k,v)=>{if(typeof SHORT_NAMES!=="undefined")SHORT_NAMES[k]=v;};
-
-/* ======================================================================
-   1 · Promotion: summary to the new class in-charge, who accepts
-   ====================================================================== */
-function yearSummary(s){
-  const subs={};let exams=0;
-  (EXAMS||[]).forEach(e=>{const m=(MARKS[s.id]||{})[e.id];if(!m)return;let any=false;
-    Object.entries(m).forEach(([sb,v])=>{if(v==null||v===""||isNaN(+v))return;any=true;(subs[sb]=subs[sb]||[]).push(+v*100/(e.max||100));});if(any)exams++;});
-  const avg={};Object.entries(subs).forEach(([k,l])=>{avg[k]=Math.round(l.reduce((a,b)=>a+b,0)/l.length);});
-  const all=Object.values(avg),A=(typeof ASSESS!=="undefined"&&ASSESS[s.id])||{};
-  const fb=(typeof FEEDBACK!=="undefined"?FEEDBACK:[]).filter(f=>f.sid===s.id).sort((a,b)=>String(b.date||b.at||"").localeCompare(String(a.date||a.at||"")));
-  const R={excellent:0,good:0,improve:0,concern:0};fb.forEach(f=>{if(R[f.rating]!=null)R[f.rating]++;});
-  return {att:s.att!=null?s.att:null,pct:all.length?Math.round(all.reduce((a,b)=>a+b,0)/all.length):null,subs:avg,exams,
-    remark:String(A.remark||"").slice(0,400),talents:String(A.talents||"").slice(0,200),sports:String(A.sports||"").slice(0,200),clubs:String(A.clubs||"").slice(0,200),
-    health:[A.vision&&"Vision: "+A.vision,A.hearing&&"Hearing: "+A.hearing,A.dental&&"Dental: "+A.dental,A.healthNote].filter(Boolean).join(" · ").slice(0,300),
-    hw:[A.height&&A.height+" cm",A.weight&&A.weight+" kg"].filter(Boolean).join(" · "),
-    fb:fb.length,fbR:R,fbLast:fb[0]?{d:fb[0].date||"",r:fb[0].rating||"",t:String(fb[0].text||"").slice(0,240),tags:(fb[0].tags||[]).slice(0,4)}:null,
-    ach:(typeof ACHIEVE!=="undefined"?ACHIEVE:[]).filter(a=>a.sid===s.id).length};
-}
-window.vvYearSummary=yearSummary;
-if(typeof FORM!=="undefined"&&FORM.prDo){const old=FORM.prDo;FORM.prDo=function(d){
-  if(RK()!=="principal")return old.apply(this,arguments);
-  const yr=PROMO.year||"",was=new Map(STUDENTS.map(s=>[s.id,{cls:s.cls,sum:yearSummary(s)}]));
-  const r=old.apply(this,arguments);
-  const at=isoToday();let n=0;
-  STUDENTS.forEach(s=>{const b=was.get(s.id);if(!b||b.cls===s.cls)return;
-    s.inc={from:b.cls,y:yr,at,sum:b.sum,ct:(TEACHERS.find(t=>t.ct===s.cls)||{}).id||null};n++;});
-  if(n){toast(n+" promoted students are waiting for their new class in-charges to accept them");save();}
-  return r;};}
-
-const RLAB={excellent:"Excellent",good:"Good",improve:"Needs support",concern:"Concern"};
-function sumHTML(sm){
-  if(!sm)return `<p class="sub">No summary was sent.</p>`;
-  const subs=Object.entries(sm.subs||{}).sort((a,b)=>a[0].localeCompare(b[0]));
-  const tone=v=>v>=75?"inc-hi":v>=50?"":v>=35?"inc-mid":"inc-lo";
-  return `<div class="inc-k">
-      <div><span>Attendance</span><b>${sm.att!=null?sm.att+"%":"—"}</b></div>
-      <div><span>Year average</span><b>${sm.pct!=null?sm.pct+"%":"—"}</b><small>${sm.exams||0} exam${sm.exams===1?"":"s"}</small></div>
-      <div><span>Teacher feedback</span><b>${sm.fb||0}</b><small>${sm.fb?Object.entries(sm.fbR||{}).filter(([,n])=>n).map(([k,n])=>n+" "+RLAB[k].toLowerCase()).join(", "):"none written"}</small></div>
-      <div><span>Sports wins</span><b>${sm.ach||0}</b></div></div>
-    ${subs.length?`<div class="inc-subs">${subs.map(([k,v])=>`<span class="${tone(v)}">${esc(k)} <b>${v}%</b></span>`).join("")}</div>`:`<p class="sub">No marks last year.</p>`}
-    <dl class="inc-dl">${[["Class teacher's remark",sm.remark],["Talents",sm.talents],["Sports",sm.sports],["Clubs",sm.clubs],["Health",sm.health],["Height and weight",sm.hw],
-      ["Latest feedback",sm.fbLast?(RLAB[sm.fbLast.r]||"")+(sm.fbLast.tags&&sm.fbLast.tags.length?" · "+sm.fbLast.tags.join(", "):"")+(sm.fbLast.t?" · "+sm.fbLast.t:"")+(sm.fbLast.d?" ("+nice(sm.fbLast.d)+")":""):""]]
-      .filter(([,v])=>v).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")||`<div><dt>Record</dt><dd>Nothing else was written last year.</dd></div>`}</dl>`;
-}
-function incPanel(list){
-  const c=me().ct;
-  return `<section class="inc-panel" aria-labelledby="inc-h">
-    <header class="inc-head"><div><h3 id="inc-h">New students waiting for you · ${list.length}</h3>
-      <p>They were promoted to ${esc(cl(c))}. Read each one's summary from last year, then accept them. Once you accept, they are on your class list and you manage their record.</p></div>
-      ${list.length>1?`<button class="btn primary" data-act="incAll">Accept all ${list.length}</button>`:""}</header>
-    <div class="inc-list">${list.map(s=>{const x=s.inc||{};return `<article class="inc-card">
-      <div class="inc-top"><div class="cell"><span class="av">${ini(s.name)}</span><div><b>${esc(s.name)}</b><div class="sub mono">${s.id} · roll ${s.roll}${s.group&&typeof groupOf==="function"&&groupOf(s)?" · "+esc(groupOf(s)):""}</div></div></div>
-        <span class="pill info">From ${esc(cl(x.from||"?"))}${x.y?" · "+esc(x.y):""}</span></div>
-      ${sumHTML(x.sum)}
-      <div class="inc-acts"><button class="btn primary" data-act="incAcc" data-id="${s.id}">Accept into ${esc(cl(c))}</button></div></article>`;}).join("")}</div></section>`;
-}
-const accept=s=>{const x=s.inc||{};s.acc={by:me().id,at:isoToday(),from:x.from||"",y:x.y||"",sum:x.sum||null};delete s.inc;};
-if(typeof ACT!=="undefined"){
-  ACT.incAcc=d=>{if(!isCT())return;const s=sById(d.id);if(!s||!s.inc||s.cls!==me().ct)return;accept(s);audit("Accepted promoted student "+s.name+" into "+s.cls,"Staff only");toast(s.name+" is now in your class");save();};
-  ACT.incAll=()=>{if(!isCT())return;const l=STUDENTS.filter(s=>s.cls===me().ct&&s.inc);l.forEach(accept);audit("Accepted "+l.length+" promoted students into "+me().ct,"Staff only");toast(l.length+" students accepted into your class");save();};
-}
-if(PAGES.tclass){const ov=PAGES.tclass.view;PAGES.tclass.view=function(){const h=ov.apply(this,arguments);
-  if(!isCT()||(S.ui.tctab&&S.ui.tctab!=="list"))return h;
-  const w=STUDENTS.filter(s=>s.cls===me().ct&&s.inc);return w.length?incPanel(w)+h:h;};}
-/* the principal sees who is still waiting, class by class */
-if(PAGES.promo){const ov=PAGES.promo.view;PAGES.promo.view=function(){const h=ov.apply(this,arguments);
-  const w=STUDENTS.filter(s=>s.inc);if(!w.length)return h;
-  const per={};w.forEach(s=>{(per[s.cls]=per[s.cls]||[]).push(s);});
-  const rows=Object.keys(per).sort(byNum).map(c=>{const t=TEACHERS.find(x=>x.ct===c);
-    return `<tr><td><b>${esc(cl(c))}</b></td><td>${t?esc(t.n):`<span class="pm-bad">No class in-charge</span>`}</td><td class="num">${per[c].length}</td><td class="wrap sub">${per[c].slice(0,6).map(s=>esc(s.name)).join(", ")}${per[c].length>6?" …":""}</td></tr>`;});
-  const none=Object.keys(per).filter(c=>!TEACHERS.some(x=>x.ct===c));
-  return h+block("Waiting for the new class in-charge · "+w.length,`${none.length?note("Give these classes a class in-charge",esc(none.join(", "))+" have no class in-charge, so nobody can accept their students yet. The admin sets one in Class management.","red"):""}
-    ${table(["Class","Class in-charge","#Waiting","Students"],rows,620)}
-    <p class="sub">Each class in-charge sees the summary of last year on My class and accepts the students there.</p>`);};}
 
 /* ======================================================================
    2 · Reception (was the Admission cell) and the staff board
@@ -296,7 +220,7 @@ if(PAGES.tassess){const ov=PAGES.tassess.view;PAGES.tassess.view=function(){
   if(v==="rec")return seg+ov.apply(this,arguments);
   const ownOnly=isCT()&&S.role==="teacher";
   const c=ownOnly?me().ct:(CLASSES.includes(S.ui.asxCls)?S.ui.asxCls:(S.user&&S.user.ct)||CLASSES[0]);
-  const studs=STUDENTS.filter(s=>s.cls===c&&!s.inc).sort((a,b)=>a.roll-b.roll);
+  const studs=STUDENTS.filter(s=>s.cls===c).sort((a,b)=>a.roll-b.roll);
   const pick=ownOnly?"":`<div class="field" style="max-width:260px"><label for="asx-fc">Class</label><select id="asx-fc" data-set="asxCls">${opts(CLASSES.map(x=>[x,cl(x)]),c)}</select></div>`;
   return seg+pick+(studs.length?fbTeacherHTML(c,studs):note("No students","There are no students in this class yet.","blue"));};}
 if(typeof ACT!=="undefined"&&ACT.fbEdit){const of=ACT.fbEdit;ACT.fbEdit=function(d){if(S.page==="tassess"){S.ui.asxV="fb";S.ui.fbEdit=d.id;render(true);const t=document.getElementById("fb-t");if(t)t.focus();return;}return of.apply(this,arguments);};}

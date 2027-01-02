@@ -3538,7 +3538,7 @@ button.dv-li:hover{background:var(--page)}
 .ct-addbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 16px;padding:14px 16px;border-radius:14px;background:var(--card,#F6F4EE);border:1px solid var(--line)}
 .ct-addbar b{display:block;font-size:15px}.ct-addbar span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .ct-addbar .btn{min-height:44px}
-/* v56 search and promotion */
+/* v56 search */
 .fd{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin:4px 0 12px}
 .fd .field{margin:0;min-width:170px}.fd .fd-q{flex:1 1 260px}.fd input,.fd select{width:100%}
 .fd-n{display:flex;align-items:center;gap:10px;min-height:42px;font-size:13.5px;color:var(--muted)}.fd-n b{color:var(--fg);font-size:16px}
@@ -3664,7 +3664,7 @@ button.dv-li:hover{background:var(--page)}
 @media (max-width:640px){.pm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-pf{grid-template-columns:1fr}.pm-bar .field{min-width:0;flex:1 1 100%}}
 @media print{.pm-act,.pm-tools,.pm-bar,.pm-plan{display:none!important}}
 
-/* ===== v59 · portals: staff availability (sa-), promotion acceptance (inc-), class management (cm-), circular forwarding (ccf-), HR records (hx-), question papers (hq-, qx-) ===== */
+/* ===== v59 · portals: staff availability (sa-), class management (cm-), circular forwarding (ccf-), HR records (hx-), question papers (hq-, qx-) ===== */
 .sa-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px}.sa-bar .field{margin:0;min-width:190px}.sa-q{flex:1 1 260px}.sa-q input{width:100%}
 .sa-when{display:flex;flex-direction:column;margin-left:auto;text-align:right}.sa-when b{font-size:17px}.sa-when span{font-size:13px;color:var(--muted)}
 .sa-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
@@ -3679,17 +3679,6 @@ button.dv-li:hover{background:var(--page)}
 .sa-du{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.sa-du span{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--sheet)}.sa-du a{font-size:13px}
 .sa-tip{margin-top:10px}
 
-.inc-panel{border:1px solid #C5A78B;border-radius:16px;background:#FFF4D8;padding:16px;margin-bottom:18px}
-.inc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:12px}.inc-head h3{margin:0 0 4px;font-size:18px}.inc-head p{margin:0;color:var(--muted);max-width:70ch}
-.inc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
-.inc-card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
-.inc-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
-.inc-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.inc-k div{background:var(--sheet);border-radius:10px;padding:8px 10px;min-width:0}
-.inc-k span{display:block;font-size:11.5px;color:var(--muted)}.inc-k b{font-size:18px}.inc-k small{display:block;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
-.inc-subs{display:flex;flex-wrap:wrap;gap:6px}.inc-subs span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg)}
-.inc-subs .inc-hi{background:#E6EFCF;border-color:#A2C93A}.inc-subs .inc-mid{background:#F6E8C8}.inc-subs .inc-lo{background:#F7DEDA;border-color:#8B2E2A;color:#8B2E2A}
-.inc-dl{margin:0;display:grid;gap:6px}.inc-dl div{display:grid;grid-template-columns:150px 1fr;gap:8px}.inc-dl dt{font-size:12.5px;color:var(--muted)}.inc-dl dd{margin:0;font-size:13.5px}
-.inc-acts{display:flex;justify-content:flex-end;margin-top:auto}
 
 .cm-page .subtabs{margin-bottom:14px}
 .cm-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;background:var(--sheet);border-radius:14px;padding:14px 16px;margin-bottom:14px}.cm-head p{margin:4px 0 0;max-width:80ch}
@@ -3717,15 +3706,12 @@ tr.cm-empty td{background:#FBEDEA}.cm-q{max-width:420px}.cm-tog input{width:20px
 .hq-stats{margin-top:2px}.hq-acts{gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .qx-new{align-self:end}.qx-mine{list-style:none;margin:0;padding:0;display:grid;gap:6px}.qx-mine li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:10px}
 
-:root[data-theme="dark"] .inc-panel{background:#1B2015;border-color:#6C8349}
-:root[data-theme="dark"] .sa-list,:root[data-theme="dark"] .sa-st,:root[data-theme="dark"] .inc-card,:root[data-theme="dark"] .ccf-row,:root[data-theme="dark"] .hx-rec,:root[data-theme="dark"] .hx-res button,:root[data-theme="dark"] .hx-counts div{background:#23271C}
+:root[data-theme="dark"] .sa-list,:root[data-theme="dark"] .sa-st,:root[data-theme="dark"] .ccf-row,:root[data-theme="dark"] .hx-rec,:root[data-theme="dark"] .hx-res button,:root[data-theme="dark"] .hx-counts div{background:#23271C}
 :root[data-theme="dark"] tr.cm-empty td{background:#3A2320}
-:root[data-theme="dark"] .inc-subs .inc-hi{background:#33401F}:root[data-theme="dark"] .inc-subs .inc-mid{background:#3D3420}:root[data-theme="dark"] .inc-subs .inc-lo{background:#3A2320;color:#F09A90}
 :root[data-theme="dark"] .sa-away .sa-now b{color:#F09A90}
 @media (max-width:860px){
   .sa-stats,.hx-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sa-row{grid-template-columns:1fr;gap:6px}.sa-du{justify-content:flex-start}.sa-when{margin-left:0;text-align:left}
-  .inc-list{grid-template-columns:1fr}.inc-k{grid-template-columns:repeat(2,minmax(0,1fr))}.inc-dl div{grid-template-columns:1fr;gap:0}
   .hx-grid{grid-template-columns:1fr}.hx-res ul{max-height:none}
   .ccf-row{flex-direction:column}.cm-page td select{min-width:180px}
 }
@@ -4436,7 +4422,7 @@ body.prin .sp-dec .pc-dec-a .btn{display:inline-flex;align-items:center;justify-
 @media(max-width:900px){.ad-addgrid{grid-template-columns:1fr}}
 .ad-h{display:block;font-family:var(--display);font-size:16px;margin-bottom:4px}
 .ad-rec{display:flex;flex-direction:column;padding:8px 0;border-top:1px solid var(--line)}.ad-rec:first-of-type{border-top:0}.ad-rec span{font-size:12px;color:var(--muted)}
-/* v83 · board exam results and promotion search */
+/* v83 · board exam results */
 .pr-search{display:flex;gap:8px;align-items:center;margin:10px 0}.pr-search input{flex:1 1 auto;max-width:460px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font:inherit}
 .asc-chips .pr-dim{opacity:.35}
 .bd-pick{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}

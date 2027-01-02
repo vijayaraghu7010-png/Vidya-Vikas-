@@ -1,5 +1,5 @@
 /* v61 · Simpler principal portal (17 Dec 2026, user's list)
-   - Students: no Promotion tab.        - My signature: moved into My profile.
+   - My signature: moved into My profile.
    - Health: only the students treated.  - Stores: only the stock.
    - Timetable: view only, simple.       - Exams, On-duty forms (now inside Decisions) and Data requests: removed from the menu.
    - Transport: only the tracking screen. - Other works: a simple board to give and follow up work.
@@ -21,9 +21,6 @@ if(MENUS.principal)MENUS.principal=MENUS.principal.map(([g,ids])=>[g,ids.filter(
 if(OFFICE_ROLES.hr)OFFICE_ROLES.hr.menu=OFFICE_ROLES.hr.menu.map(([g,ids])=>[g,ids.filter(id=>id!=="hreq")]);
 ["exams","podapp","preq"].forEach(id=>{const P=PAGES[id];if(!P)return;const v=P.view;P.view=function(){if(isP()){S.page=id==="podapp"?"approvals":"dash";return PAGES[S.page].view.apply(PAGES[S.page],arguments);}return v.apply(this,arguments);};});
 if(PAGES.psign){const v=PAGES.psign.view;PAGES.psign.view=function(){if(isP()&&S.page==="psign"){S.page="profile";return PAGES.profile.view.apply(PAGES.profile,arguments);}return v.apply(this,arguments);};}
-
-/* ---------- Students: no promotion ---------- */
-{const P=PAGES.students;if(P){const orig=P.view;P.view=function(){if(!isP())return orig.apply(this,arguments);S.ui.sttab="dir";return orig.apply(this,arguments).replace(SUBTABS_RE,"");};}}
 
 /* ---------- My profile: signature ---------- */
 if(PAGES.profile){const v=PAGES.profile.view;PAGES.profile.view=function(){const h=v.apply(this,arguments);if(!isP()||!PAGES.psign)return h;
