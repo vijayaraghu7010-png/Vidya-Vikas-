@@ -261,6 +261,23 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
         await D.metaUpdate("vrRemoved",()=>new Date().toISOString()+" · "+ids.size+" removed");
         if(ids.size)log.log("Test login people removed: "+[...ids].join(", "));
       }
+      /* 2 Jan 2027, once (user's request): staff member EMP-281 (Anand Pillaij) removed completely: the staff record,
+         subject allotments, leave balance, timetable cells, login, sessions, photo and login name. Sent emails stay (they
+         also record other staff's changes). Everything removed is copied first to vv:staff-backup-EMP-281. */
+      if(!D.metaGet("rmEmp281")&&await kv.one(["SET",P+"once:rm-emp-281",new Date().toISOString(),"NX"])==="OK"){
+        const id="EMP-281";await D.flush();const bak={},ch=[];const keep=n=>{if(!(n in bak))bak[n]=JSON.stringify(MEM[n]);if(!ch.includes(n))ch.push(n);};
+        ["TEACHERS","OFFICE","WORKERS"].forEach(n=>{const L=MEM[n];if(Array.isArray(L)&&L.some(x=>x&&x.id===id)){keep(n);MEM[n]=L.filter(x=>!(x&&x.id===id));}});
+        ["SUBS","ASSIGN"].forEach(n=>{const o=MEM[n];if(o&&typeof o==="object"&&!Array.isArray(o))for(const k of Object.keys(o))if(o[k]===id){keep(n);delete o[k];}});
+        ["LEAVE_BAL","SATT_MONTH","PAYPLAN"].forEach(n=>{const o=MEM[n];if(o&&typeof o==="object"&&!Array.isArray(o)&&id in o){keep(n);delete o[id];}});
+        if(MEM.GRID)Object.values(MEM.GRID).forEach(days=>Object.values(days||{}).forEach(ps=>Object.values(ps||{}).forEach(c=>{if(c&&c.t===id){keep("GRID");c.t=null;}})));
+        if(Object.keys(bak).length)await kv.pipe([["HSET",P+"staff-backup-EMP-281",...Object.entries(bak).flat()]]);
+        if(ch.length)await save(ch);
+        await kv.pipe([["HDEL",P+"pw",id],["HDEL",P+"avatars",id],["INCR",P+"pwrev"]]);D.PW.delete(id);
+        await D.metaUpdate("loginNames",cur=>{let o={};try{o=JSON.parse(cur||"{}")||{};}catch(e){return cur;}if(!o[id])return cur;delete o[id];return JSON.stringify(o);});
+        const tk=(await D.sessAll()).filter(r=>r.uid===id).map(r=>r.token);if(tk.length)await D.sessDel(tk);
+        await D.metaUpdate("rmEmp281",()=>new Date().toISOString()+" · "+(ch.join(", ")||"not found"));
+        log.log("Staff EMP-281 removed: "+(ch.join(", ")||"not found"));
+      }
       /* 2 Jan 2027, once (user's request): no classes, the syllabus stays (server/demo-clean.js cleanClasses) */
       if(DEMO_OFF&&!D.metaGet("classesCleared")&&await kv.one(["SET",P+"once:class-clean",new Date().toISOString(),"NX"])==="OK"){
         await D.flush();
