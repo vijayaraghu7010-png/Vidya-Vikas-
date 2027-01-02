@@ -208,6 +208,15 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       /* 2 Jan 2027, once: backups made before the one-month rule (this computer only) also go after 30 days */
       if(await kv.one(["SET",P+"once:histbak-expire",new Date().toISOString(),"NX"])==="OK"){
         await kv.pipe(["histbak","auditbak","pushlogbak"].map(k=>["EXPIRE",P+k,String(BAK_SECS)]));}
+      /* 2 Jan 2027, once (user's request): every backup made so far is removed: the full backups and the history backups.
+         The daily backup then starts again from today's records. */
+      if(DEMO_OFF&&!D.metaGet("baksWiped")&&await kv.one(["SET",P+"once:baks-wiped-2027-01-02",new Date().toISOString(),"NX"])==="OK"){
+        const files=(await bakList()).map(x=>x.file);
+        const extra=[...await keysLike(P+"bak:"),...await keysLike(P+"histbak"),...await keysLike(P+"auditbak"),...await keysLike(P+"pushlogbak")];
+        const del=[...new Set([...files.map(f=>P+"bak:"+f),...extra])];
+        for(let i=0;i<del.length;i+=50)await kv.one(["DEL",...del.slice(i,i+50)]);
+        await kv.one(["DEL",P+"baks"]);
+        await D.metaUpdate("baksWiped",()=>new Date().toISOString()+" · "+del.length+" keys");log.log("All backups removed: "+files.length+" full backups, "+(del.length-files.length)+" other backup keys");}
       /* 2 Jan 2027, once (user's request): all old history is cleared (History page, Activity monitor, notifications sent) */
       if(DEMO_OFF&&!D.metaGet("histCleared")&&await kv.one(["SET",P+"once:hist-cleared-2027-01-02",new Date().toISOString(),"NX"])==="OK"){
         const r=await clearHistory();await D.metaUpdate("histCleared",()=>new Date().toISOString()+" · "+JSON.stringify(r));log.log("Old history cleared: "+JSON.stringify(r));}
@@ -536,6 +545,27 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     const raw=JSON.stringify(snap),gz=require("node:zlib").gzipSync(raw).toString("base64");
     await kv.pipe([["SET",P+"bak:"+f,gz],["HSET",P+"baks",f,JSON.stringify({size:raw.length,at:Date.now()})]]);
     return f;
+  }
+  /* 2 Jan 2027 (user's request): a backup can be read as a sheet (and saved as PDF in the browser) instead of a raw file.
+     Only what people read: no passwords, no Aadhaar numbers. */
+  function sheetOf(R,made){
+    const A=x=>Array.isArray(x)?x:[],O=x=>x&&typeof x==="object"?x:{};
+    const stu=A(R.STUDENTS),tch=A(R.TEACHERS),off=A(R.OFFICE),boards=O(R.BOARDS),rooms=O(O(R.SECTIONS).rooms);
+    const TITLE={principal:"Principal",director:"Director",admin:"Admin",front:"Reception",accounts:"Accounts",hr:"HR",transport:"Transport",gate:"Gate",stores:"Stores",warden:"Warden",exam:"Exam cell"};
+    /* the same classes the ERP shows: the built-in A and B sections (UKG to 12) less the ones the admin removed, plus added ones */
+    const SEC=O(R.SECTIONS),hid=new Set(A(SEC.off)),base=["UKG",...Array.from({length:12},(_,i)=>String(i+1))].flatMap(g=>[g+"-A",g+"-B"]);
+    const cls=[...new Set([...base,...A(SEC.added).map(x=>x&&x.id),...stu.map(x=>x.cls)].filter(Boolean))].filter(c=>!hid.has(c)||stu.some(x=>x.cls===c));
+    const g=c=>{const k=String(c).split("-")[0];return k==="UKG"?0:k==="LKG"?-1:+k||99;};cls.sort((a,b)=>g(a)-g(b)||String(a).localeCompare(String(b)));
+    return {made,counts:{students:stu.length,staff:tch.length+off.length,faculty:tch.length,office:off.length,classes:cls.length},
+      students:stu.map(x=>({id:x.id,name:x.name,cls:x.cls,roll:x.roll,gender:x.gender||"",dob:x.dob||"",father:x.father||"",mother:x.mother||"",phone:x.phone||""})),
+      staff:[...off.map(x=>({id:x.id,name:x.n,role:TITLE[x.okey]||x.okey||"Office",subs:"",phone:x.phone||"",email:x.email||""})),
+             ...tch.map(x=>({id:x.id,name:x.n,role:"Faculty",subs:A(x.subs).join(", "),phone:x.phone||"",email:x.email||""}))],
+      classes:cls.map(c=>{const ct=tch.find(x=>x.ct===c);return {cls:c,board:boards[c]==="CBSE"?"CBSE":"State Board",ct:ct?ct.n+" ("+ct.id+")":"",room:rooms[c]||"",students:stu.filter(x=>x.cls===c).length};})};
+  }
+  async function keysLike(prefix){
+    try{const r=await kv.one(["KEYS",prefix+"*"]);if(Array.isArray(r))return r;}catch(e){}
+    try{const r=await kv.one(["KEYSALL"]);if(Array.isArray(r))return r.filter(k=>k.startsWith(prefix));}catch(e){}
+    return [];
   }
   /* ---------------- gate register: a month's register is kept and sent to HR, then entries older than 30 days are deleted ---------------- */
   const GR_COLS=[["date","Date"],["kind","Type"],["name","Visitor"],["count","People"],["meet","To meet"],["vno","Vehicle no."],["vtype","Vehicle type"],["driver","Driver"],["phone","Phone"],["purpose","Purpose"],["kids","Students on bus"],["in","In"],["out","Out"],["by","Entered by"],["outBy","Out by"]];
@@ -920,6 +950,13 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
         const raw=require("node:zlib").gunzipSync(Buffer.from(gz,"base64"));
         hist(sess,"security","Backup","Downloaded backup "+f,null,ip);
         sendBuf(res,200,{"Content-Type":"application/json; charset=utf-8","Content-Disposition":'attachment; filename="'+f+'"'},raw);return;}
+      if(route==="GET /api/admin/backup/sheet"){
+        const f=String(url.searchParams.get("f")||"");let R=MEM,made=new Date().toISOString();
+        if(f){if(!BAK_RE.test(f)){json(res,400,{error:"Bad file name."});return;}
+          const gz=await kv.one(["GET",P+"bak:"+f]);if(!gz){json(res,404,{error:"That backup is no longer there."});return;}
+          try{const snap=JSON.parse(require("node:zlib").gunzipSync(Buffer.from(gz,"base64")).toString("utf8"));R=snap.records||{};made=snap.made||made;}catch(e){json(res,500,{error:"That backup can't be read."});return;}}
+        hist(sess,"security","Backup","Opened "+(f?"backup "+f:"the current records")+" as a sheet",null,ip);
+        json(res,200,{file:f||null,...sheetOf(R,made)});return;}
       if(route==="GET /api/admin/export"){
         const keep=["STUDENTS","TEACHERS","OFFICE","BOARDS","ASSIGN","EXAMS","MARKS","PAYMENTS","CONCESSIONS","ROUTES","BOOKS","EXAM_TT"];const o={exported:new Date().toISOString()};keep.forEach(n=>{if(n in MEM)o[n]=MEM[n];});
         hist(sess,"security","Backup","Exported the main records as a file",null,ip);

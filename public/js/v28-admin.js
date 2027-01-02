@@ -40,17 +40,42 @@ function checks(){
 
 /* ---------- dashboard ---------- */
 PAGES.addash={name:"Dashboard",icon:"home",mod:"core",title:"Admin",sub:()=>`${TODAY.long} · records, logins and backups`,
+  /* 2 Jan 2027 (user's request): redesigned: a clear status strip, four key numbers, what needs attention and one-tap actions */
   view(){
     const ck=checks(),bad=ck.filter(c=>c.n);
     const acc=ACC.rows||[],locked=acc.filter(a=>a.locked).length,live=acc.reduce((n,a)=>n+(a.sessions?1:0),0);
     if(!ACC.loaded)accLoad();if(!BAK.loaded)bakLoad();
-    const last=(BAK.rows||[])[0];
-    return page(`<div class="grid g4">${stat("Students",STUDENTS.length,new Set(STUDENTS.map(s=>s.cls)).size+" classes")}${stat("Staff",TEACHERS.length+OFFICE.length,TEACHERS.length+" faculty · "+OFFICE.length+" office")}
-        ${stat("Logins",ACC.loaded?live+" signed in":"…",ACC.loaded?locked+" locked":"loading",{tone:locked?"red":""})}${stat("Last backup",last?when(last.at):"none",last?fmtSize(last.size):"make one today",{tone:last?"":"red"})}</div>
-      <div class="grid split">${block("Record checks",card(`<div class="list">${ck.map(c=>`<div><span class="dot${c.n?"":" ok"}"></span><div class="grow"><b>${c.n?c.n+" "+c.t:"No "+c.t}</b>${c.n&&c.d?`<div class="sub">${esc(c.d)}</div>`:""}</div>${c.n&&c.go?`<button class="btn sm" data-act="adGo" data-p="${c.go[0]}" data-u='${esc(JSON.stringify(c.go[1]))}'>Fix</button>`:""}</div>`).join("")}</div>`),bad.length?bad.length+" to look at":"all good")}
-        ${block("Quick actions",card(`<div class="ec-quick">${[["adGoUp","Upload old data","clip"],["adsNew","Add staff","staff"],["adGoSys","System settings","grid"],["adBackup","Make a backup now","lock"],["adGoSec","Reset a password","staff"]].map(([a,t,i])=>`<button class="btn" data-act="${a}">${svg(i)} ${t}</button>`).join("")}</div>`))}</div>
-      ${note("Every change is recorded","Your changes, password resets, locks and backups are written in History with your name and the time. The server lets this login change staff records, class boards and system settings, and bring in old records. Students are admitted and corrected by Reception. Pay, duties, marks, fees and approvals stay with the people in charge of them.","blue")}`);
+    const last=(BAK.rows||[])[0],bakOld=!last||Date.now()-last.at>864e5;
+    const sy=typeof SYS!=="undefined"?SYS:{},maint=!!sy.maint;
+    const h=new Date().getHours(),hello=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
+    const me=(S.user&&S.user.n)||"Admin";
+    const cls=new Set(STUDENTS.map(s=>s.cls)).size,allCls=CLASSES.length;
+    const kpi=(ic,label,val,sub,go,tone)=>`<button type="button" class="ax-kpi${tone?" t-"+tone:""}" ${go?`data-go="${go}"`:"disabled"}><span class="ax-ic">${svg(ic)}</span><span class="ax-kv"><small>${label}</small><b>${val}</b><em>${sub}</em></span>${go?`<span class="ax-arr" aria-hidden="true">→</span>`:""}</button>`;
+    const chip=(on,txt,tone)=>`<span class="ax-chip t-${tone}"><i></i>${txt}</span>`;
+    const tiles=[["adsNew","staff","Add staff","New faculty or office"],["adGoSec","lock","Reset a password","Logins and security"],["adBackup","clip","Make a backup","A full copy, now"],["adGoSys","gear","System settings","Features, sessions"],["adGoHist","chart","History","Who did what"],["adGoCls","grid","Classes","Sections and in-charges"]];
+    return `<div class="ax">
+      <section class="ax-hero">
+        <div class="ax-hi"><small>${esc(TODAY.long)}</small><h2>${hello}, ${esc(me.split(" ")[0])}</h2><p>Everything about the school's records, logins and backups in one place.</p></div>
+        <div class="ax-status">${maint?chip(1,"Maintenance on · only you can sign in","bad"):chip(1,"ERP open for everyone","ok")}
+          ${chip(1,last?(bakOld?"Backup over a day old":"Backed up "+when(last.at)):"No backup yet",last&&!bakOld?"ok":"warn")}
+          ${chip(1,bad.length?bad.length+" record check"+(bad.length>1?"s":"")+" to look at":"All record checks pass",bad.length?"warn":"ok")}</div>
+      </section>
+      <section class="ax-kpis">
+        ${kpi("students","Students",STUDENTS.length,"in "+cls+" class"+(cls===1?"":"es")+(allCls>cls?" · "+(allCls-cls)+" empty":""),null)}
+        ${kpi("staff","Staff",TEACHERS.length+OFFICE.length,TEACHERS.length+" faculty · "+OFFICE.length+" office","adstaff")}
+        ${kpi("user","Signed in now",ACC.loaded?live:"…",ACC.loaded?(locked?locked+" login"+(locked>1?"s":"")+" locked":"No locked logins"):"loading","adsec",locked?"bad":"")}
+        ${kpi("clip","Last backup",last?new Date(last.at).toLocaleDateString("en-IN",{day:"numeric",month:"short"}):"None",last?new Date(last.at).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+" · "+fmtSize(last.size)+(bakOld?" · make a new one":""):"make one today","adbak",last&&!bakOld?"":"warn")}
+      </section>
+      <div class="ax-cols">
+        <section class="ax-card"><header><h3>Needs attention</h3><span class="ax-badge${bad.length?" t-warn":" t-ok"}">${bad.length?bad.length+" open":"All clear"}</span></header>
+          <ul class="ax-checks">${ck.map(c=>`<li class="${c.n?"warn":"ok"}"><span class="ax-ck" aria-hidden="true">${c.n?"!":"✓"}</span><div><b>${c.n?c.n+" "+c.t:"No "+c.t}</b>${c.n&&c.d?`<small>${esc(c.d)}</small>`:""}</div>${c.n&&c.go?`<button class="btn sm" data-act="adGo" data-p="${c.go[0]}" data-u='${esc(JSON.stringify(c.go[1]||{}))}'>Fix</button>`:""}</li>`).join("")}</ul></section>
+        <section class="ax-card"><header><h3>Quick actions</h3></header>
+          <div class="ax-tiles">${tiles.map(([a,i,t,d])=>`<button type="button" class="ax-tile" data-act="${a}"><span class="ax-ic">${svg(i)}</span><b>${t}</b><small>${d}</small></button>`).join("")}</div></section>
+      </div>
+      <p class="ax-foot">${svg("shield")}<span>Every change, password reset, lock and backup is written in <a href="#" data-go="history">History</a> with your name and the time.</span></p>
+    </div>`;
   }};
+ACT.adGoHist=()=>go("history");ACT.adGoCls=()=>go(PAGES.adcls?"adcls":"adsec");
 ACT.adGo=d=>{try{Object.assign(S.ui,JSON.parse(d.u||"{}"));}catch(e){}go(d.p);};
 ACT.adGoSec=()=>go("adsec");ACT.adGoUp=()=>go("adup");ACT.adGoSys=()=>go("adsys");
 
@@ -544,15 +569,73 @@ ACT.aaUnameYes=async d=>{const a=accOf(d.k);if(!a)return;try{await apiCall("POST
 /* ---------- backups ---------- */
 const BAK={rows:[],loaded:false,loading:false,folder:""};
 async function bakLoad(force){if(BAK.loading||(!force&&BAK.loaded))return;BAK.loading=true;try{const r=await apiCall("GET","/api/admin/backups");BAK.rows=r.rows||[];BAK.folder=r.folder||"";BAK.loaded=true;}catch(e){BAK.err=e.message;}BAK.loading=false;render(true);}
-PAGES.adbak={name:"Backups",icon:"clip",mod:"core",title:"Backups",sub:"A backup is a full copy of the school's data at that moment. Make one every day, and keep a copy outside this computer.",
+PAGES.adbak={name:"Backups",icon:"clip",mod:"core",title:"Backups",sub:"A backup is a full copy of the school's data at that moment. Open any backup as a sheet, or save it as a PDF.",
+  /* 2 Jan 2027 (user's request): a backup opens as a readable sheet and saves as a PDF (no raw files to download) */
   view(){
     bakLoad();
-    const last=BAK.rows[0],old=!last||Date.now()-last.at>864e5;
-    return page(`${card(`<div class="row c" style="justify-content:space-between;gap:12px"><div><b style="font-size:16px">${last?"Last backup "+when(last.at):"No backup yet"}</b> ${old?pill(last?"Over a day old":"Make one now","warn"):pill("Up to date","ok")}<div class="sub">Saved on this computer in ${esc(BAK.folder||"the data folder")}</div></div>
-        <div class="row"><button class="btn primary" data-act="adBackup">Make a backup now</button><a class="btn" href="/api/admin/export" download>Download main records (JSON)</a></div></div>`,"sheet")}
-      ${block("Backups on this computer",BAK.rows.length?(mob(`<div class="ec-mlist">${BAK.rows.map(b=>`<div class="ec-mrow"><div><b>${when(b.at)}</b><span>${esc(b.file)} · ${fmtSize(b.size)}</span></div><a class="btn sm" href="/api/admin/backup?f=${encodeURIComponent(b.file)}" download>Download</a></div>`).join("")}</div>`)
-          +desk(table(["Made","File","Size",""],BAK.rows.map(b=>`<tr><td><b>${when(b.at)}</b></td><td class="mono">${esc(b.file)}</td><td class="num">${fmtSize(b.size)}</td><td><a class="btn sm" href="/api/admin/backup?f=${encodeURIComponent(b.file)}" download>Download</a></td></tr>`),560))):`<p class="sub">None yet. Press <b>Make a backup now</b>.</p>`)}
-      ${note("Keep it safe","Download the newest backup and keep it on a pen drive or in the school's cloud storage, so the data survives if this computer breaks. Each backup is one .json file with every record. To go back to a backup, the person who looks after the server loads that file back into the data store.","amber")}`);
+    const rows=BAK.rows||[],last=rows[0],old=!last||Date.now()-last.at>864e5;
+    const d=t=>new Date(t),day=t=>d(t).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"}),tm=t=>d(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+    return `<div class="ax">
+      <section class="ax-hero ax-bak">
+        <div class="ax-hi"><small>Backups</small><h2>${last?"Last backup "+when(last.at):"No backup yet"}</h2><p>${last?(old?"It is more than a day old. Make a fresh one before big changes.":"Your data is copied. Make another one before big changes."):"Make the first backup now. It takes a few seconds."}</p></div>
+        <div class="ax-hact"><button class="btn primary" data-act="adBackup">${svg("clip")} Make a backup now</button>
+          <button class="btn" data-act="bkSheet" data-f="">${svg("grid")} Current records as a sheet</button><button class="btn" data-act="bkPdf" data-f="">${svg("doc")} PDF</button></div>
+      </section>
+      <section class="ax-card"><header><h3>Saved backups</h3><span class="ax-badge">${BAK.loaded?rows.length+" kept":"loading…"}</span></header>
+        ${!BAK.loaded?`<div class="empty">Loading backups…</div>`:rows.length?`<ul class="ax-baks">${rows.map((b,i)=>`<li><span class="ax-ic">${svg("clip")}</span><div class="ax-bi"><b>${day(b.at)}</b><small>${tm(b.at)} · ${fmtSize(b.size)}${i===0?" · newest":""}</small></div>
+            <div class="ax-ba"><button class="btn sm" data-act="bkSheet" data-f="${esc(b.file)}">${svg("grid")} Sheet</button><button class="btn sm" data-act="bkPdf" data-f="${esc(b.file)}">${svg("doc")} PDF</button></div></li>`).join("")}</ul>`
+          :`<div class="ax-empty">${svg("clip")}<b>No backups yet</b><span>Press “Make a backup now”. A backup is also made every day by itself.</span></div>`}
+      </section>
+      <p class="ax-foot">${svg("shield")}<span>Backups stay on the school's server. A sheet or PDF shows the students, staff and classes in it, without passwords or Aadhaar numbers.</span></p>
+    </div>`;
   }};
+/* ---- a backup (or the current records) as a sheet, and as a PDF ---- */
+const SH={f:null,data:null,err:"",loading:false};
+async function shLoad(f){SH.f=f;SH.data=null;SH.err="";SH.loading=true;
+  try{SH.data=await apiCall("GET","/api/admin/backup/sheet"+(f?"?f="+encodeURIComponent(f):""));}catch(e){SH.err=e.message||"Couldn't open it.";}finally{SH.loading=false;}}
+const SH_COLS={students:[["id","Adm. no."],["name","Name"],["cls","Class"],["roll","Roll"],["gender","Gender"],["dob","Date of birth"],["father","Father"],["mother","Mother"],["phone","Phone"]],
+  staff:[["id","Code"],["name","Name"],["role","Role"],["subs","Subjects"],["phone","Phone"],["email","Email"]],
+  classes:[["cls","Class"],["board","Board"],["ct","Class teacher"],["room","Room"],["students","Students"]]};
+const SH_NAME={students:"Students",staff:"Staff",classes:"Classes"};
+const j=(...x)=>x.filter(v=>v!=null&&v!=="").join(" · ");
+const SH_CARD={students:r=>[r.name,j(r.id,r.cls,r.roll?"roll "+r.roll:"",r.gender),j(r.father&&"Father "+r.father,r.phone,r.dob&&"born "+r.dob)],
+  staff:r=>[r.name,j(r.id,r.role),j(r.subs,r.phone,r.email)],classes:r=>[r.cls+" · "+r.board,j(r.students+" students",r.room&&"room "+r.room),r.ct?"Class teacher "+r.ct:"No class teacher"]};
+const fmtMade=iso=>{const d=new Date(iso);return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})+", "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});};
+const shTitle=()=>SH.f?"Backup · "+(SH.data?fmtMade(SH.data.made):""):"Current records";
+function shBody(){
+  if(SH.loading||(!SH.data&&!SH.err))return `<div class="empty">Opening…</div>`;
+  if(SH.err)return note("Couldn't open it",esc(SH.err),"red");
+  const D=SH.data,t=tab("shT","students"),qq=String(tab("shQ","")).toLowerCase().trim();
+  const list=(D[t]||[]).filter(r=>!qq||Object.values(r).join(" ").toLowerCase().includes(qq));
+  const sum=[["Students",D.counts.students],["Staff",D.counts.staff],["Faculty",D.counts.faculty],["Office",D.counts.office],["Classes",D.counts.classes]];
+  return `<div class="sh">
+    <div class="sh-sum">${sum.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>
+    <div class="sh-bar"><div class="seg" role="group" aria-label="Sheet">${Object.keys(SH_NAME).map(k=>`<button type="button" class="segbtn${t===k?" on":""}" data-ui="shT:${k}" aria-pressed="${t===k}">${SH_NAME[k]} <small>${(D[k]||[]).length}</small></button>`).join("")}</div>
+      <input type="search" class="sh-q" data-set="shQ" value="${esc(tab("shQ",""))}" placeholder="Search this sheet" aria-label="Search this sheet"></div>
+    ${list.length?`<ul class="sh-cards">${list.slice(0,300).map(r=>{const [a,b,c2]=SH_CARD[t](r);return `<li><b>${esc(a)}</b><span>${esc(b)}</span>${c2?`<small>${esc(c2)}</small>`:""}</li>`;}).join("")}</ul><div class="sh-wrap"><table class="sh-tb"><thead><tr><th>#</th>${SH_COLS[t].map(([,h])=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${list.slice(0,500).map((r,i)=>`<tr><td class="sh-n">${i+1}</td>${SH_COLS[t].map(([k])=>`<td>${esc(String(r[k]==null?"":r[k]))||"<span class='sub'>—</span>"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${list.length>500?`<p class="sub">Showing 500 of ${list.length}. The PDF has all of them.</p>`:""}`
+      :`<div class="ax-empty"><b>${qq?"Nothing matches":"Nothing here"}</b><span>${qq?"Try another word.":"This sheet is empty in "+(SH.f?"this backup":"the records")+"."}</span></div>`}
+  </div>`;
+}
+const shModal=()=>modalFrame(esc(shTitle()),shBody(),{sub:SH.data?(SH.f?"Backup made ":"As of ")+fmtMade(SH.data.made)+" · read only":"",actions:`<button type="button" class="btn" data-act="closeModal">Close</button><button type="button" class="btn primary" data-act="bkPdf" data-f="${esc(SH.f||"")}">${svg("doc")} Save as PDF</button>`});
+ACT.bkSheet=async d=>{S.ui.shT="students";S.ui.shQ="";const f=d.f||"";openModal(shModal,{wide:true});await shLoad(f);if(S.overlay&&S.overlay.fn===shModal)render(true);};
+ACT.bkPdf=async d=>{const f=d.f||"";if(SH.f!==f||!SH.data){toast("Preparing the PDF…");await shLoad(f);}
+  if(SH.err){toast(SH.err);return;}const D=SH.data,made=fmtMade(D.made);
+  const sec=k=>`<h2>${SH_NAME[k]} <span>${(D[k]||[]).length}</span></h2>${(D[k]||[]).length?`<table><thead><tr><th>#</th>${SH_COLS[k].map(([,h])=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${D[k].map((r,i)=>`<tr><td>${i+1}</td>${SH_COLS[k].map(([c])=>`<td>${esc(String(r[c]==null?"":r[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p class="none">None.</p>`}`;
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Vidyaa Vikas · ${esc(shTitle())}</title><style>
+    @page{size:A4 landscape;margin:12mm}html,body{background:#fff;color-scheme:light}body{font:11px/1.4 Inter,system-ui,sans-serif;color:#2B3320;margin:0}td{background:#fff}
+    header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #526135;padding-bottom:8px;margin-bottom:10px}
+    header h1{font-size:18px;margin:0;color:#4F5E34}header p{margin:2px 0 0;color:#6A4F3B}
+    .sum{display:flex;gap:8px;margin:0 0 12px}.sum div{border:1px solid #D3C49E;border-radius:8px;padding:6px 10px}.sum b{display:block;font-size:15px}
+    h2{font-size:13px;margin:16px 0 6px;color:#4F5E34}h2 span{font-weight:500;color:#6A4F3B}
+    table{border-collapse:collapse;width:100%;page-break-inside:auto}tr{page-break-inside:avoid}th{background:#ECE4D5;text-align:left}
+    th,td{border:1px solid #D3C49E;padding:4px 6px;vertical-align:top}tbody tr:nth-child(even) td{background:#FAF7F0}.none{color:#6A4F3B}
+    footer{margin-top:14px;color:#6A4F3B;font-size:10px}</style></head><body>
+    <header><div><h1>Vidyaa Vikas Educational Institution</h1><p>${SH.f?"Backup made ":"Current records as of "}${esc(made)}</p></div><p>Printed ${esc(fmtMade(new Date().toISOString()))}</p></header>
+    <div class="sum">${[["Students",D.counts.students],["Staff",D.counts.staff],["Faculty",D.counts.faculty],["Office",D.counts.office],["Classes",D.counts.classes]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join("")}</div>
+    ${["classes","staff","students"].map(sec).join("")}<footer>Read-only copy from the school ERP. Passwords and Aadhaar numbers are not included.</footer></body></html>`;
+  const f0=document.createElement("iframe");f0.setAttribute("aria-hidden","true");f0.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";document.body.appendChild(f0);
+  const w=f0.contentWindow;w.document.open();w.document.write(html);w.document.close();
+  setTimeout(()=>{try{w.focus();w.print();}catch(e){toast("Couldn't open the print window");}setTimeout(()=>f0.remove(),60000);},300);
+  toast("Choose “Save as PDF” in the print window");};
 ACT.adBackup=async()=>{if(S.page!=="adbak")go("adbak");try{const r=await apiCall("POST","/api/admin/backup",{});toast("Backup made · "+r.file);BAK.loaded=false;bakLoad(true);}catch(e){toast(e.message);}};
 })();

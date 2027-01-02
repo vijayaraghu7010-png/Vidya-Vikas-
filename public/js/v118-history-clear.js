@@ -6,7 +6,7 @@ if(!PAGES.history)return;
 const isAdm=()=>S.role==="office"&&typeof roleKey==="function"&&roleKey()==="admin";
 const old=PAGES.history.view;
 PAGES.history.view=function(){const h=old.apply(this,arguments);if(!isAdm())return h;
-  return `<div class="hc-bar"><div class="grow"><b>Clear all history</b><small>Removes the History page, the Activity monitor's latest actions and the phone notifications sent, for the admin, principal and director.</small></div><button type="button" class="btn danger" data-act="histClear">Clear all history</button></div>`+h;};
+  return h+`<section class="hc-bar"><div class="grow"><b>Clear all history</b><small>Empties the History page, the Activity monitor's latest actions and the list of phone notifications sent, for the admin, principal and director. A backup is kept for 30 days.</small></div><button type="button" class="btn danger" data-act="histClear">Clear all history</button></section>`;};
 ACT.histClear=()=>{if(!isAdm())return;openModal(()=>modalFrame("Clear all history?",
   `<p>This removes, for everyone:</p><ul class="hc-list"><li>the <b>History</b> page: every login and change (admin and director)</li><li>the <b>Activity monitor</b>'s latest actions (principal and director)</li><li>the list of <b>phone notifications sent</b></li></ul>
    <p class="sub">A single backup copy is kept on the server, and the next clear replaces it. One line saying you cleared the history stays in History.</p>
