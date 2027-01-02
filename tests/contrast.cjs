@@ -4,7 +4,7 @@
 const path=require("path");
 const puppeteer=require(path.join("C:/Users/Raghu/Desktop/school/web/node_modules/puppeteer-core"));
 const BASE=process.argv[2]||"http://localhost:8091";
-const LOGINS=[["director","director","vvm1234"],["principal","principal","vvm1234"],["teacher","EMP-104","vvm1234"],["teacher","EMP-131","vvm1234"],["teacher","EMP-109","vvm1234"],["teacher","EMP-181","vvm1234"],["examcell","EMP-220","vvm1234"],["office","EMP-225","vvm1234"],["office","EMP-215","vvm1234"],["office","EMP-235","vvm1234"],["family","ST24037","vvm1234"],["family","ST24082","vvm1234"]];
+const LOGINS=[["director","director","vvm1234"],["principal","principal","vvm1234"],["teacher","EMP-104","vvm1234"],["teacher","EMP-131","vvm1234"],["teacher","EMP-109","vvm1234"],["teacher","EMP-181","vvm1234"],["examcell","EMP-220","vvm1234"],["office","EMP-225","vvm1234"],["office","EMP-215","vvm1234"],["office","EMP-235","vvm1234"],["family","ST24037","vvmp"],["family","ST24082","vvm1234"]];
 const CHECK=()=>{
   const parse=c=>{const m=c.match(/rgba?\(([^)]+)\)/);if(!m)return null;const p=m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1};};
   const blend=(f,b)=>({r:f.r*f.a+b.r*(1-f.a),g:f.g*f.a+b.g*(1-f.a),b:f.b*f.a+b.b*(1-f.a),a:1});

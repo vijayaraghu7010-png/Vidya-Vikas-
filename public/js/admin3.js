@@ -239,7 +239,7 @@ PAGES.settings={name:"Settings",icon:"gear",mod:"core",title:"Settings and data 
     if(t==="roles")body=`${table(["Role","What they do in the system","Log in here as"],[
         ["Principal","Daily dashboard, approvals, notices, reports","principal"],["Vice-principal / coordinator","Timetable, discipline, substitution, results of their wing","EMP-002, or EMP-104 using the role switch"],
         ["Class teacher","Attendance, remarks, parent messages, report card of own class","EMP-131"],["Subject teacher","Period attendance, homework, marks for own subjects","EMP-122"],
-        ["Parent","Attendance, homework, marks, fees, bus, notices for own children","ST24037 / vvm1234"],["Student (higher classes)","Timetable, homework, results, library","ST24082 / vvm1234"],
+        ["Parent","Attendance, homework, marks, fees, bus, notices for own children","vvm4037 / vvmp"],["Student (higher classes)","Timetable, homework, results, library","ST24082 / vvm1234"],
         ["Front office / admissions","Enquiries, applications, certificates, visitors","EMP-210"],["Accountant","Fee collection, receipts, concessions, expenses","EMP-215"],
         ["Exam coordinator","Exam schedule, marks lock, report cards","EMP-220"],["HR / office admin","Staff records, leave, payroll","EMP-225"],
         ["Transport in-charge and driver","Routes, trips, vehicle papers, boarding list","EMP-235"],

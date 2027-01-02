@@ -51,7 +51,7 @@ const fresh=async p=>{await p.evaluate(()=>pollOnce());await wait(500);};
   await fresh(pr);const id=await pr.evaluate(()=>EXAM_TT.at(-1).id);
   ok("ETT: principal receives it as sent",await pr.evaluate(()=>EXAM_TT.at(-1).status)==="sent");
   await pr.evaluate(i=>{ACT.ettDecide({id:i,v:"approved"});ACT.ettDecide({id:i,v:"published"});},id);await flush(pr);
-  const par=await login(b,"family","ST24037","vvm1234");
+  const par=await login(b,"family","ST24037","vvmp");
   const sees=await par.evaluate(()=>EXAM_TT.filter(t=>t.status==="published").map(t=>t.exam));
   ok("ETT: parent sees the published timetable",sees.includes("Unit Test 3"),sees.join(", "));
 

@@ -304,7 +304,9 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   /* 2 Jan 2027 (user's request): one first password for every account that has none saved (now vvm1234).
      It is temporary: whoever signs in with it must choose their own password at once. */
   const FIRST_PW="vvm1234";
-  const DEFAULT_PW={director:FIRST_PW,principal:FIRST_PW,teacher:FIRST_PW,office:FIRST_PW,parent:FIRST_PW,student:FIRST_PW};
+  /* 2 Jan 2027 (user's request): parents have their own common first password, vvmp; students keep vvm1234 */
+  const PARENT_FIRST_PW="vvmp";
+  const DEFAULT_PW={director:FIRST_PW,principal:FIRST_PW,teacher:FIRST_PW,office:FIRST_PW,parent:PARENT_FIRST_PW,student:FIRST_PW};
   /* async scrypt: hashing runs on libuv's thread pool, so it never blocks the single event-loop thread
      (raise UV_THREADPOOL_SIZE to use more cores under a login burst). Same cost per hash, but parallel. */
   const hashPw=(pw,salt)=>new Promise((res,rej)=>crypto.scrypt(String(pw),salt,32,(e,dk)=>e?rej(e):res(dk.toString("hex"))));
@@ -343,7 +345,16 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     if(tab==="examcell")return MEM.OFFICE.some(x=>x.id===u&&x.okey==="exam")?{noPortal:true}:null;
     if(tab==="office"&&MEM.OFFICE.some(x=>x.id===u&&(NO_PORTAL.includes(x.okey)||x.okey==="exam")))return {noPortal:true};
     if(tab==="office"){const o=MEM.OFFICE.find(x=>x.id===u&&x.okey!=="principal"&&x.okey!=="exam"&&x.okey!=="admin"&&x.okey!=="director");return o?{role:"office",uid:o.id,okey:o.okey,kind:"office"}:null;}
-    if(tab==="family"){const s=MEM.STUDENTS.find(x=>x.id===u);return s?{role:"student",uid:s.id,kind:"family"}:null;}
+    if(tab==="family"){
+      /* 2 Jan 2027 (user's request): parents sign in as "vvm" + the last four digits of the admission number
+         (ST24037 -> vvm4037). That name is for the parent only. Two children of one family may share it; two
+         different families sharing the same four digits must use the full admission number. */
+      const m=/^VVM(\d{4})$/.exec(u);
+      if(m){const hit=MEM.STUDENTS.filter(x=>String(x.id).replace(/\D/g,"").slice(-4)===m[1]);
+        if(!hit.length)return null;
+        if(new Set(hit.map(x=>x.fam||x.id)).size>1)return {ambiguous:true};
+        return {role:"student",uid:hit[0].id,kind:"family",parentOnly:true};}
+      const s=MEM.STUDENTS.find(x=>x.id===u);return s?{role:"student",uid:s.id,kind:"family"}:null;}
     return null;
   }
   /* custom login names ("usernames"): a name the user picks to log in with instead of their ID. The internal
@@ -371,7 +382,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
     const AL=aliasMaps();
     const viaAlias=AL.nameToId.get(tab+"|"+String(user||"").trim().toLowerCase());
     const u=resolveLogin(tab,viaAlias!==undefined?viaAlias:user);
-    if(!u||u.noPortal)return u;
+    if(!u||u.noPortal||u.ambiguous)return u;
     /* the ID stops working once a custom name is set (the chosen name must be used instead) */
     if(viaAlias===undefined&&AL.disabled.has(tab+"|"+String(u.uid).toUpperCase()))return null;
     return u;
@@ -667,11 +678,12 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       if(await tooMany(failKey)){json(res,429,{error:"Too many wrong tries. Wait 10 minutes and try again."});return;}
       const u=findUser(b.tab,b.user),pw=String(b.password||"");
       if(u&&u.noPortal){json(res,403,{error:"This portal has been removed. Ask the admin."});return;}
+      if(u&&u.ambiguous){json(res,400,{error:"Two families share these four digits. Please sign in with the full admission number (for example ST24037)."});return;}
       let ok=false,parent=false;
       if(u){
         if(u.kind==="family"){
           if(await checkPw(u.uid+":parent","parent",pw)){ok=true;parent=true;}
-          else if(await checkPw(u.uid+":student","student",pw))ok=true;
+          else if(!u.parentOnly&&await checkPw(u.uid+":student","student",pw))ok=true;
         }else ok=await checkPw(u.uid,u.kind,pw);
       }
       const lockKey=u?(u.kind==="family"?u.uid+(parent?":parent":":student"):u.uid):"";
@@ -727,7 +739,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       const b=await body(req,1024),raw=String(b.name||"").trim();
       if(!/^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$/.test(raw)){json(res,400,{error:"Use 3\u201340 letters, numbers, dot, underscore or hyphen (no spaces)."});return;}
       const up=raw.toUpperCase(),low=raw.toLowerCase();
-      const clashId=up==="DIRECTOR"||up==="PRINCIPAL"||MEM.OFFICE.some(o=>String(o.id).toUpperCase()===up)||MEM.TEACHERS.some(t=>String(t.id).toUpperCase()===up)||MEM.STUDENTS.some(s=>String(s.id).toUpperCase()===up);
+      const clashId=up==="DIRECTOR"||up==="PRINCIPAL"||MEM.OFFICE.some(o=>String(o.id).toUpperCase()===up)||MEM.TEACHERS.some(t=>String(t.id).toUpperCase()===up)||MEM.STUDENTS.some(s=>String(s.id).toUpperCase()===up)||/^VVM\d{4}$/.test(up);
       if(clashId){json(res,400,{error:"That name is already an ID in the system. Please choose another."});return;}
       const myKey=lockKeyOf(sess),ident=loginIdentity(sess),AL=aliasMaps();
       for(const k in AL.byKey){if(k!==myKey&&AL.byKey[k]&&String(AL.byKey[k].name).toLowerCase()===low){json(res,400,{error:"Someone already uses that username. Please choose another."});return;}}

@@ -165,7 +165,7 @@ FORM.adAddSave=d=>{if(!ADM())return;const v=readForm(d,{});if(typeof v==="string
   const dup=STUDENTS.find(s=>s.name.toLowerCase()===v.name.toLowerCase()&&s.cls===v.cls);
   if(dup&&S.ui.adDupOk!==v.name+v.cls){S.ui.adDupOk=v.name+v.cls;toast(`${dup.id} ${dup.name} is already in ${v.cls}. Press Add again if this is a different child`);return;}
   const st=newStudent(v);S.ui.adLastCls=v.cls;closeModal();audit(`Added student ${st.id} ${st.name} to ${st.cls}`,"Staff only");
-  openModal(()=>modalFrame("Student added",`<p><b>${esc(st.name)}</b> is in ${esc(st.cls)} with roll ${st.roll}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Parent login</span><b>${st.id} · vvm1234</b></div><div><span>Student login</span><b>${st.id} · vvm1234</b></div></div><p class="sub">Give these to the family and ask them to change the password after the first login.</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adAdd">Add another</button>`}));save();};
+  openModal(()=>modalFrame("Student added",`<p><b>${esc(st.name)}</b> is in ${esc(st.cls)} with roll ${st.roll}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Parent login</span><b>${"vvm"+String(st.id).replace(/\D/g,"").slice(-4)} · vvmp</b></div><div><span>Student login</span><b>${st.id} · vvm1234</b></div></div><p class="sub">Give these to the family and ask them to change the password after the first login.</p>`,{actions:`<button class="btn" data-act="closeModal">Done</button><button class="btn primary" data-act="adAdd">Add another</button>`}));save();};
 
 
 /* ---------- classes and boards ---------- */

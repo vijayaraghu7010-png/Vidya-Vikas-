@@ -117,7 +117,7 @@ ACT.appNext=d=>{
     MARKS[st.id]={UT1:{},HY:{},UT2:{},ANN:{}};subsOf(st).forEach(s=>{MARKS[st.id].UT1[s]=0;MARKS[st.id].HY[s]=0;MARKS[st.id].UT2[s]=null;});
     TODAY_REG[st.cls].marks[st.id]="P";
     a.adm=st.id;a.stage=4;FUNNEL[4][1]++;
-    audit("Admitted "+a.child+" as "+st.id);toast(`Admitted · ${st.id} in ${cl(st.cls)} · parent login ready (${st.id} / vvm1234)`);
+    audit("Admitted "+a.child+" as "+st.id);toast(`Admitted · ${st.id} in ${cl(st.cls)} · parent login ready (${"vvm"+String(st.id).replace(/\D/g,"").slice(-4)} / vvmp)`);
   }else{a.stage++;if(a.stage===2){FUNNEL[3][1]++;a.offerBy=isoShort(isoPlus(7));toast("Offer sent with last date "+a.offerBy);}else toast(APP_STAGES[a.stage]);}
   render(true);
 };

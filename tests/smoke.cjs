@@ -4,7 +4,7 @@ const puppeteer=require(path.join("C:/Users/Raghu/Desktop/school/web/node_module
 // Run on a TEST server:  node tests/smoke.cjs http://localhost:8091
 const BASE=process.argv[2]||"http://localhost:8091";
 // a 4th item "refused" means the login must be turned away (EMP-215: the accountant portal was removed in v52)
-const LOGINS=[["director","director","vvm1234"],["principal","principal","vvm1234"],["teacher","EMP-104","vvm1234"],["teacher","EMP-131","vvm1234"],["teacher","EMP-109","vvm1234"],["teacher","EMP-181","vvm1234"],["office","EMP-225","vvm1234"],["office","EMP-215","vvm1234","refused"],["office","EMP-235","vvm1234"],["family","ST24037","vvm1234"],["family","ST24082","vvm1234"]];
+const LOGINS=[["director","director","vvm1234"],["principal","principal","vvm1234"],["teacher","EMP-104","vvm1234"],["teacher","EMP-131","vvm1234"],["teacher","EMP-109","vvm1234"],["teacher","EMP-181","vvm1234"],["office","EMP-225","vvm1234"],["office","EMP-215","vvm1234","refused"],["office","EMP-235","vvm1234"],["family","ST24037","vvmp"],["family","ST24082","vvm1234"]];
 (async()=>{
   const b=await puppeteer.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:"new"});
   let bad=0;

@@ -244,7 +244,7 @@ FORM.acAdmit=async(d,f)=>{
   S.ui.acMissOk=null;S.ui.acDupOk=null;
   audit(`Admitted ${st.name} as ${st.id} in ${c}${sib?" (sibling of "+sib.id+")":""}`,"Staff only");
   deriveAll();save();
-  openModal(()=>modalFrame("Admitted",`<p><b>${esc(st.name)}</b> is admitted to ${cl(c)}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Roll number</span><b>${st.roll}</b></div><div><span>Parent login</span><b>${st.id} · vvm1234 (Parent tab)</b></div><div><span>First bill</span><b>${inr(billsOf(st).filter(b=>b.term===st.fromTerm).reduce((a,b)=>a+b.amount,0))}</b></div>${sib?`<div><span>Family</span><b>Joined ${esc(sib.name)}'s family (${sib.id})</b></div>`:""}</div>
+  openModal(()=>modalFrame("Admitted",`<p><b>${esc(st.name)}</b> is admitted to ${cl(c)}.</p><div class="rows"><div><span>Admission number</span><b class="mono">${st.id}</b></div><div><span>Roll number</span><b>${st.roll}</b></div><div><span>Parent login</span><b>${"vvm"+String(st.id).replace(/\D/g,"").slice(-4)} · vvmp (Parent tab)</b></div><div><span>First bill</span><b>${inr(billsOf(st).filter(b=>b.term===st.fromTerm).reduce((a,b)=>a+b.amount,0))}</b></div>${sib?`<div><span>Family</span><b>Joined ${esc(sib.name)}'s family (${sib.id})</b></div>`:""}</div>
     ${missing(st).length?note("Documents still to come",missing(st).map(k=>DOC_NAME[k]).join(", ")+". HR can upload them later from Students.","amber"):""}`,{actions:`<button class="btn primary" data-act="closeModal">Done</button>`}));
 };
 

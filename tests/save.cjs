@@ -16,7 +16,7 @@ const login=async(b,tab,u,pw)=>{const c=await b.createBrowserContext(),p=await c
   const d=await login(b,"director","director","vvm1234");
   const r=await d.evaluate(async()=>{const x=await fetch("/api/sync",{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"vv"},body:JSON.stringify({changes:{MODULES:[{p:["fees"],o:"set",v:false}]}})});return x.json();});
   console.log("director write blocked:",r.rejected&&r.rejected.MODULES?"yes ("+r.rejected.MODULES+")":"NO");
-  const f=await login(b,"family","ST24037","vvm1234");
+  const f=await login(b,"family","ST24037","vvmp");
   const leak=await f.evaluate(()=>({other:STUDENTS.find(s=>s.fam!==S.user.fam).phone===undefined,marks:Object.keys(MARKS).length,health:HEALTH.length}));
   console.log("parent sees other families' phones:",leak.other?"no":"YES","· marks records:",leak.marks,"· health records:",leak.health);
   await b.close();

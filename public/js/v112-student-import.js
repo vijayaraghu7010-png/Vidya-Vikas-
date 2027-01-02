@@ -118,6 +118,13 @@ ACT.ctImpGo=()=>{
   const houses=(typeof HOUSES!=="undefined"&&HOUSES.length)?HOUSES:["Neem","Banyan","Peepal","Mango"];
   const joined=(()=>{try{return (typeof DEMO_NOW!=="undefined"?new Date(DEMO_NOW):new Date()).toLocaleDateString("en-IN",{month:"short",year:"numeric"});}catch(e){return "";}})();
   const made=[];
+  /* 2 Jan 2027 (user's request): brothers and sisters are linked by the parent's phone number, the same way the
+     admission desk does it: a child whose phone matches a student already in the school (or one earlier in this
+     sheet) joins that child's family. Only real 10-digit numbers count (not 0000000000 or 9999999999). */
+  const ph10=p=>{const d=String(p||"").replace(/\D/g,"").slice(-10);return d.length===10&&!/^(\d)\1+$/.test(d)?d:"";};
+  const famByPhone=new Map();
+  STUDENTS.forEach(s=>{const d=ph10(s.phone);if(d&&s.fam&&!famByPhone.has(d))famByPhone.set(d,s);});
+  let linked=0;
   ok.forEach((r,i)=>{
     const id="ST"+(base+1+i),num=id.slice(2),v=r.v;
     const roll=(v.roll&&!STUDENTS.some(s=>s.cls===c&&+s.roll===v.roll))?v.roll:(++maxRoll);
@@ -127,6 +134,9 @@ ACT.ctImpGo=()=>{
       att:100,rte:false,aadhaar:"Not collected",fam:"FAM-"+num,ability:.6,
       joined,photoConsent:true,admBy:(S.user&&S.user.id)||"",docs:{},
       pickup:v.father?[{name:v.father,rel:"Father",phone:v.phone||"",code:String(1000+Math.floor(Math.random()*9000)),ok:true}]:[]};
+    const d=ph10(v.phone),sib=d&&famByPhone.get(d);
+    if(sib){st.fam=sib.fam;linked++;if(Array.isArray(sib.pickup)&&sib.pickup.length)st.pickup=JSON.parse(JSON.stringify(sib.pickup));}
+    else if(d)famByPhone.set(d,st);
     STUDENTS.push(st);
     /* an empty mark sheet locally so the class page renders; the server makes the real sheets */
     const initMarks=()=>{MARKS[id]={};(typeof EXAMS!=="undefined"?EXAMS:[]).forEach(e=>{MARKS[id][e.id]={};});};
@@ -138,7 +148,7 @@ ACT.ctImpGo=()=>{
   if(typeof deriveAll==="function")deriveAll();
   if(typeof audit==="function")audit(`Class in-charge imported ${made.length} students into ${c} from ${IMP.name}`,"Staff only");
   IMP.rows=null;IMP.cols=null;closeModal();
-  toast(`Added ${made.length} student${made.length===1?"":"s"} to ${c}`);
+  toast(`Added ${made.length} student${made.length===1?"":"s"} to ${c}${linked?` · ${linked} linked to a brother or sister by phone`:""}`);
   if(typeof save==="function")save();
 };
 

@@ -210,7 +210,7 @@ const LOGIN={
   director:{t:"Director",ic:"chart",user:"Employee code",ph:"e.g. 27001"},
   principal:{t:"Principal",ic:"home",user:"Employee code",ph:"e.g. 27001"},
   teacher:{t:"Faculty",ic:"staff",user:"Employee code",ph:"e.g. 27001"},
-  family:{t:"Parent / Student",ic:"cap",user:"Admission number",ph:"e.g. ST24037"},
+  family:{t:"Parent / Student",ic:"cap",user:"Login ID",ph:"Parent vvm4037 · Student ST24037"},
   office:{t:"Office staff",ic:"clip",user:"Employee code",ph:"e.g. 27001"},
   examcell:{t:"Exam work",ic:"cap",user:"Employee ID",ph:"e.g. EMP-220"},
   admin:{t:"Admin",ic:"lock",user:"Username",ph:"Enter username"}
