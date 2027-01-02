@@ -13,7 +13,7 @@ async function apiCall(method,url,body){
   let r;
   /* say which login this tab belongs to: one browser keeps only one login, so another tab may have replaced it */
   const who=S.role?(S.role==="director"?"director":S.role+":"+((S.user&&S.user.id)||"")+(S.role==="student"&&S.parent?":p":"")):"";
-  const hd={"Content-Type":"application/json","X-Requested-With":"vv"};if(who&&!/^\/api\/(login|logout|me)$/.test(url))hd["X-VV-Who"]=who;
+  const hd={"Content-Type":"application/json","X-Requested-With":"vv","X-VV-Portal":/^\/admin\/?$/.test(location.pathname)?"admin":"main"};if(who&&!/^\/api\/(login|logout|me)$/.test(url))hd["X-VV-Who"]=who;
   /* v78: never wait forever on a weak signal: give up after a time limit and treat it as "no connection" (it is tried again) */
   const big=/^\/api\/(upload|voice$|ai\/)/.test(url)&&method!=="GET",ac=typeof AbortController==="function"?new AbortController():null;
   const tm=ac?setTimeout(()=>ac.abort(),big?120000:method==="GET"?20000:45000):null;

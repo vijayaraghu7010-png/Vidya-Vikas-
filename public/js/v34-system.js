@@ -61,12 +61,13 @@ OFFICE_ROLES.admin.menu=[["Admin",["addash","adup","adstaff","adallot","adsec","
 
 /* ================= session timer: sign out after no use ================= */
 let lastUse=Date.now();
-["pointerdown","keydown","wheel","touchstart","scroll"].forEach(ev=>document.addEventListener(ev,()=>{lastUse=Date.now();const w=document.getElementById("vv-idle");if(w)w.remove();},{passive:true,capture:true}));
+["pointerdown","keydown","wheel","touchstart","scroll"].forEach(ev=>document.addEventListener(ev,e=>{lastUse=Date.now();const w=document.getElementById("vv-idle");if(w&&!(e.target&&e.target.closest&&e.target.closest("#vv-idle")))w.remove();},{passive:true,capture:true}));
 function idleMins(){const v=sysv(),m=S.role==="student"?v.famMins:v.staffMins;if(m===0||m==="0")return Infinity;/* Never (stay signed in) */return Math.max(5,+m||60);}
 setInterval(()=>{
   if(!S.role)return;
   const left=idleMins()*60e3-(Date.now()-lastUse),warn=(+sysv().warnMins||0)*60e3;
-  if(left<=0){lastUse=Date.now();if(typeof ACT.logout==="function")ACT.logout();return;}
+  if(left<=0){lastUse=Date.now();try{sessionStorage.setItem("vv-why","idle");}catch(e){}if(typeof ACT.logout==="function")ACT.logout();return;}
+  if(warn&&left<=warn&&typeof window.vvIdleScreen==="function"){window.vvIdleScreen(left,warn);return;}/* v121 full-page screen */
   if(warn&&left<=warn){let w=document.getElementById("vv-idle");
     if(!w){w=document.createElement("div");w.id="vv-idle";w.className="sys-idle";w.setAttribute("role","alertdialog");document.body.appendChild(w);}
     w.innerHTML=`<b>Still there?</b><span>For safety you will be signed out in ${Math.ceil(left/1000)} seconds.</span><button class="btn primary" type="button" onclick="this.parentNode.remove()">Stay signed in</button>`;}

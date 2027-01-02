@@ -5750,3 +5750,44 @@ label.segbtn:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .sh-cards li{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-top:1px solid var(--line-soft)}.sh-cards li:first-child{border-top:0}
 .sh-cards b{font-size:14.5px}.sh-cards span{color:var(--fg);font-size:13px}.sh-cards small{color:var(--muted);font-size:12.5px}
 @media (max-width:640px){.sh-cards{display:block}.sh-wrap{display:none}.sh-sum{grid-template-columns:repeat(3,1fr)}.sh-sum b{font-size:17px}.sh-bar .seg{width:100%;display:flex}.sh-bar .segbtn{flex:1}}
+
+/* v121 full-page "closed / locked" screens (signed out, locked, paused, other tab, still there?) · 2 Jan 2027
+   built on the maintenance scene (.mt-*): one card, an icon with a soft halo, a status pill, the next step */
+.ss-over{position:fixed;inset:0;z-index:10050;overflow:auto;overscroll-behavior:contain}
+.ss-over>.ss-gate{min-height:100%;animation:ss-fade .35s ease both}
+body.ss-noscroll{overflow:hidden}
+.ss-card{gap:14px}
+.ss-art{position:relative;width:104px;height:104px;display:grid;place-items:center;margin:2px 0 -2px}
+.ss-halo{position:absolute;inset:0;border-radius:50%;background:radial-gradient(closest-side,rgba(162,201,58,.32),rgba(162,201,58,0) 72%);animation:ss-breathe 3.6s ease-in-out infinite}
+.ss-ic{position:relative;width:72px;height:72px;border-radius:22px;display:grid;place-items:center;color:#FFF4D8;
+  background:linear-gradient(145deg,#6C8349,#4F5E34);box-shadow:0 14px 28px -12px rgba(47,56,32,.7),0 1px 0 rgba(255,255,255,.35) inset;transform:rotate(-4deg)}
+.ss-ic svg{width:36px;height:36px;transform:rotate(4deg)}
+.ss-gate.ss-lock .ss-ic{background:linear-gradient(145deg,#B2703A,#7E4A24)}
+.ss-gate.ss-lock .ss-halo{background:radial-gradient(closest-side,rgba(197,138,43,.34),rgba(197,138,43,0) 72%)}
+.ss-gate.ss-lock .ss-pill{background:#F3D9C0;color:#7E4A24}.ss-gate.ss-lock .ss-dot{background:#B2703A}
+.ss-gate.ss-swap .ss-ic{background:linear-gradient(145deg,#5F7D8C,#3E5663)}
+.ss-gate.ss-swap .ss-halo{background:radial-gradient(closest-side,rgba(95,125,140,.34),rgba(95,125,140,0) 72%)}
+.ss-gate.ss-swap .ss-pill{background:#DCE7EC;color:#3E5663}.ss-gate.ss-swap .ss-dot{background:#5F7D8C}
+.ss-gate.ss-calm .ss-pill{background:#E4EDCB;color:#4F5E34}.ss-gate.ss-calm .ss-dot{background:#869952}
+.ss-rows{align-self:stretch;display:grid;gap:0;border:1px solid #E9DCC3;border-radius:16px;overflow:hidden;background:#FBF6EA;text-align:left}
+.ss-rows>div{display:grid;gap:2px;padding:10px 14px}.ss-rows>div+div{border-top:1px solid #E9DCC3}
+.ss-rows span{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#8A6F55}.ss-rows b{font-size:14px;line-height:1.4;color:#4F5E34;font-weight:600;overflow-wrap:anywhere}
+.ss-acts{display:flex;flex-direction:column;align-items:center;gap:8px;align-self:stretch}
+.ss-acts .ss-btn{min-width:220px}
+.ss-acts .btn.ghost.ss-btn{min-height:40px;background:transparent;border:0;box-shadow:none;text-decoration:underline;text-underline-offset:3px;color:#6A4F3B}
+.ss-btn:focus-visible{outline:3px solid #A2C93A;outline-offset:3px}
+.ss-auto{margin-top:2px}
+.mt-msg b{color:#4F5E34}
+:root[data-theme="dark"] .ss-rows{background:#232A1A;border-color:#3A4428}
+:root[data-theme="dark"] .ss-rows>div+div{border-color:#3A4428}
+:root[data-theme="dark"] .ss-rows b,:root[data-theme="dark"] .mt-msg b{color:#F6F7F6}:root[data-theme="dark"] .ss-rows span{color:#D3C49E}
+:root[data-theme="dark"] .ss-gate.ss-calm .ss-pill{background:#2E3A1C;color:#CFE97B}
+:root[data-theme="dark"] .ss-gate.ss-lock .ss-pill{background:#3D2A1C;color:#F3D9C0}
+:root[data-theme="dark"] .ss-gate.ss-swap .ss-pill{background:#1F2C33;color:#DCE7EC}
+:root[data-theme="dark"] .ss-acts .btn.ghost.ss-btn{color:#D3C49E}
+@keyframes ss-breathe{50%{transform:scale(1.12);opacity:.75}}
+@keyframes ss-fade{from{opacity:0}}
+@media (max-width:520px){.ss-art{width:88px;height:88px}.ss-ic{width:62px;height:62px;border-radius:19px}.ss-ic svg{width:30px;height:30px}.ss-acts .ss-btn{width:100%;min-width:0}}
+@media (max-height:620px) and (min-width:600px){.ss-art{display:none}.ss-acts{align-items:stretch}}
+@media (max-height:620px) and (max-width:599px){.ss-art{display:none}}
+@media (prefers-reduced-motion:reduce){.ss-halo,.ss-over>.ss-gate{animation:none}}

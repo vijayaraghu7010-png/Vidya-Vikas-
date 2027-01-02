@@ -389,11 +389,20 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   }
   const MULTI=!!(process.env.VERCEL||process.env.VV_MULTI);
   const lockKeyOf=s=>s.role==="student"?s.uid+(s.parent?":parent":":student"):s.uid;
+  /* 2 Jan 2027 (user's request): the admin page (/admin) has its own sign-in cookie, so the admin and a main-page
+     login (principal, teacher, parent...) can be open together in one browser. The page says which portal it is
+     (X-VV-Portal); links and pictures are told apart by the page they came from (Referer). */
+  const portalOf=req=>{const h=String(req.headers["x-vv-portal"]||"");if(h==="admin"||h==="main")return h;
+    const r=String(req.headers.referer||"");return /^https?:\/\/[^/]+\/admin(?:[/?#]|$)/.test(r)?"admin":"main";};
+  const cookieOf=req=>portalOf(req)==="admin"?"vv_asid":"vv_sid";
+  const isAdminSess=s=>s&&s.role==="office"&&s.okey==="admin";
   async function sessionOf(req){
-    const m=/(?:^|;\s*)vv_sid=([a-f0-9]{64})/.exec(req.headers.cookie||"");
+    const m=new RegExp("(?:^|;\\s*)"+cookieOf(req)+"=([a-f0-9]{64})").exec(req.headers.cookie||"");
     if(!m)return null;
     let s=await D.sessGet(m[1]);
     if(!s)return null;
+    /* each page shows only its own kind of login: the admin only on /admin, everyone else only on the main page */
+    if((portalOf(req)==="admin")!==isAdminSess(s))return null;
     const t=Date.now();
     if(t-s.seen>idleOf(s)){
       /* another server copy may have seen this login more recently: ask the store before signing out */
@@ -678,6 +687,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       if(await tooMany(failKey)){json(res,429,{error:"Too many wrong tries. Wait 10 minutes and try again."});return;}
       const u=findUser(b.tab,b.user),pw=String(b.password||"");
       if(u&&u.noPortal){json(res,403,{error:"This portal has been removed. Ask the admin."});return;}
+      if((portalOf(req)==="admin")!==(String(b.tab||"")==="admin")){json(res,400,{error:portalOf(req)==="admin"?"This page is only for the admin login.":"The admin signs in on the admin page."});return;}
       if(u&&u.ambiguous){json(res,400,{error:"Two families share these four digits. Please sign in with the full admission number (for example ST24037)."});return;}
       let ok=false,parent=false;
       if(u){
@@ -696,7 +706,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       await D.sessPut(token,{uid:u.uid,role:u.role,okey:u.okey||null,parent,created:t,seen:t});
       const sess={token,uid:u.uid,role:u.role,okey:u.okey||null,parent};
       hist(sess,"login","Login","Logged in",null,ip);
-      json(res,200,{me:whoAmI(sess)},{"Set-Cookie":`vv_sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${COOKIE_AGE}${(MULTI||process.env.VV_TLS_CERT)?"; Secure":""}`});
+      json(res,200,{me:whoAmI(sess)},{"Set-Cookie":`${cookieOf(req)}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${COOKIE_AGE}${(MULTI||process.env.VV_TLS_CERT)?"; Secure":""}`});
       return;
     }
     const sess=await sessionOf(req);
@@ -717,7 +727,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
       const o={data,at:new Date().toISOString()};await kv.one(["HSET",P+"avatars",lockKeyOf(sess),JSON.stringify(o)]);
       hist(sess,"change","Profile","Changed own profile photo",null,ip);json(res,200,o);return;}
     if(route==="POST /api/avatar/remove"){await kv.one(["HDEL",P+"avatars",lockKeyOf(sess)]);hist(sess,"change","Profile","Removed own profile photo",null,ip);json(res,200,{data:null});return;}
-    if(route==="POST /api/logout"){hist(sess,"login","Login","Logged out",null,ip);await D.sessDel([sess.token]);json(res,200,{ok:true},{"Set-Cookie":"vv_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"});return;}
+    if(route==="POST /api/logout"){hist(sess,"login","Login","Logged out",null,ip);await D.sessDel([sess.token]);json(res,200,{ok:true},{"Set-Cookie":cookieOf(req)+"=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"});return;}
     if(route==="GET /api/me"){json(res,200,{me:whoAmI(sess)});return;}
     /* v90: online there are several server copies; a page load always reads the newest records first */
     if(route==="GET /api/state"){await D.pull(true);json(res,200,{rev:D.REVNO,data:stateFor(sess,Object.keys(MEM)),extra:extrasFor(sess),me:whoAmI(sess)});return;}
