@@ -285,17 +285,21 @@ function applyClasses(t,d){
   return out;}
 const sfSec=(h,sub,body)=>`<section class="sfx-sec"><header><h3>${h}</h3>${sub?`<p>${sub}</p>`:""}</header>${body}</section>`;
 /* 2 Jan 2027 (user's request): the admin gives any role (faculty, principal, admin, office roles) from Change role */
-const ROLE_LIST=[["teacher","Faculty","Teaches subjects; duties and class in-charge are set in the staff editor"],["principal","Principal","Runs the school. The current principal becomes faculty"],
+/* 2 Jan 2027 (user's request): the role names are the portals' current names (OFFICE_ROLES, e.g. Reception, HR office,
+   Security), and only roles that have a portal of their own can be given (no Accountant: that portal was removed in v52) */
+const ROLE_BASE=[["teacher","Faculty","Teaches subjects; duties and class in-charge are set in the staff editor"],["principal","Principal","Runs the school. The current principal becomes faculty"],
   ["director","Director","Final approvals; sees everything. The current director becomes faculty"],
-  ["admin","Admin","Records, logins and backups"],["front","Front office","Admissions, certificates, visitors"],["accounts","Accountant","Fees and accounts (no login of their own)"],
-  ["hr","HR / office admin","Staff records and reports"],["transport","Transport head","Buses and routes"],["gate","Gate security","Gate register"],
+  ["admin","Admin","Records, logins and backups"],["front","Reception","Admissions and the fee sheet"],
+  ["hr","HR office","Staff records and reports"],["transport","Transport head","Buses, routes and drivers"],["gate","Security","Gate register"],
   ["stores","Stores & admin","Stock and purchases"],["warden","Hostel warden","Hostel rooms and roll call"]];
+const roleLive=k=>["teacher","principal","director","admin"].includes(k)||!!(OFFICE_ROLES[k]&&(OFFICE_ROLES[k].menu||[]).some(m=>(m[1]||[]).length));
+const roleList=()=>ROLE_BASE.filter(([k])=>roleLive(k)).map(([k,l,h])=>[k,OFFICE_ROLES[k]&&OFFICE_ROLES[k].t&&!["admin"].includes(k)?OFFICE_ROLES[k].t:l,h]);
 const roleOfStaff=t=>TEACHERS.includes(t)?"teacher":t.okey;
-const roleName=k=>(ROLE_LIST.find(r=>r[0]===k)||[k,k])[1];
+const roleName=k=>(roleList().find(r=>r[0]===k)||[k,(OFFICE_ROLES[k]&&OFFICE_ROLES[k].t)||k])[1];
 const roleRow=t=>sfSec("Role","",`<div class="sfx-role"><div><b>${esc(roleName(roleOfStaff(t)))}</b><span class="sfx-hint">Which screens they see after logging in</span></div>
   ${t.id===(S.user||{}).id?`<span class="sfx-hint">Your own role is changed by another admin</span>`:`<button type="button" class="btn sm" data-act="adsRole" data-id="${esc(t.id)}">Change role</button>`}</div>`);
 ACT.adsRole=d=>{const t=staffOf(d.id);if(!t||!ADM())return;const cur=roleOfStaff(t),P=OFFICE.find(o=>o.okey==="principal"),Dr=OFFICE.find(o=>o.okey==="director");
-  openModal(()=>modalFrame("Change the role of "+esc(t.n),`<div class="rl-list" role="radiogroup" aria-label="Role">${ROLE_LIST.map(([k,l,h])=>`<label class="rl-opt"><input type="radio" name="rl" value="${k}"${k===cur?" checked":""}><span><b>${l}${k===cur?" · now":""}</b><small>${k==="principal"&&P&&P.id!==t.id?"Now "+esc(P.n)+", who becomes faculty":k==="director"&&Dr&&Dr.id!==t.id?"Now "+esc(Dr.n)+", who becomes faculty":h}</small></span></label>`).join("")}</div>
+  openModal(()=>modalFrame("Change the role of "+esc(t.n),`<div class="rl-list" role="radiogroup" aria-label="Role">${roleList().map(([k,l,h])=>`<label class="rl-opt"><input type="radio" name="rl" value="${k}"${k===cur?" checked":""}><span><b>${l}${k===cur?" · now":""}</b><small>${k==="principal"&&P&&P.id!==t.id?"Now "+esc(P.n)+", who becomes faculty":k==="director"&&Dr&&Dr.id!==t.id?"Now "+esc(Dr.n)+", who becomes faculty":h}</small></span></label>`).join("")}</div>
     <p class="sub">${esc(t.n)} is signed out and uses the new role at the next sign-in${cur==="teacher"?". Moving off faculty takes them off their classes and timetable periods":""}.</p>`,
     {actions:`<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="adsRoleGo" data-id="${esc(t.id)}">Change role</button>`}));};
 ACT.adsRoleGo=async d=>{if(!ADM())return;const el=document.querySelector('input[name="rl"]:checked');if(!el)return;const t=staffOf(d.id);if(!t)return;

@@ -873,7 +873,7 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
          least one admin; a new principal's predecessor becomes faculty. The person is signed out so the new role applies. */
       if(route==="POST /api/admin/role"){
         const b=await body(req,1024),id=String(b.id||"").trim(),role=String(b.role||"");
-        const ROLES=["teacher","principal","director","admin","front","accounts","hr","transport","gate","stores","warden"];
+        const ROLES=["teacher","principal","director","admin","front","hr","transport","gate","stores","warden"];/* no "accounts": that portal was removed */
         if(!ROLES.includes(role)){json(res,400,{error:"Choose a role from the list."});return;}
         await D.pull(true);
         const inT=MEM.TEACHERS.findIndex(x=>x.id===id),inO=MEM.OFFICE.findIndex(x=>x.id===id);
