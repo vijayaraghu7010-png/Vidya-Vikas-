@@ -4541,13 +4541,74 @@ body:has(#overlay>*) .vv-pn,body:has(#overlay>*) .vv-install{display:none}
 .pv-signed{display:inline-flex;align-items:center;gap:6px}
 .pv-signimg{height:20px;max-width:70px;object-fit:contain;background:#fff;border-radius:4px;padding:1px 3px}
 
-/* v88 maintenance screen (shown instead of the login page) */
-.mt-gate{background:var(--sheet)}
-.mt-card{max-width:440px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;padding:36px 28px;background:var(--card,#fff);border:1px solid var(--line,#e5e5e5);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.06)}
-.mt-card .mt-logo{height:56px;width:auto}
-.mt-ico{font-size:44px;line-height:1}
-.mt-card h1{font-size:24px;margin:0}
-.mt-msg{font-size:16px;line-height:1.5;margin:0;white-space:pre-line}
+/* v88 maintenance screen (shown instead of the login page) · redesigned 2 Jan 2027
+   one centred card on a deep olive scene; fills the screen on phones; gears and the countdown ring stop moving when reduced motion is on */
+.gate.mt-gate,:root[data-theme="dark"] .gate.mt-gate{display:flex!important;flex-direction:column;place-items:center!important;align-items:center!important;justify-content:center!important;gap:18px;
+  min-height:100vh;min-height:100dvh;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))!important;
+  position:relative;overflow:hidden;isolation:isolate;
+  background:radial-gradient(120% 80% at 50% 0%,#6C8349 0%,#526135 45%,#2F3820 100%)!important}
+.mt-bg{position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(47,56,32,.25),rgba(47,56,32,.85)),url("../img/campus.webp") center 35%/cover no-repeat;opacity:.55;filter:saturate(.7)}
+.mt-bg i{position:absolute;border-radius:50%;border:1px solid rgba(207,233,123,.18);left:50%;top:50%;translate:-50% -50%}
+.mt-bg i:nth-child(1){width:min(70vw,620px);aspect-ratio:1}.mt-bg i:nth-child(2){width:min(95vw,860px);aspect-ratio:1;border-color:rgba(255,244,216,.10)}
+.mt-bg i:nth-child(3){width:min(130vw,1180px);aspect-ratio:1;border-color:rgba(255,244,216,.06)}
+.mt-card{position:relative;width:min(100%,480px);text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;
+  padding:28px clamp(20px,5vw,36px) 30px;background:rgba(255,244,216,.96);color:#4F5E34;border:1px solid rgba(255,244,216,.6);border-radius:24px;
+  box-shadow:0 30px 60px -20px rgba(20,24,14,.55),0 2px 0 rgba(255,255,255,.6) inset;backdrop-filter:blur(8px);animation:mt-in .5s cubic-bezier(.2,.8,.2,1) both}
+.mt-brand{display:flex;align-items:center;gap:10px;align-self:stretch;justify-content:center;padding-bottom:14px;border-bottom:1px dashed #D3C49E;text-align:left}
+.mt-brand .mt-logo{height:42px;width:42px;object-fit:contain;border-radius:10px;background:#fff;padding:3px}
+.mt-brand b{display:block;font-size:14.5px;line-height:1.25}.mt-brand span{display:block;font-size:12px;color:#6A4F3B;letter-spacing:.08em;text-transform:uppercase}
+.mt-art{width:150px;height:112px;display:grid;place-items:center}
+.mt-gears{width:100%;height:100%;overflow:visible}
+.mt-g1{fill:#526135;transform-origin:60px 60px;animation:mt-spin 9s linear infinite}
+.mt-g2{fill:#A2C93A;transform-origin:117px 77px;animation:mt-spin 6s linear infinite reverse}
+.mt-hole{fill:rgba(255,244,216,.96)}
+.mt-status{display:inline-flex;align-items:center;gap:8px;margin:0;padding:5px 12px;border-radius:999px;background:#EAD5A6;color:#6A4F3B;font-size:12.5px;font-weight:600;letter-spacing:.02em}
+.mt-dot{width:8px;height:8px;border-radius:50%;background:#C58A2B;box-shadow:0 0 0 0 rgba(197,138,43,.55);animation:mt-pulse 1.8s ease-out infinite}
+.mt-card h1{font-size:clamp(22px,4.6vw,28px);line-height:1.2;margin:0;color:#4F5E34;letter-spacing:-.01em}
+.mt-msg{font-size:16px;line-height:1.55;margin:0;color:#6A4F3B;white-space:pre-line;max-width:38ch;overflow-wrap:anywhere}
+.mt-main,.mt-side{display:contents}
+.mt-auto{display:flex;align-items:center;gap:14px;align-self:stretch;text-align:left;padding:12px 14px;border-radius:16px;background:#F6F7F6;border:1px solid #E9DCC3}
+.mt-ring{--p:1;flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-content:center;text-align:center;
+  background:radial-gradient(closest-side,#F6F7F6 78%,transparent 80%),conic-gradient(#869952 calc(var(--p)*360deg),#E9DCC3 0);transition:background .9s linear}
+.mt-ring b{font-size:18px;line-height:1;color:#4F5E34;font-variant-numeric:tabular-nums}.mt-ring small{font-size:10.5px;color:#6A4F3B}
+.mt-auto-t{display:flex;flex-direction:column;gap:2px;min-width:0}.mt-auto-t b{font-size:14.5px}
+.mt-auto-t span{font-size:13px;line-height:1.4;color:#6A4F3B}.mt-last{font-size:12px!important;opacity:.85;font-variant-numeric:tabular-nums}
+.mt-btn{min-height:46px;min-width:180px;border-radius:999px;font-size:15px}
+.mt-btn[disabled]{opacity:.75;cursor:progress}
+.mt-foot{margin:0;color:rgba(255,244,216,.85);font-size:13px;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+:root[data-theme="dark"] .mt-card{background:rgba(27,32,21,.94);color:#F6F7F6;border-color:rgba(170,194,173,.18)}
+:root[data-theme="dark"] .mt-card h1,:root[data-theme="dark"] .mt-ring b{color:#F6F7F6}
+:root[data-theme="dark"] .mt-msg,:root[data-theme="dark"] .mt-auto-t span,:root[data-theme="dark"] .mt-brand span,:root[data-theme="dark"] .mt-ring small{color:#D3C49E}
+:root[data-theme="dark"] .mt-auto{background:#232A1A;border-color:#3A4428}
+:root[data-theme="dark"] .mt-ring{background:radial-gradient(closest-side,#232A1A 78%,transparent 80%),conic-gradient(#A2C93A calc(var(--p)*360deg),#3A4428 0)}
+:root[data-theme="dark"] .mt-hole{fill:rgba(27,32,21,.94)}:root[data-theme="dark"] .mt-g1{fill:#AAC2AD}
+:root[data-theme="dark"] .mt-brand{border-color:#3A4428}:root[data-theme="dark"] .mt-status{background:#3D3420;color:#EAD5A6}
+@keyframes mt-spin{to{transform:rotate(360deg)}}
+@keyframes mt-pulse{70%{box-shadow:0 0 0 8px rgba(197,138,43,0)}100%{box-shadow:0 0 0 0 rgba(197,138,43,0)}}
+@keyframes mt-in{from{opacity:0;transform:translateY(14px) scale(.98)}}
+/* phones: full-width card, centred, a full-width button for the thumb */
+@media (max-width:520px){
+  .gate.mt-gate,:root[data-theme="dark"] .gate.mt-gate{padding:max(16px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))!important;gap:14px}
+  .mt-card{border-radius:22px;padding:22px 18px 20px;gap:12px}
+  .mt-btn{width:100%;margin-top:4px}
+  .mt-art{width:124px;height:92px}
+  .mt-auto{padding:10px 12px;gap:12px}.mt-ring{width:52px;height:52px}
+}
+/* short screens (phone sideways, small laptop windows): two columns so the button stays on screen */
+@media (max-height:620px) and (min-width:600px){
+  .mt-card{width:min(100%,780px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:28px;row-gap:12px;text-align:left;padding:18px 24px 20px}
+  .mt-brand{grid-column:1/-1;padding-bottom:10px;justify-content:flex-start}.mt-art{display:none}
+  .mt-main,.mt-side{display:flex;flex-direction:column;gap:10px;align-items:flex-start;justify-content:center}
+  .mt-side{align-items:stretch}.mt-btn{width:100%}
+  .mt-foot{display:none}
+}
+@media (max-height:620px) and (max-width:599px){.mt-art{display:none}.mt-foot{display:none}}
+/* big screens */
+@media (min-width:1400px){.mt-card{width:520px;padding:34px 40px 36px}.mt-art{width:170px;height:128px}}
+@media (prefers-reduced-motion:reduce){.mt-g1,.mt-g2,.mt-dot,.mt-card{animation:none}.mt-ring{transition:none}}
+/* the install-app strip never covers the button */
+body:has(.mt-gate) .vv-install{display:none!important}
 
 /* profile photo: small camera badge on the menu avatar until a photo is added */
 .av-wrap{position:relative;flex:none;display:inline-block}

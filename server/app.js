@@ -142,7 +142,9 @@ module.exports=function makeApp({dataDir,bg:bgIn,log=console}={}){
   /* async scrypt: hashing runs on libuv's thread pool, so it never blocks the single event-loop thread
      (raise UV_THREADPOOL_SIZE to use more cores under a login burst). Same cost per hash, but parallel. */
   const hashPw=(pw,salt)=>new Promise((res,rej)=>crypto.scrypt(String(pw),salt,32,(e,dk)=>e?rej(e):res(dk.toString("hex"))));
-  const PROD=!!process.env.VV_PROD; /* production: reject the built-in demo passwords (only real set passwords work) */
+  /* the shared demo passwords (principal123, teacher123 …) work only on a local test server; on Vercel (and with VV_PROD)
+     only a password that was really set for the account works (2 Jan 2027, user's request: no demo logins on the live site) */
+  const PROD=!!(process.env.VV_PROD||process.env.VERCEL);
   async function checkPw(uid,kind,pw){
     const row=D.PW.get(uid);
     if(row){const h=await hashPw(pw,row.salt);return crypto.timingSafeEqual(Buffer.from(h,"hex"),Buffer.from(row.hash,"hex"));}

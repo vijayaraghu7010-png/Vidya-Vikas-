@@ -205,8 +205,7 @@ const DIR_FORMS=new Set();
 const READ_ACTS=new Set(["theme","logout","mnav","closeModal","print","noop","csv","pdf","receipt","openReport","certShow","payslip","pickKid","boardSet","obsView","qpView","ettView","whView","owView","mailView","csvVouchers","csvMess","dirCsv","circView","pwOpen","unameOpen","openPay","photoRemove"]);
 
 /* =========================== login =========================== */
-/* Passwords are checked on the server. These demo values are only shown as hints on the login screen. */
-const PASS={director:"director123",principal:"principal123",teacher:"teacher123",student:"student123",parent:"parent123",office:"office123"};
+/* Passwords are checked on the server. The login screen shows no demo passwords. */
 const LOGIN={
   director:{t:"Director",ic:"chart",user:"Username",ph:"Enter username"},
   principal:{t:"Principal",ic:"home",user:"Username",ph:"Enter username"},
@@ -226,20 +225,6 @@ const logoImg=(cls="")=>`<img class="logo-img ${cls}" src="${SCHOOL.logo}" alt="
 function gate(){
   if(PORTAL)S.loginTab=PORTAL;else if(["examcell","admin"].includes(S.loginTab))S.loginTab="principal";
   const k=S.loginTab,L=LOGIN[k];
-  const dutyTxt=t=>[t.ct?"class in-charge "+t.ct:"",ttLabel(t).toLowerCase(),t.duties&&t.duties.obs?"observer":""].filter(Boolean).join(", ");
-  const demo=k==="director"
-    ?`<div>Username <code>director</code> · password <code>${PASS.director}</code>. Sees everything and gives the final approval.</div><div class="row"><button type="button" class="btn sm" data-fill="director">Fill in</button></div>`
-    :k==="principal"
-    ?`<div>Username <code>principal</code> · password <code>${PASS.principal}</code></div><div class="row"><button type="button" class="btn sm" data-fill="principal">Fill in</button></div>`
-    :k==="teacher"
-    ?`<div>Any faculty · password <code>${PASS.teacher}</code>. Duties given by the principal add screens to the same login.</div><div class="row"><select id="demoPick" aria-label="Demo faculty">${opts(TEACHERS.map(t=>[t.id,`${t.id} · ${t.n} · ${t.subs.join(", ")}${dutyTxt(t)?" · "+dutyTxt(t):""}`]),"EMP-131")}</select><button type="button" class="btn sm" data-fill="teacher">Fill in</button></div>${(()=>{const pe=TEACHERS.find(t=>(t.subs||[]).length&&t.subs.every(x=>x==="Physical Education"))||{id:"EMP-279",n:"K. Murugan"};return `<div class="demo-pet"><span><b>P.E.T (sports)</b> · username <code>${pe.id}</code> · password <code>${PASS.teacher}</code> · ${esc(pe.n)}</span><button type="button" class="btn sm" onclick="document.getElementById('lu').value='${pe.id}';document.getElementById('lp').value='${PASS.teacher}';document.getElementById('lu').dispatchEvent(new Event('input',{bubbles:true}))">Fill in P.E.T</button></div>`;})()}`
-    :k==="office"
-    ?`<div>Each office role sees only its own screens · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo office staff">${opts(OFFICE.filter(o=>o.okey!=="principal"&&o.okey!=="exam"&&o.okey!=="admin"&&o.okey!=="librarian"&&o.okey!=="nurse"&&o.okey!=="accounts").map(o=>[o.id,`${o.id} · ${o.n} · ${o.counsellor?"Counsellor":OFFICE_ROLES[o.okey].t}`]),"EMP-225")}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>${(()=>{const wd=OFFICE.find(o=>o.okey==="warden")||{id:"EMP-260",n:"Kavitha Raman"};return wd?`<div class="demo-pet"><span><b>Hostel warden</b> · username <code>${wd.id}</code> · password <code>${PASS.office}</code> · ${esc(wd.n)}</span><button type="button" class="btn sm" data-fill="office" data-u="${wd.id}">Fill in warden</button></div>`:"";})()}`
-    :k==="admin"
-    ?`<div>Keeps student and staff records, logins and backups · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo admin">${opts(OFFICE.filter(o=>o.okey==="admin").map(o=>[o.id,`${o.id} · ${o.n} · Admin`]))}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>`
-    :k==="examcell"
-    ?`<div>Exam work runs exams for the whole school: timetable, halls, results and exam circulars · password <code>${PASS.office}</code></div><div class="row"><select id="demoPick" aria-label="Demo exam work staff">${opts(OFFICE.filter(o=>o.okey==="exam").map(o=>[o.id,`${o.id} · ${o.n} · Exam work`]))}</select><button type="button" class="btn sm" data-fill="office">Fill in</button></div>`
-    :`<div>Admission number · <code>${PASS.parent}</code> for the parent, <code>${PASS.student}</code> for the student. ST24037 has a younger sibling, so the parent sees two children.</div><div class="row"><select id="demoPick" aria-label="Demo student">${studentOptions(STUDENTS,"ST24037")}</select><button type="button" class="btn sm" data-fill="parent">Parent</button><button type="button" class="btn sm" data-fill="student">Student</button></div>`;
   return `<div class="gate"><div class="gate-photo" role="img" aria-label="Vidyaa Vikas campus"><figure class="gate-quote" aria-live="off">
       <div class="gq-mark">“</div>
       <div class="gq-list">
@@ -411,8 +396,6 @@ document.addEventListener("click",e=>{
   /* login screen */
   const tb=t.closest("[data-tab]");
   if(tb){S.loginTab=tb.dataset.tab;render();$("#lu")?.focus();return;}
-  const fill=t.closest("[data-fill]");
-  if(fill){const k=fill.dataset.fill,p=$("#demoPick");$("#lu").value=fill.dataset.u||(k==="principal"||k==="director"?k:p.value);$("#lp").value=PASS[k];loginError("");$("#lp").focus();return;}
   if(t.closest("#showPw")){const p=$("#lp"),b=t.closest("#showPw"),show=p.type==="password";p.type=show?"text":"password";b.textContent=show?"Hide":"Show";b.setAttribute("aria-label",show?"Hide password":"Show password");}
 });
 document.addEventListener("keydown",e=>{
@@ -443,7 +426,7 @@ document.addEventListener("submit",e=>{
     const btn=$("#loginBtn");if(btn){btn.disabled=true;btn.textContent="Checking…";}
     serverLogin(S.loginTab,u,p).then(me=>signIn(meToRes(me))).catch(err=>{
       if(btn){btn.disabled=false;btn.textContent="Log in";}
-      loginError(err.status===401&&S.loginTab==="office"&&OFFICE.some(o=>o.okey==="exam"&&o.id.toUpperCase()===u.trim().toUpperCase())?"Exam work staff have their own login page. Ask the office for the link.":err.status===401?"That "+L.user.toLowerCase()+" and password don't match. Use a demo login below.":err.message);$("#lp").value="";$("#lp").focus();});
+      loginError(err.status===401&&S.loginTab==="office"&&OFFICE.some(o=>o.okey==="exam"&&o.id.toUpperCase()===u.trim().toUpperCase())?"Exam work staff have their own login page. Ask the office for the link.":err.status===401?"That "+L.user.toLowerCase()+" and password don't match. Forgot your password? Ask the school office to reset it.":err.message);$("#lp").value="";$("#lp").focus();});
     return;
   }
   if(f.dataset.form){e.preventDefault();if(isDirector()&&!DIR_FORMS.has(f.dataset.form)){toast("The director's login is view only");return;}const h=FORM[f.dataset.form];if(h){const d={};new FormData(f).forEach((v,k)=>{d[k]=typeof v==="string"?v.trim():v;});f.querySelectorAll("input[type=checkbox][name]").forEach(c=>{d[c.name]=c.checked;});h(d,f);queueFlush();}}
