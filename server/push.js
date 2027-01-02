@@ -87,7 +87,7 @@ module.exports=function makePush({D,bg,log=console.log}){
     if(!t)return a;
     if(/^(everyone|all|all faculty, parents and students|all staff, parents and students|all parents and staff|all parents and students and staff)$/.test(low)){a.all=true;return a;}
     const cls=new Set(),grades=new Set();
-    for(const m of t.matchAll(/\b((?:UKG|LKG|PKG|\d{1,2})-[A-Z])\b/g))cls.add(m[1]);
+    for(const m of t.matchAll(/\b((?:UKG|LKG|PKG|\d{1,2})-[A-Z](?: CBSE| State)?)\b/g))cls.add(m[1]);
     for(const m of t.matchAll(/\bclass\s+(UKG|LKG|\d{1,2})\b(?!-)/gi))grades.add(m[1]);
     const fam=low.includes("parent")||low.includes("student")||low.includes("famil");
     const stf=low.includes("teacher")||low.includes("faculty")||low.includes("staff");

@@ -9,6 +9,12 @@ const BASE=[...CLASSES];
 const ADM=()=>S.role==="principal"||(S.role==="office"&&["front","hr","admin"].includes(roleKey()))||(S.role==="teacher"&&!!((S.user||{}).duties||{}).adm);
 const EXC=()=>S.role==="principal"||roleKey()==="exam";
 const gradeOfC=c=>String(c).split("-")[0];
+/* 2 Jan 2027 (user's request): a section letter can be used once per board. State Board classes are "1-A"; a new
+   CBSE class is "1-A CBSE". (If an old CBSE class already holds the plain "1-A", a State Board 1-A is "1-A State".) */
+const secLetter=c=>((/^[^-]+-([A-H])/.exec(String(c))||[])[1]||"");
+const bdOf=c=>(BOARDS[c]||"Matric")==="CBSE"?"CBSE":"Matric";
+window.vvSecFree=(g,b)=>{const bd=b==="CBSE"?"CBSE":"Matric",used=new Set(CLASSES.filter(c=>gradeOfC(c)===g&&bdOf(c)===bd).map(secLetter));return "ABCDEFGH".split("").filter(x=>!used.has(x));};
+window.vvClassId=(g,L,b)=>{const plain=g+"-"+L;if(b==="CBSE")return plain+" CBSE";return CLASSES.includes(plain)&&bdOf(plain)==="CBSE"?plain+" State":plain;};
 const nrm=v=>String(v||"").toLowerCase().replace(/\s+/g," ").trim();
 const bName=b=>b==="CBSE"?"CBSE":"State Board";
 const byName=(a,b)=>String(a.name).localeCompare(String(b.name),"en",{sensitivity:"base"});
@@ -242,15 +248,16 @@ ACT.ascClrAll=d=>{if(!ADM())return;const L=secsOf(d.g,d.b).filter(c=>(SECTIONS.s
     <div class="asc-btns"><button type="button" class="btn" data-act="closeModal">Keep them</button><button type="button" class="btn danger" data-act="ascClrAllYes" data-g="${d.g}" data-b="${d.b}">Clear all</button></div>`));};
 ACT.ascClrAllYes=d=>{if(!ADM())return;const L=secsOf(d.g,d.b).filter(c=>(SECTIONS.set||{})[c]);L.forEach(c=>{delete SETS()[c];});closeModal();
   audit("Cleared the settings of "+L.join(", "),"Staff only");toast("All settings cleared ("+L.length+" section"+(L.length===1?"":"s")+"). Students stay where they are.");save();};
-ACT.ascAdd=d=>{if(!ADM())return;const g=d.g,used=new Set(CLASSES.filter(c=>gradeOfC(c)===g).map(c=>c.split("-")[1]));
-  const free="ABCDEFGH".split("").filter(x=>!used.has(x));if(!free.length){toast("Class "+g+" already has 8 sections");return;}
+ACT.ascAdd=d=>{if(!ADM())return;const g=d.g;
+  const free=vvSecFree(g,d.b);if(!free.length){toast("Class "+g+" already has 8 "+bName(d.b)+" sections");return;}
   openModal(()=>modalFrame("Add a section",`<form data-form="ascAddSave" class="formgrid"><input type="hidden" name="g" value="${g}">
-    <div class="field"><label for="asn-l">Section</label><select id="asn-l" name="l">${opts(free.map(x=>[x,(g==="UKG"?"UKG":g)+"-"+x]),free[0])}</select></div>
+    <div class="field"><label for="asn-l">Section</label><select id="asn-l" name="l">${opts(free.map(x=>[x,vvClassId(g,x,d.b)]),free[0])}</select></div>
     <div class="field"><label>Board</label><input type="hidden" name="b" value="${d.b}"><div class="asc-ro">${bName(d.b)}</div></div>
     ${setFields(g+"-A",d.b,{min:0})}
     <p class="sub full">When you save, the section is made and every ${g==="UKG"?"UKG":"Class "+g} ${bName(d.b)} student is placed automatically by group and marks, with rolls A–Z. The principal then gives the section a class teacher, and the timetable in-charge fills its timetable.</p>
     <div class="field full"><button class="btn primary">Add the section and place students</button></div></form>`));};
-FORM.ascAddSave=d=>{if(!ADM())return;const c=d.g+"-"+d.l;if(CLASSES.includes(c)){toast(c+" is already there");return;}
+FORM.ascAddSave=d=>{if(!ADM())return;const c=d.id||vvClassId(d.g,d.l,d.b);
+  if(CLASSES.includes(c)||!vvSecFree(d.g,d.b).includes(d.l)){toast(c+" is already there");return;}
   if(SENIOR(c)&&!GROUPS[d.b==="CBSE"?"CBSE":"Matric"].some(x=>x[0]===d.group)){toast("Choose the group for "+c);return;}
   /* a built-in section that was removed comes back with its records */
   if(BOARDS[c]&&BOARDS[c]!==(d.b==="CBSE"?"CBSE":"Matric"))BOARDS[c]=d.b==="CBSE"?"CBSE":"Matric";

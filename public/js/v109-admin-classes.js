@@ -12,7 +12,10 @@ const gl=g=>g==="UKG"?"UKG":"Class "+g;
 const bName=b=>b==="CBSE"?"CBSE":"State Board";
 const SEN=g=>g==="11"||g==="12";
 const added=()=>(typeof SECTIONS!=="undefined"&&SECTIONS.added)||[];
-const free=g=>{const used=new Set(CLASSES.filter(c=>gOf(c)===g).map(c=>c.split("-")[1]));return "ABCDEFGH".split("").filter(x=>!used.has(x));};
+/* a section letter is free per board (v55 vvSecFree / vvClassId): State Board 1-A and CBSE "1-A CBSE" can both exist */
+const free=(g,b)=>typeof vvSecFree==="function"?vvSecFree(g,b):"ABCDEFGH".split("").filter(x=>!CLASSES.some(c=>gOf(c)===g&&c.split("-")[1]===x));
+const idFor=(g,L,b)=>typeof vvClassId==="function"?vvClassId(g,L,b):g+"-"+L;
+const bdOf=c=>(BOARDS[c]||"Matric")==="CBSE"?"CBSE":"Matric";
 const ctOf=c=>TEACHERS.find(t=>t.ct===c);
 const applyRooms=()=>{if(typeof ROOM==="undefined")return;added().forEach(x=>{if(x.room)ROOM[x.id]=x.room;});
   Object.entries((typeof SECTIONS!=="undefined"&&SECTIONS.rooms)||{}).forEach(([c,r])=>{ROOM[c]=r||"—";});};
@@ -31,26 +34,26 @@ if(typeof SHORT_NAMES!=="undefined")SHORT_NAMES.adcls="Classes";
 {const r0=render;render=function(){if(S.page==="adclass"&&ADM())S.page="adcls";return r0.apply(this,arguments);};}
 
 /* what was typed as the section: a letter A-H (or 2-C) is that section; anything else is a name, kept on the next free section */
-function readSec(g,typed){const t=String(typed||"").replace(/\s+/g," ").trim(),fl=free(g);
-  if(!fl.length)return {err:"All 8 sections of "+gl(g)+" are taken"};if(!t)return {err:"Type the section"};
-  const m=/^(?:(UKG|\d{1,2})\s*-\s*)?([A-Z])$/i.exec(t),pre=m&&m[1]?m[1].toUpperCase():g,L=m?m[2].toUpperCase():"";
+function readSec(g,typed,b){const t=String(typed||"").replace(/\s+/g," ").trim(),fl=free(g,b);
+  if(!fl.length)return {err:"All 8 "+bName(b)+" sections of "+gl(g)+" are taken"};if(!t)return {err:"Type the section"};
+  const m=/^(?:(UKG|\d{1,2})\s*-\s*)?([A-Z])(?:\s+(?:CBSE|STATE))?$/i.exec(t),pre=m&&m[1]?m[1].toUpperCase():g,L=m?m[2].toUpperCase():"";
   if(m&&pre!==g)return {err:t.toUpperCase()+" is not a section of "+gl(g)+". Change the class first."};
-  const name=m?g+"-"+L:t;
+  if(m){if(!fl.includes(L))return {err:g+"-"+L+" is already there for "+bName(b)};const id=idFor(g,L,b);return {l:L,name:null,show:id};}
+  const name=t;
   if(name.length>24)return {err:"Use at most 24 letters for the section"};if(/[<>|"]/.test(name))return {err:"The section can't have < > | or \""};
   const low=name.toLowerCase();if(CLASSES.some(c=>c.toLowerCase()===low||nameOf(c).toLowerCase()===low))return {err:name+" is already there"};
-  if(m&&fl.includes(L))return {l:L,name:null,show:name};
   return {l:fl[0],name,show:name};}
 
 function addForm(){
-  const F=S.ui.acF||{};const g=G().includes(F.g)?F.g:"1",fl=free(g),l=F.l!=null?F.l:fl.length?g+"-"+fl[0]:"",R=readSec(g,l),b=F.b==="CBSE"?"CBSE":"Matric";
+  const F=S.ui.acF||{};const g=G().includes(F.g)?F.g:"1",b=F.b==="CBSE"?"CBSE":"Matric",fl=free(g,b),l=F.l!=null?F.l:fl.length?idFor(g,fl[0],b):"",R=readSec(g,l,b);
   const T=TEACHERS.filter(t=>!t.left).sort((a,b)=>a.n.localeCompare(b.n));
   const groups=(typeof GROUPS!=="undefined"&&GROUPS[b])||[];
   return `<form data-form="acCreate" class="card acx-form" autocomplete="off">
     <div class="acx-fh"><h2>Add a class</h2><p class="sub">It gets its timetable and attendance registers at once. Students of that class and board are placed into it automatically, with rolls in A–Z order.</p></div>
     <div class="formgrid">
       <div class="field"><label for="acx-g">Class</label><select id="acx-g" name="g" data-chg="acPick" data-k="g">${G().map(x=>`<option value="${x}"${x===g?" selected":""}>${gl(x)}</option>`).join("")}</select></div>
-      <div class="field"><label for="acx-l">Section</label>${fl.length?`<input id="acx-l" name="l" list="acx-ls" maxlength="24" autocomplete="off" required value="${esc(l)}" placeholder="For example: ${g}-${fl[0]}"><datalist id="acx-ls">${fl.map(x=>`<option value="${g}-${x}"></option>`).join("")}</datalist>`:`<div class="asc-ro">All 8 sections are taken</div>`}
-        <small class="sub">${gl(g)} now: ${CLASSES.filter(c=>gOf(c)===g).map(nameOf).join(", ")||"none"}</small></div>
+      <div class="field"><label for="acx-l">Section</label>${fl.length?`<input id="acx-l" name="l" list="acx-ls" maxlength="24" autocomplete="off" required value="${esc(l)}" placeholder="For example: ${g}-${fl[0]}"><datalist id="acx-ls">${fl.map(x=>`<option value="${esc(idFor(g,x,b))}"></option>`).join("")}</datalist>`:`<div class="asc-ro">All 8 ${bName(b)} sections are taken</div>`}
+        <small class="sub">${gl(g)} now: ${["Matric","CBSE"].map(k=>{const L=CLASSES.filter(c=>gOf(c)===g&&bdOf(c)===k).map(nameOf);return L.length?bName(k)+" "+L.map(esc).join(", "):"";}).filter(Boolean).join(" · ")||"none"}</small></div>
       <div class="field"><label for="acx-b">Board</label><select id="acx-b" name="b" data-chg="acPick" data-k="b"><option value="Matric"${b==="Matric"?" selected":""}>State Board</option><option value="CBSE"${b==="CBSE"?" selected":""}>CBSE</option></select></div>
       ${SEN(g)?`<div class="field"><label for="acx-gr">Group</label><select id="acx-gr" name="group" required><option value="">Choose the group</option>${groups.map(([k,n])=>`<option value="${k}"${F.group===k?" selected":""}>${esc(n)}</option>`).join("")}</select></div>
       <div class="field"><label for="acx-m">Marks from <span class="sub">(optional)</span></label><input id="acx-m" name="min" type="number" min="0" max="2000" inputmode="numeric" placeholder="0 takes everyone" value="${esc(F.min||"")}"><small class="sub">Marks in Class 10, out of 500</small></div>`:""}
@@ -73,7 +76,7 @@ function classList(){
       <td><select class="acx-ct" aria-label="Class in-charge of ${esc(c)}" data-chg="cmCt" data-c="${c}"><option value="">— None —</option>${T.map(t=>`<option value="${t.id}"${ct&&ct.id===t.id?" selected":""}>${esc(t.n)}${t.ct&&t.ct!==c?" (now "+esc(t.ct)+")":""}</option>`).join("")}</select></td>
       <td>${E?`<input class="acx-in" data-acn="r" data-c="${c}" maxlength="20" value="${esc(E.r[c]!=null?E.r[c]:roomOf(c))}" aria-label="Room of ${c}">`:esc(roomOf(c)||"—")}</td>
       <td><button type="button" class="linkish acx-gm" data-act="ascSet" data-c="${c}" aria-label="Group and marks of ${esc(c)}">${esc(gm||(SEN(gOf(c))?"Set group":"Any student"))}</button></td>
-      <td>${E?"":st?`<span class="sub">Has students</span>`:`<button type="button" class="btn sm" data-act="acDel" data-c="${c}">Remove</button>`}</td></tr>`;});
+      <td>${E?"":`<button type="button" class="btn sm" data-act="acDel" data-c="${esc(c)}">Remove</button>`}</td></tr>`;});
   const none=CLASSES.filter(c=>!ctOf(c)).length;
   const bar=E?`<button type="button" class="btn" data-act="acEditOff">Cancel</button><button type="button" class="btn primary" data-act="acEditSave">Save all</button>`
     :`${none?`<button type="button" class="btn" data-act="cmAuto">Fill empty class in-charges</button>`:""}<button type="button" class="btn" data-act="acEditOn">✎ Edit names and rooms</button>`;
@@ -101,24 +104,44 @@ PAGES.adcls={name:"Classes",icon:"grid",mod:"core",title:"Classes",sub:"Add clas
     return `<div class="acx">${tabs}${tab==="duty"?dutyView():addForm()+classList()}</div>`;
   }};
 /* keep the choices while the form redraws */
-ACT.acPick=(d,el)=>{const f=el.closest("form"),F=S.ui.acF=S.ui.acF||{};if(f)[...f.elements].forEach(x=>{if(x.name)F[x.name]=x.value;});F[d.k]=el.value;if(d.k==="g")delete F.l;render(true);};
+ACT.acPick=(d,el)=>{const f=el.closest("form"),F=S.ui.acF=S.ui.acF||{};if(f)[...f.elements].forEach(x=>{if(x.name)F[x.name]=x.value;});F[d.k]=el.value;if(d.k==="g"||d.k==="b")delete F.l;render(true);};
 document.addEventListener("input",e=>{if(e.target.id!=="acx-l")return;const f=e.target.form,F=S.ui.acF=S.ui.acF||{};F.l=e.target.value;
-  const n=f.querySelector(".acx-new"),R=readSec(f.elements.g.value,F.l);if(n)n.innerHTML=R.err?esc(R.err):`New class: <b>${esc(R.show)}</b> · ${bName(f.elements.b.value)}`;});
+  const n=f.querySelector(".acx-new"),R=readSec(f.elements.g.value,F.l,f.elements.b.value==="CBSE"?"CBSE":"Matric");if(n)n.innerHTML=R.err?esc(R.err):`New class: <b>${esc(R.show)}</b> · ${bName(f.elements.b.value)}`;});
 FORM.acCreate=d=>{if(!ADM())return;const g=String(d.g||"");if(!G().includes(g)){toast("Choose the class");return;}
-  const R=readSec(g,d.l);if(R.err){toast(R.err);return;}const l=R.l,c=g+"-"+l;
+  const bd=d.b==="CBSE"?"CBSE":"Matric",R=readSec(g,d.l,bd);if(R.err){toast(R.err);return;}const l=R.l,c=idFor(g,l,bd);
   if(SEN(g)&&!d.group){toast("Choose the group for "+c);return;}
   const room=String(d.room||"").trim().slice(0,20),ct=String(d.ct||"");
   if(typeof FORM.ascAddSave!=="function"){toast("The classes tool did not load. Refresh the page.");return;}
-  FORM.ascAddSave({g,l,b:d.b==="CBSE"?"CBSE":"Matric",group:d.group,min:d.min});
+  FORM.ascAddSave({g,l,b:bd,id:c,group:d.group,min:d.min});
   if(!CLASSES.includes(c))return;/* the section tool said why */
   if(R.name)SECTIONS.names={...(SECTIONS.names||{}),[c]:R.name};
   if(room){const x=added().find(a=>a.id===c);if(x)x.room=room;else SECTIONS.rooms={...(SECTIONS.rooms||{}),[c]:room};applyRooms();}
   S.ui.acF={g};
   if(ct&&typeof ACT.cmCt==="function")ACT.cmCt({c},{value:ct});
   render(true);if(typeof queueFlush==="function")queueFlush();};
-ACT.acDel=d=>{if(!ADM())return;if(STUDENTS.some(s=>s.cls===d.c)){toast("Move the students out of "+d.c+" first");return;}
+/* 2 Jan 2027 (user's request): every class has Remove. A class with students first moves them to another section
+   of the same class (the admin may move students only within a class level), then the class is removed. */
+ACT.acDel=d=>{if(!ADM())return;const kids=STUDENTS.filter(s=>s.cls===d.c);
+  if(kids.length){const to=CLASSES.filter(c=>c!==d.c&&gOf(c)===gOf(d.c)).sort((a,b)=>(bdOf(a)===bdOf(d.c)?0:1)-(bdOf(b)===bdOf(d.c)?0:1)||a.localeCompare(b));
+    if(!to.length){toast(d.c+" has "+kids.length+" student"+(kids.length===1?"":"s")+". Add another "+gl(gOf(d.c))+" section first, so they can move there.");return;}
+    openModal(()=>modalFrame("Remove "+esc(d.c)+"?",`<p><b>${esc(d.c)}</b> has ${kids.length} student${kids.length===1?"":"s"}. They move to the class you choose, with rolls in A–Z order. Then ${esc(d.c)} goes off every class list.</p>
+      <div class="field"><label for="acx-mv">Move the students to</label><select id="acx-mv">${to.map(c=>`<option value="${esc(c)}">${esc(nameOf(c))} · ${bName(bdOf(c))}</option>`).join("")}</select></div>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="acDelMove" data-c="${esc(d.c)}">Move and remove ${esc(d.c)}</button></div>`));return;}
   openModal(()=>modalFrame("Remove "+esc(d.c)+"?",`<p>${esc(d.c)} has no students. It goes off every class list. You can create it again later.</p>
     <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="acDelYes" data-c="${esc(d.c)}">Remove ${esc(d.c)}</button></div>`));};
+ACT.acDelMove=async d=>{if(!ADM())return;const sel=document.getElementById("acx-mv"),to=sel&&sel.value;
+  if(!to||!CLASSES.includes(to)||to===d.c||gOf(to)!==gOf(d.c))return;closeModal();
+  const kids=STUDENTS.filter(s=>s.cls===d.c);
+  [typeof TODAY_REG!=="undefined"?TODAY_REG:null,typeof TODAY_REG_AN!=="undefined"?TODAY_REG_AN:null].forEach(R=>{if(R&&R[d.c]&&R[d.c].marks)kids.forEach(s=>{delete R[d.c].marks[s.id];});});
+  kids.forEach(s=>{s.cls=to;});
+  STUDENTS.filter(s=>s.cls===to).sort((a,b)=>String(a.name).localeCompare(String(b.name),"en",{sensitivity:"base"})).forEach((s,i)=>{if(s.roll!==i+1)s.roll=i+1;});
+  if(typeof audit==="function")audit("Moved "+kids.length+" student"+(kids.length===1?"":"s")+" from "+d.c+" to "+to+" to remove "+d.c,"Staff only");
+  if(typeof deriveAll==="function")deriveAll();render(true);toast("Moving the students to "+to+"…");
+  /* the server checks the class is empty, so the move is saved first */
+  if(typeof syncFlush==="function"){clearTimeout(SYNC.timer);for(let i=0;i<40&&SYNC.busy;i++)await new Promise(r=>setTimeout(r,250));await syncFlush();
+    for(let i=0;i<40&&SYNC.busy;i++)await new Promise(r=>setTimeout(r,250));}
+  if(STUDENTS.some(s=>s.cls===d.c)){toast("The students could not be moved. Nothing was removed.");return;}
+  ACT.acDelYes(d);};
 ACT.acDelYes=d=>{if(!ADM())return;closeModal();const ct=ctOf(d.c);if(ct)ct.ct="";if(typeof ACT.ascDel==="function")ACT.ascDel(d);render(true);};
 /* ---------- one Edit button: rename every class and room together ---------- */
 ACT.acEditOn=()=>{if(!ADM())return;S.ui.acE={n:{},r:{}};render(true);};
@@ -137,7 +160,7 @@ ACT.acEditSave=()=>{if(!ADM()||!S.ui.acE)return;const E=S.ui.acE,names={...(SECT
   SECTIONS.names=names;SECTIONS.rooms=rooms;applyRooms();
   audit("Class names and rooms: "+log.join(", "),"Staff only");toast("Saved · "+log.length+" change"+(log.length===1?"":"s"));render(true);if(typeof queueFlush==="function")queueFlush();};
 /* a class that is added must not have the name of another; one that is removed takes its name and room along */
-{const oa=FORM.ascAddSave;if(oa)FORM.ascAddSave=function(d){const c=d.g+"-"+d.l,x=Object.entries(SECTIONS.names||{}).find(([k,v])=>k!==c&&v.toLowerCase()===c.toLowerCase());
+{const oa=FORM.ascAddSave;if(oa)FORM.ascAddSave=function(d){const c=d.id||idFor(d.g,d.l,d.b),x=Object.entries(SECTIONS.names||{}).find(([k,v])=>k!==c&&v.toLowerCase()===c.toLowerCase());
   if(x){toast(c+" is already the name of another class");return;}return oa.apply(this,arguments);};
  const od=ACT.ascDel;if(od)ACT.ascDel=function(d){const r=od.apply(this,arguments);if(!added().some(x=>x.id===d.c)&&!CLASSES.includes(d.c)){let hit=false;["names","rooms"].forEach(k=>{if(SECTIONS[k]&&d.c in SECTIONS[k]){delete SECTIONS[k][d.c];hit=true;}});if(hit&&typeof queueFlush==="function")queueFlush();}return r;};}
 

@@ -248,7 +248,7 @@ function sectionsCheck(before,after,MEM){
       if(!after||!Array.isArray(after.added)||typeof after.rules!=="object")return "The sections record is not right.";
       /* the built-in sections are A and B; an added one that was removed leaves its board behind and may be made again */
       const base=new Set(Object.keys(MEM.BOARDS||{}).filter(c=>/-[AB]$/.test(c)&&!(before.added||[]).some(x=>x.id===c))),ids=new Set();
-      for(const x of after.added){if(!/^(UKG|[1-9]|1[0-2])-[A-H]$/.test(String(x.id)))return "A section is named like 11-C.";
+      for(const x of after.added){if(!/^(UKG|[1-9]|1[0-2])-[A-H]( CBSE| State)?$/.test(String(x.id)))return "A section is named like 11-C.";
         if(base.has(x.id)||ids.has(x.id))return "Section "+x.id+" is already there.";ids.add(x.id);
         if(!["Matric","CBSE"].includes(x.board))return "Choose the board for section "+x.id+".";}
       for(const x of before.added||[])if(!ids.has(x.id)&&(MEM.STUDENTS||[]).some(st=>st.cls===x.id))return "Section "+x.id+" still has students. Move them first.";
@@ -264,7 +264,7 @@ function sectionsCheck(before,after,MEM){
       const known=new Set([...Object.keys(MEM.BOARDS||{}),...ids]),low=new Map([...known].map(c=>[c.toLowerCase(),c])),used=new Set();
       for(const [k,len] of [["names",24],["rooms",20]]){const o=after[k];if(o==null)continue;
         if(typeof o!=="object"||Array.isArray(o))return "The class "+k+" are not right.";
-        for(const [c,v] of Object.entries(o)){if(!/^(UKG|[1-9]|1[0-2])-[A-H]$/.test(c)||typeof v!=="string"||v.length>len||/[<>|"]/.test(v))return "The "+(k==="names"?"name":"room")+" of "+c+" is not right.";
+        for(const [c,v] of Object.entries(o)){if(!/^(UKG|[1-9]|1[0-2])-[A-H]( CBSE| State)?$/.test(c)||typeof v!=="string"||v.length>len||/[<>|"]/.test(v))return "The "+(k==="names"?"name":"room")+" of "+c+" is not right.";
           if(k!=="names")continue;const l=v.toLowerCase();if(!v.trim())return "The name of "+c+" is empty.";
           if((low.has(l)&&low.get(l)!==c)||used.has(l))return v+" is already used by another class.";used.add(l);}}
       return null;
@@ -359,7 +359,7 @@ function adminGuard(name,{ops,before,after,MEM,next}){
     case "SYLLABUS":{
       /* the admin uploads chapter lists; teachers' "finished" counts are only cut down to fit a shorter list */
       for(const c of changed(before,after)){
-        if(!/^[A-Z0-9]+-[A-Z]\|.+$/.test(c.id))return "Unknown class or subject.";
+        if(!/^[A-Z0-9]+-[A-Z]( CBSE| State)?\|.+$/.test(c.id))return "Unknown class or subject.";
         if(!c.a)return "A syllabus can't be deleted here.";
         const ch=c.a.chapters;if(ch!=null&&(!Array.isArray(ch)||ch.length>200||ch.some(x=>typeof x!=="string"||x.length>300)))return "Bad chapter list.";
         const tot=ch?ch.length:+c.a.total||0;if(!(+c.a.done>=0)||+c.a.done>tot)return "Finished chapters can't be more than the list.";
@@ -414,7 +414,7 @@ function adminGuard(name,{ops,before,after,MEM,next}){
       return null;}
     case "ASSIGN":{
       for(const [k,v] of Object.entries(after)){if(before[k]===v)continue;
-        if(!/^[A-Z0-9]+-[A-Z]\|.+$/.test(k))return "Unknown class or subject.";
+        if(!/^[A-Z0-9]+-[A-Z]( CBSE| State)?\|.+$/.test(k))return "Unknown class or subject.";
         /* v90: a teacher added in this same save counts (the admin adds a teacher with their classes) */
         if(!((next&&next.TEACHERS)||MEM.TEACHERS||[]).some(t=>t.id===v))return "Choose a teacher from the staff list.";}
       return null;}
@@ -796,7 +796,7 @@ function guard(name,ctx){
         if(!c.a){if(P||(c.b&&c.b.by===uid))continue;return "You can remove only your own tests.";}
         if(c.b&&!P&&c.b.by!==uid)return "You can change only your own tests.";
         const t=c.a;if(!P&&t.by!==uid)return "Add tests in your own name.";
-        if(!/^[A-Z0-9]+-[A-Z]$/.test(String(t.cls))||!String(t.sub||"").trim())return "Choose the class and subject.";
+        if(!/^[A-Z0-9]+-[A-Z]( CBSE| State)?$/.test(String(t.cls))||!String(t.sub||"").trim())return "Choose the class and subject.";
         if(!P&&asg[t.cls+"|"+t.sub]!==uid)return "You can hold tests only for your own classes and subjects.";
         const ti=String(t.title||"").trim();if(ti.length<2||ti.length>80)return "A test name is 2 to 80 letters.";
         const max=+t.max;if(!(max>0&&max<=500)||Math.round(max*2)!==max*2)return "Maximum marks are 1 to 500.";
@@ -845,7 +845,7 @@ function guard(name,ctx){
     case "SECTIONS_OLD":{
       if(!after||!Array.isArray(after.added)||typeof after.rules!=="object")return "The sections record is not right.";
       const base=new Set(Object.keys(MEM.BOARDS||{}).filter(c=>!(before.added||[]).some(x=>x.id===c))),ids=new Set();
-      for(const x of after.added){if(!/^(UKG|[1-9]|1[0-2])-[A-H]$/.test(String(x.id)))return "A section is named like 11-C.";
+      for(const x of after.added){if(!/^(UKG|[1-9]|1[0-2])-[A-H]( CBSE| State)?$/.test(String(x.id)))return "A section is named like 11-C.";
         if(base.has(x.id)||ids.has(x.id))return "Section "+x.id+" is already there.";ids.add(x.id);
         if(!["Matric","CBSE"].includes(x.board))return "Choose the board for section "+x.id+".";}
       for(const x of before.added||[])if(!ids.has(x.id)&&(MEM.STUDENTS||[]).some(st=>st.cls===x.id))return "Section "+x.id+" still has students. Move them first.";
