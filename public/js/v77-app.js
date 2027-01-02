@@ -47,9 +47,10 @@ addEventListener("load",()=>setTimeout(chip,1200));
    Now it checks the server's page every 2 minutes and whenever it is opened again; when the files changed it
    reloads at once if nothing is half done, or shows "Update now" when the person is typing, recording or has a window open. */
 (function(){
-const sig=html=>(String(html).match(/\b(?:js|css)\/[\w.-]+\?v=[\w-]+/g)||[]).sort().join("|");
+/* 2 Jan 2027: each file counts once (the style file is named twice in the page: fast link + no-JavaScript fallback) */
+const sig=html=>[...new Set(String(html).match(/\b(?:js|css)\/[\w.-]+\?v=[\w-]+/g)||[])].sort().join("|");
 /* read the page's own files only once the whole page is loaded (scripts after this one are not in the page yet while it runs) */
-let mine="";const readMine=()=>{mine=sig([...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')].map(e=>e.getAttribute("src")||e.getAttribute("href")).join(" "));};
+let mine="";const readMine=()=>{mine=sig([...document.querySelectorAll('script[src],link[rel="stylesheet"][href],link[rel="preload"][href]')].map(e=>e.getAttribute("src")||e.getAttribute("href")).join(" "));};
 if(document.readyState==="complete")readMine();else addEventListener("load",readMine);
 let last=0,shown=false;
 const busy=()=>{
